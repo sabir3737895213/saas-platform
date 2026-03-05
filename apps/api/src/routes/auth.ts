@@ -30,8 +30,14 @@ router.post("/register", async (req: Request, res: Response) => {
 
     const passwordHash = await bcrypt.hash(body.password, 10);
     const tenant = await storage.createTenant({
-      name: body.name, email: body.email, passwordHash,
-      plan: "PRO", status: "PENDING_PAYMENT", tokensUsed: 0, messagesUsed: 0,
+      name: body.name,
+      email: body.email,
+      passwordHash,
+      plan: "FREE",
+      status: "ACTIVE",
+      paymentVerified: false,
+      tokensUsed: 0,
+      messagesUsed: 0,
     });
     await storage.upsertBusinessProfile({ tenantId: tenant.id, profession: "", description: "" });
 
@@ -65,12 +71,13 @@ router.get("/me", jwtOnly(), (req: AuthRequest, res: Response) => {
   res.json(sanitize(req.tenant!));
 });
 
+// Simulate payment verification (sets paymentVerified = true)
 router.post("/activate", jwtOnly(), async (req: AuthRequest, res: Response) => {
   try {
-    if (req.tenant!.status === "ACTIVE") return res.json(sanitize(req.tenant!));
+    if (req.tenant!.paymentVerified) return res.json(sanitize(req.tenant!));
     if (req.tenant!.status === "SUSPENDED")
       return res.status(403).json({ error: "Account suspended. Please contact support." });
-    const updated = await storage.updateTenant(req.tenant!.id, { status: "ACTIVE" } as any);
+    const updated = await storage.updateTenant(req.tenant!.id, { paymentVerified: true });
     res.json(sanitize(updated));
   } catch (e: any) {
     res.status(500).json({ error: e.message });

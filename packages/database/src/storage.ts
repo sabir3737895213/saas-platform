@@ -18,7 +18,7 @@ export interface IStorage {
   getTenant(id: string): Promise<Tenant | undefined>;
   getTenantByEmail(email: string): Promise<Tenant | undefined>;
   createTenant(data: InsertTenant): Promise<Tenant>;
-  updateTenant(id: string, data: Partial<InsertTenant>): Promise<Tenant>;
+  updateTenant(id: string, data: Partial<Tenant>): Promise<Tenant>;
   deleteTenant(id: string): Promise<void>;
 
   getBusinessProfile(tenantId: string): Promise<BusinessProfile | undefined>;
@@ -62,8 +62,8 @@ export interface IStorage {
   getAdminStats(): Promise<{
     totalTenants: number;
     activeTenants: number;
-    pendingTenants: number;
     suspendedTenants: number;
+    unverifiedTenants: number;
     totalMessagesUsed: number;
     totalCampaigns: number;
     estimatedMRR: number;
@@ -72,16 +72,14 @@ export interface IStorage {
   getAllCampaigns(): Promise<(Campaign & { tenantName: string; tenantEmail: string })[]>;
 }
 
-// ── Helpers ────────────────────────────────────────────────────────────────────
 function firstOrUndef<T>(rows: T[]): T | undefined {
   return rows[0];
 }
 
-// ── Implementation ─────────────────────────────────────────────────────────────
 export class DrizzleStorage implements IStorage {
   // ── Tenants ────────────────────────────────────────────────────────────────
   async getTenants() {
-    return db.select().from(tenants).orderBy(desc(tenants.createdAt)) as Promise<Tenant[]>;
+    return db.select().from(tenants) as Promise<Tenant[]>;
   }
 
   async getTenant(id: string) {
@@ -99,8 +97,9 @@ export class DrizzleStorage implements IStorage {
     return rows[0] as Tenant;
   }
 
-  async updateTenant(id: string, data: Partial<InsertTenant>) {
-    const rows = await db.update(tenants).set({ ...data as any, updatedAt: new Date() }).where(eq(tenants.id, id)).returning();
+  async updateTenant(id: string, data: Partial<Tenant>) {
+    const { id: _id, ...rest } = data as any;
+    const rows = await db.update(tenants).set(rest).where(eq(tenants.id, id)).returning();
     return rows[0] as Tenant;
   }
 
@@ -125,7 +124,7 @@ export class DrizzleStorage implements IStorage {
 
   // ── Products ───────────────────────────────────────────────────────────────
   async getProducts(tenantId: string) {
-    return db.select().from(products).where(eq(products.tenantId, tenantId)).orderBy(desc(products.createdAt)) as Promise<Product[]>;
+    return db.select().from(products).where(eq(products.tenantId, tenantId)) as Promise<Product[]>;
   }
 
   async createProduct(data: InsertProduct) {
@@ -144,7 +143,7 @@ export class DrizzleStorage implements IStorage {
 
   // ── Customers ──────────────────────────────────────────────────────────────
   async getCustomers(tenantId: string) {
-    return db.select().from(customers).where(eq(customers.tenantId, tenantId)).orderBy(desc(customers.createdAt)) as Promise<Customer[]>;
+    return db.select().from(customers).where(eq(customers.tenantId, tenantId)) as Promise<Customer[]>;
   }
 
   async getCustomer(id: string) {
@@ -172,7 +171,7 @@ export class DrizzleStorage implements IStorage {
       .select()
       .from(conversations)
       .where(eq(conversations.tenantId, tenantId))
-      .orderBy(desc(conversations.updatedAt));
+      .orderBy(desc(conversations.createdAt));
 
     const results = await Promise.all(
       convRows.map(async (conv) => {
@@ -207,30 +206,35 @@ export class DrizzleStorage implements IStorage {
 
   async createMessage(data: InsertMessage) {
     const rows = await db.insert(messages).values(data as any).returning();
-    await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, data.conversationId));
     return rows[0] as Message;
   }
 
-  // ── WhatsApp Sessions ──────────────────────────────────────────────────────
+  // ── WhatsApp Sessions (one active session per tenant) ─────────────────────
   async getSession(tenantId: string) {
-    const rows = await db.select().from(whatsappSessions).where(eq(whatsappSessions.tenantId, tenantId));
+    const rows = await db.select().from(whatsappSessions).where(eq(whatsappSessions.tenantId, tenantId)).limit(1);
     const s = firstOrUndef(rows);
     if (!s) return undefined;
-    return {
-      ...s,
-      stateData: (s.stateData ?? {}) as Record<string, unknown>,
-    } as WhatsAppSession;
+    return { ...s, stateData: (s.stateData ?? {}) as Record<string, unknown> } as WhatsAppSession;
   }
 
   async upsertSession(tenantId: string, data: Partial<WhatsAppSession>) {
-    const { id: _id, tenantId: _tid, ...rest } = data as any;
+    const { id, tenantId: _tid, ...rest } = data as any;
+
+    // Update existing session if present
+    const existing = await this.getSession(tenantId);
+    if (existing) {
+      const rows = await db
+        .update(whatsappSessions)
+        .set({ stateData: rest.stateData ?? existing.stateData })
+        .where(eq(whatsappSessions.id, existing.id))
+        .returning();
+      const s = rows[0];
+      return { ...s, stateData: (s.stateData ?? {}) as Record<string, unknown> } as WhatsAppSession;
+    }
+
     const rows = await db
       .insert(whatsappSessions)
-      .values({ tenantId, stateData: {}, ...rest })
-      .onConflictDoUpdate({
-        target: whatsappSessions.tenantId,
-        set: { ...rest, updatedAt: new Date() },
-      })
+      .values({ tenantId, stateData: rest.stateData ?? {} })
       .returning();
     const s = rows[0];
     return { ...s, stateData: (s.stateData ?? {}) as Record<string, unknown> } as WhatsAppSession;
@@ -238,7 +242,7 @@ export class DrizzleStorage implements IStorage {
 
   // ── Campaigns ──────────────────────────────────────────────────────────────
   async getCampaigns(tenantId: string) {
-    return db.select().from(campaigns).where(eq(campaigns.tenantId, tenantId)).orderBy(desc(campaigns.createdAt)) as Promise<Campaign[]>;
+    return db.select().from(campaigns).where(eq(campaigns.tenantId, tenantId)) as Promise<Campaign[]>;
   }
 
   async getCampaign(id: string) {
@@ -252,7 +256,7 @@ export class DrizzleStorage implements IStorage {
   }
 
   async updateCampaign(id: string, data: Partial<Campaign>) {
-    const { id: _id, tenantId: _tid, createdAt: _ca, ...rest } = data as any;
+    const { id: _id, tenantId: _tid, ...rest } = data as any;
     const rows = await db.update(campaigns).set(rest).where(eq(campaigns.id, id)).returning();
     return rows[0] as Campaign;
   }
@@ -279,20 +283,20 @@ export class DrizzleStorage implements IStorage {
   }
 
   async getAdminStats() {
-    const PLAN_MRR: Record<string, number> = { PRO: 29, BUSINESS: 99 };
+    const PLAN_MRR: Record<string, number> = { FREE: 0, PRO: 29, BUSINESS: 99 };
     const [allTenants, campCount] = await Promise.all([
       db.select().from(tenants),
       db.select({ count: sql<number>`count(*)::int` }).from(campaigns),
     ]);
     const totalMessagesUsed = allTenants.reduce((s, t) => s + (t.messagesUsed ?? 0), 0);
     const estimatedMRR = allTenants
-      .filter((t) => t.status === "ACTIVE")
-      .reduce((s, t) => s + (PLAN_MRR[t.plan ?? "PRO"] ?? 29), 0);
+      .filter((t) => t.status === "ACTIVE" && t.paymentVerified)
+      .reduce((s, t) => s + (PLAN_MRR[t.plan ?? "FREE"] ?? 0), 0);
     return {
       totalTenants: allTenants.length,
       activeTenants: allTenants.filter((t) => t.status === "ACTIVE").length,
-      pendingTenants: allTenants.filter((t) => t.status === "PENDING_PAYMENT").length,
       suspendedTenants: allTenants.filter((t) => t.status === "SUSPENDED").length,
+      unverifiedTenants: allTenants.filter((t) => !t.paymentVerified).length,
       totalMessagesUsed,
       totalCampaigns: campCount[0]?.count ?? 0,
       estimatedMRR,
@@ -305,17 +309,14 @@ export class DrizzleStorage implements IStorage {
         id: campaigns.id,
         tenantId: campaigns.tenantId,
         name: campaigns.name,
-        message: campaigns.message,
         status: campaigns.status,
         tasks: campaigns.tasks,
         completed: campaigns.completed,
-        createdAt: campaigns.createdAt,
         tenantName: tenants.name,
         tenantEmail: tenants.email,
       })
       .from(campaigns)
-      .leftJoin(tenants, eq(campaigns.tenantId, tenants.id))
-      .orderBy(desc(campaigns.createdAt));
+      .leftJoin(tenants, eq(campaigns.tenantId, tenants.id));
     return rows.map((r) => ({
       ...r,
       tenantName: r.tenantName ?? "Unknown",

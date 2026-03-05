@@ -4,6 +4,7 @@ import type { Tenant } from "@whatsdash/database";
 import type { Request, Response, NextFunction } from "express";
 
 const PLAN_LIMITS: Record<string, number> = {
+  FREE: 500,
   PRO: 10000,
   BUSINESS: 100000,
 };
@@ -25,10 +26,10 @@ export function tenantMiddleware() {
       const tenant = await storage.getTenant(decoded.tenantId);
       if (!tenant) return res.status(404).json({ error: "Tenant not found" });
 
-      if (tenant.status === "PENDING_PAYMENT") {
+      if (!tenant.paymentVerified) {
         return res.status(403).json({
-          error: "Payment required. Please complete your subscription setup.",
-          code: "PENDING_PAYMENT",
+          error: "Payment verification required. Please complete your subscription setup.",
+          code: "PAYMENT_UNVERIFIED",
         });
       }
       if (tenant.status === "SUSPENDED") {
@@ -37,12 +38,12 @@ export function tenantMiddleware() {
           code: "SUSPENDED",
         });
       }
-      if ((tenant.messagesUsed ?? 0) >= (PLAN_LIMITS[tenant.plan ?? "PRO"] ?? 10000)) {
+      if ((tenant.messagesUsed ?? 0) >= (PLAN_LIMITS[tenant.plan ?? "FREE"] ?? 500)) {
         return res.status(402).json({
-          error: "Plan message limit exceeded. Please upgrade to BUSINESS.",
+          error: `Plan message limit exceeded. Please upgrade your plan.`,
           code: "LIMIT_EXCEEDED",
           messagesUsed: tenant.messagesUsed,
-          limit: PLAN_LIMITS[tenant.plan ?? "PRO"],
+          limit: PLAN_LIMITS[tenant.plan ?? "FREE"],
           plan: tenant.plan,
         });
       }

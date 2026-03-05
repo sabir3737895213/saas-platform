@@ -86,15 +86,22 @@ Webhook handler at `apps/api/src/routes/webhooks.ts` is fully implemented. Handl
 To enable: provide `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` as environment secrets.
 
 ## Database Tables
-- `tenants` — Business accounts (name, email, passwordHash, plan, status, tokensUsed, messagesUsed)
+- `tenants` — Business accounts (name, email, passwordHash, plan: FREE/PRO/BUSINESS, status: ACTIVE/SUSPENDED, **paymentVerified** Boolean, tokensUsed, messagesUsed)
 - `business_profiles` — AI bot config per tenant (profession, description, offers, faq, guidelines)
-- `products` — Product/service catalog
-- `customers` — Phone-identified contacts
-- `conversations` — WhatsApp threads (tenant + customer)
-- `messages` — Individual messages (sender: BOT/USER)
-- `whatsapp_sessions` — Session state (connected, phone, stateData JSON)
-- `campaigns` — Broadcast campaigns (name, message, status, tasks, completed)
+- `products` — Product/service catalog (no timestamps)
+- `customers` — Phone-identified contacts; unique([tenantId, phone])
+- `conversations` — WhatsApp threads (tenant + customer, createdAt)
+- `messages` — Individual messages (sender: BOT/USER, createdAt)
+- `whatsapp_sessions` — Baileys auth state per tenant; multiple sessions allowed (stateData JSON only — no connected/phone columns)
+- `campaigns` — Broadcast campaigns (name, status: PENDING/RUNNING/COMPLETED, tasks, completed — no message/timestamp columns)
 - `admins` — Admin accounts
+
+## Auth/Access Gate
+- Dashboard access gated by `paymentVerified = true` (replaces former `PENDING_PAYMENT` status)
+- Status enum: `ACTIVE | SUSPENDED` only — no PENDING_PAYMENT
+- Plan enum: `FREE | PRO | BUSINESS`
+- Plan limits: FREE=500, PRO=10,000, BUSINESS=100,000 messages
+- Campaign message is now provided at run-time (`POST /api/tenant/campaigns/:id/run` accepts `{ message }` in body)
 
 ## Frontend Structure
 ```

@@ -18,7 +18,6 @@ function sanitize(t: any) {
   return rest;
 }
 
-// POST /api/admin/login — public
 router.post("/login", (req: Request, res: Response) => {
   const { email, password } = req.body;
   if (email !== ADMIN_EMAIL || password !== ADMIN_PASSWORD) {
@@ -44,8 +43,9 @@ router.get("/tenants", adminMiddleware(), async (_req: AdminRequest, res: Respon
 router.patch("/tenants/:id", adminMiddleware(), async (req: AdminRequest, res: Response) => {
   try {
     const body = z.object({
-      status: z.enum(["PENDING_PAYMENT", "ACTIVE", "SUSPENDED"]).optional(),
-      plan: z.enum(["PRO", "BUSINESS"]).optional(),
+      status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
+      plan: z.enum(["FREE", "PRO", "BUSINESS"]).optional(),
+      paymentVerified: z.boolean().optional(),
     }).parse(req.body);
     const updated = await storage.updateTenant(req.params.id, body as any);
     res.json(sanitize(updated));

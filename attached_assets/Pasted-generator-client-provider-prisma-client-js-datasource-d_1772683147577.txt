@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Plan { FREE, PRO, BUSINESS }
+enum Status { ACTIVE, SUSPENDED }
+enum Role { SUPERADMIN }
+
+model Admin {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(SUPERADMIN)
+}
+
+model Tenant {
+  id              String   @id @default(uuid())
+  name            String
+  email           String   @unique
+  passwordHash    String
+  plan            Plan     @default(FREE)
+  status          Status   @default(ACTIVE)
+  paymentVerified Boolean  @default(false) // Locks dashboard until true
+  tokensUsed      Int      @default(0)
+  messagesUsed    Int      @default(0)
+  
+  profile         BusinessProfile?
+  products        Product[]
+  customers       Customer[]
+  conversations   Conversation[]
+  sessions        WhatsAppSession[]
+  campaigns       Campaign[]
+}
+
+model BusinessProfile {
+  id          String  @id @default(uuid())
+  tenantId    String  @unique
+  tenant      Tenant  @relation(fields: [tenantId], references: [id])
+  profession  String
+  description String
+  offers      String?
+  faq         String?
+  guidelines  String?
+}
+
+model Product {
+  id          String  @id @default(uuid())
+  tenantId    String
+  tenant      Tenant  @relation(fields: [tenantId], references: [id])
+  name        String
+  price       Float
+  description String?
+}
+
+model Customer {
+  id            String         @id @default(uuid())
+  tenantId      String
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  phone         String
+  name          String?
+  conversations Conversation[]
+  @@unique([tenantId, phone])
+}
+
+model Conversation {
+  id         String    @id @default(uuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id])
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id])
+  messages   Message[]
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  sender         String       // "BOT" or "USER"
+  content        String
+  createdAt      DateTime     @default(now())
+}
+
+model WhatsAppSession {
+  id        String   @id @default(uuid())
+  tenantId  String   @unique
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  stateData Json     // Stores Baileys AuthState
+}
+
+model Campaign {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  status    String   // PENDING, RUNNING, COMPLETED
+  tasks     Int      @default(0)
+  completed Int      @default(0)
+}

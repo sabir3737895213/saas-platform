@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, real, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, real, pgEnum, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const planEnum = pgEnum("plan", ["PRO", "BUSINESS"]);
-export const statusEnum = pgEnum("status", ["PENDING_PAYMENT", "ACTIVE", "SUSPENDED"]);
+export const planEnum = pgEnum("plan", ["FREE", "PRO", "BUSINESS"]);
+export const statusEnum = pgEnum("status", ["ACTIVE", "SUSPENDED"]);
 export const roleEnum = pgEnum("role", ["SUPERADMIN"]);
 
 export const admins = pgTable("admins", {
@@ -12,7 +12,6 @@ export const admins = pgTable("admins", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   role: roleEnum("role").default("SUPERADMIN"),
-  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const tenants = pgTable("tenants", {
@@ -20,12 +19,11 @@ export const tenants = pgTable("tenants", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
-  plan: planEnum("plan").default("PRO"),
-  status: statusEnum("status").default("PENDING_PAYMENT"),
+  plan: planEnum("plan").default("FREE"),
+  status: statusEnum("status").default("ACTIVE"),
+  paymentVerified: boolean("payment_verified").notNull().default(false),
   tokensUsed: integer("tokens_used").default(0),
   messagesUsed: integer("messages_used").default(0),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const businessProfiles = pgTable("business_profiles", {
@@ -44,7 +42,6 @@ export const products = pgTable("products", {
   name: text("name").notNull(),
   price: real("price").notNull(),
   description: text("description"),
-  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const customers = pgTable("customers", {
@@ -52,14 +49,12 @@ export const customers = pgTable("customers", {
   tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
   phone: text("phone").notNull(),
   name: text("name"),
-  createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [unique().on(t.tenantId, t.phone)]);
 
 export const conversations = pgTable("conversations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
   customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
-  updatedAt: timestamp("updated_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -71,36 +66,32 @@ export const messages = pgTable("messages", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Multiple sessions per tenant — stores Baileys AuthState JSON per connection
 export const whatsappSessions = pgTable("whatsapp_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  tenantId: varchar("tenant_id").notNull().unique().references(() => tenants.id, { onDelete: "cascade" }),
+  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
   stateData: jsonb("state_data").notNull().default(sql`'{}'::jsonb`),
-  connected: boolean("connected").default(false),
-  phone: text("phone"),
-  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const campaigns = pgTable("campaigns", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
-  message: text("message"),
-  status: text("status").notNull().default("PENDING"), // PENDING, RUNNING, COMPLETED, FAILED
+  status: text("status").notNull().default("PENDING"), // PENDING, RUNNING, COMPLETED
   tasks: integer("tasks").default(0),
   completed: integer("completed").default(0),
-  createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Zod schemas
-export const insertTenantSchema = createInsertSchema(tenants).omit({ id: true, createdAt: true, updatedAt: true });
+// ── Zod insert schemas ─────────────────────────────────────────────────────────
+export const insertTenantSchema = createInsertSchema(tenants).omit({ id: true });
 export const insertBusinessProfileSchema = createInsertSchema(businessProfiles).omit({ id: true });
-export const insertProductSchema = createInsertSchema(products).omit({ id: true, createdAt: true });
-export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true });
-export const insertConversationSchema = createInsertSchema(conversations).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertProductSchema = createInsertSchema(products).omit({ id: true });
+export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true });
+export const insertConversationSchema = createInsertSchema(conversations).omit({ id: true, createdAt: true });
 export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true });
-export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, createdAt: true });
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true });
 
-// Types
+// ── Inferred types ─────────────────────────────────────────────────────────────
 export type Admin = typeof admins.$inferSelect;
 export type Tenant = typeof tenants.$inferSelect;
 export type InsertTenant = z.infer<typeof insertTenantSchema>;
@@ -118,7 +109,7 @@ export type WhatsAppSession = typeof whatsappSessions.$inferSelect;
 export type Campaign = typeof campaigns.$inferSelect;
 export type InsertCampaign = z.infer<typeof insertCampaignSchema>;
 
-// Keep User for compatibility
+// Legacy compat
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),

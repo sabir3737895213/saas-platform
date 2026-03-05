@@ -12,9 +12,7 @@ function sanitize(tenant: any) {
   return safe;
 }
 
-// ── Profile ────────────────────────────────────────────────────────────────────
-// NOTE: GET / is registered in index.ts with jwtOnly() before this router mount
-
+// ── Tenant profile ─────────────────────────────────────────────────────────────
 router.patch("/", async (req: AuthRequest, res: Response) => {
   try {
     res.json(sanitize(await storage.updateTenant(req.tenant!.id, req.body)));
@@ -23,22 +21,19 @@ router.patch("/", async (req: AuthRequest, res: Response) => {
 
 // ── Stats ──────────────────────────────────────────────────────────────────────
 router.get("/stats", async (req: AuthRequest, res: Response) => {
-  try {
-    res.json(await storage.getStats(req.tenant!.id));
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  try { res.json(await storage.getStats(req.tenant!.id)); }
+  catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 // ── Business Profile ───────────────────────────────────────────────────────────
 router.get("/profile", async (req: AuthRequest, res: Response) => {
-  try {
-    res.json(await storage.getBusinessProfile(req.tenant!.id) ?? null);
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+  try { res.json(await storage.getBusinessProfile(req.tenant!.id) ?? null); }
+  catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 router.put("/profile", async (req: AuthRequest, res: Response) => {
-  try {
-    res.json(await storage.upsertBusinessProfile({ ...req.body, tenantId: req.tenant!.id }));
-  } catch (e: any) { res.status(400).json({ error: e.message }); }
+  try { res.json(await storage.upsertBusinessProfile({ ...req.body, tenantId: req.tenant!.id })); }
+  catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 
 // ── Products ───────────────────────────────────────────────────────────────────
@@ -99,16 +94,15 @@ router.post("/conversations/:id/messages", async (req: AuthRequest, res: Respons
     const { sender, content } = req.body;
 
     const msg = await storage.createMessage({ conversationId: req.params.id, sender, content });
-    await storage.updateTenant(tenantId, { messagesUsed: (req.tenant!.messagesUsed ?? 0) + 1 } as any);
+    await storage.updateTenant(tenantId, { messagesUsed: (req.tenant!.messagesUsed ?? 0) + 1 });
 
-    // Auto-generate AI reply for customer (USER) messages
     if (sender === "USER") {
       const profile = await storage.getBusinessProfile(tenantId);
       if (profile) {
         const history = await storage.getMessages(req.params.id);
         generateReply(profile, history, content)
           .then((reply) => storage.createMessage({ conversationId: req.params.id, sender: "BOT", content: reply }))
-          .then(() => storage.updateTenant(tenantId, { messagesUsed: (req.tenant!.messagesUsed ?? 0) + 2 } as any))
+          .then(() => storage.updateTenant(tenantId, { messagesUsed: (req.tenant!.messagesUsed ?? 0) + 2 }))
           .catch((err: any) => console.warn("[AI Reply]", err.message));
       }
     }
@@ -117,19 +111,18 @@ router.post("/conversations/:id/messages", async (req: AuthRequest, res: Respons
   } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 
-// ── WhatsApp Session (Baileys) ─────────────────────────────────────────────────
+// ── WhatsApp Session ──────────────────────────────────────────────────────────
 router.get("/session", async (req: AuthRequest, res: Response) => {
   try {
     const tenantId = req.tenant!.id;
-    const session = await storage.getSession(tenantId);
-    // Merge live socket state so QR code is always current
-    const manager = getSocketManager(tenantId);
-    const liveState = manager.connectionState;
-    if (session && liveState.qrCode) {
-      res.json({ ...session, stateData: { ...session.stateData, qrCode: liveState.qrCode } });
-    } else {
-      res.json(session ?? null);
-    }
+    const dbSession = await storage.getSession(tenantId);
+    const liveState = getSocketManager(tenantId).connectionState;
+    res.json({
+      ...dbSession,
+      connected: liveState.connected,
+      phone: liveState.phone ?? null,
+      qrCode: liveState.qrCode ?? null,
+    });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
@@ -138,62 +131,49 @@ router.post("/session/connect", async (req: AuthRequest, res: Response) => {
     const tenantId = req.tenant!.id;
     const manager = getSocketManager(tenantId);
 
-    const session = await storage.upsertSession(tenantId, { connected: false, stateData: { qrPending: true } });
-
-    // Persist QR code and connection state as Baileys events fire
     manager.removeAllListeners("qr");
     manager.removeAllListeners("connected");
     manager.removeAllListeners("disconnected");
+    manager.removeAllListeners("message");
 
-    manager.once("qr", async (qr: string) => {
-      await storage.upsertSession(tenantId, { stateData: { qrCode: qr }, connected: false });
-    });
-    manager.once("connected", async (phone: string) => {
-      await storage.upsertSession(tenantId, { connected: true, phone, stateData: {} });
-    });
-    manager.on("disconnected", async () => {
-      await storage.upsertSession(tenantId, { connected: false, stateData: {} });
+    manager.once("connected", async () => {
+      await storage.upsertSession(tenantId, { stateData: {} });
     });
     manager.on("message", async (msg) => {
-      // Find or create conversation for incoming WhatsApp message
-      const customers = await storage.getCustomers(tenantId);
-      let customer = customers.find((c) => c.phone === msg.from);
+      const existing = await storage.getCustomers(tenantId);
+      let customer = existing.find((c) => c.phone === msg.from);
       if (!customer) {
         customer = await storage.createCustomer({ tenantId, phone: msg.from });
       }
       const convs = await storage.getConversations(tenantId);
-      let conv = convs.find((c: any) => c.customerId === customer!.id);
+      let conv = convs.find((c) => c.customerId === customer!.id);
       if (!conv) {
         conv = await storage.createConversation({ tenantId, customerId: customer.id });
       }
       await storage.createMessage({ conversationId: conv.id, sender: "USER", content: msg.body });
     });
 
-    manager.connect(); // async — Baileys handles reconnects internally
-
-    res.json(session);
+    manager.connect();
+    res.json({ connecting: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 router.post("/session/disconnect", async (req: AuthRequest, res: Response) => {
   try {
     const tenantId = req.tenant!.id;
-    const manager = getSocketManager(tenantId);
-    await manager.disconnect();
-    const session = await storage.upsertSession(tenantId, { connected: false, phone: undefined as any, stateData: {} });
-    res.json(session);
+    await getSocketManager(tenantId).disconnect();
+    res.json({ connected: false });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
-// ── Campaigns (BullMQ) ────────────────────────────────────────────────────────
+// ── Campaigns ─────────────────────────────────────────────────────────────────
 router.get("/campaigns", async (req: AuthRequest, res: Response) => {
   try { res.json(await storage.getCampaigns(req.tenant!.id)); }
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 router.post("/campaigns", async (req: AuthRequest, res: Response) => {
-  try {
-    res.json(await storage.createCampaign({ ...req.body, tenantId: req.tenant!.id, status: "PENDING" }));
-  } catch (e: any) { res.status(400).json({ error: e.message }); }
+  try { res.json(await storage.createCampaign({ ...req.body, tenantId: req.tenant!.id, status: "PENDING" })); }
+  catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 router.patch("/campaigns/:id", async (req: AuthRequest, res: Response) => {
   try { res.json(await storage.updateCampaign(req.params.id, req.body)); }
@@ -204,6 +184,7 @@ router.delete("/campaigns/:id", async (req: AuthRequest, res: Response) => {
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// POST /campaigns/:id/run — accepts optional { message } in body for broadcast text
 router.post("/campaigns/:id/run", async (req: AuthRequest, res: Response) => {
   try {
     const tenantId = req.tenant!.id;
@@ -213,11 +194,10 @@ router.post("/campaigns/:id/run", async (req: AuthRequest, res: Response) => {
     const customers = await storage.getCustomers(tenantId);
     const updated = await storage.updateCampaign(req.params.id, { status: "RUNNING", tasks: customers.length });
 
-    // Enqueue via BullMQ (falls back to in-process if Redis not configured)
     await enqueueCampaign({
       campaignId: camp.id,
       tenantId,
-      message: camp.message ?? "",
+      message: req.body?.message ?? `Campaign: ${camp.name}`,
       customerIds: customers.map((c) => c.id),
     });
 
