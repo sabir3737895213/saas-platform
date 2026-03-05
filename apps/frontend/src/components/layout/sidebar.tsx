@@ -8,12 +8,13 @@ import {
 import {
   LayoutDashboard, ShoppingCart, Smartphone, GitBranch,
   Megaphone, Bot, Package, Users, Plug, Image, AppWindow,
-  CreditCard, Settings, Zap,
+  CreditCard, Settings, Zap, ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useQuery } from "@tanstack/react-query";
 import { type Tenant, type WhatsAppSession } from "@shared/schema";
+import { useAuthStore } from "@/store/auth";
 
 const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10000, BUSINESS: 100000 };
 
@@ -77,6 +78,7 @@ const NAV_LABELS: Record<string, string> = {
 export function AppSidebar() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const isAdmin = useAuthStore((s) => s.isAdmin());
   const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
   const { data: session } = useQuery<WhatsAppSession | null>({ queryKey: ["/api/tenant/session"] });
 
@@ -141,6 +143,35 @@ export function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
+
+        {/* Admin Panel link — only visible when an active admin session exists */}
+        {isAdmin && (
+          <SidebarGroup className="py-1">
+            <SidebarGroupLabel className="px-3 py-1 text-[10px] font-semibold tracking-widest text-muted-foreground/60 uppercase">
+              System
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    data-active={pathname.startsWith("/admin")}
+                    className={`mx-1 rounded-lg transition-all duration-200 ${
+                      pathname.startsWith("/admin")
+                        ? "bg-destructive/15 text-destructive font-medium"
+                        : "text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                    }`}
+                  >
+                    <Link to="/admin" data-testid="nav-admin-panel">
+                      <ShieldCheck className="w-4 h-4 flex-shrink-0" />
+                      <span className="truncate">Admin Panel</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       {/* Footer: tenant + usage */}

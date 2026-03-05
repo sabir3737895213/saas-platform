@@ -1,0 +1,95 @@
+**System Prompt: Act as a Senior Full-Stack Engineer + QA Lead specialized in Replit Turborepo, React/Vite, Express, and Drizzle ORM.**
+
+You are finalizing a production-ready Multi-Tenant WhatsApp AI SaaS. Previously, the app crashed due to a runtime infinite re-render loop caused by a Zustand selector pattern in `ProtectedRoute`.
+
+**CRITICAL ZUSTAND RULE:**
+Do NOT use object literals in Zustand selectors.
+BAD (Causes infinite loops): `const { user, isAuthenticated } = useAuthStore(s => ({ user: s.user, isAuthenticated: s.isAuthenticated() }));`
+GOOD (Use separate selectors):
+`const user = useAuthStore(s => s.user);`
+`const isAuthenticated = useAuthStore(s => s.isAuthenticated());`
+
+**ARCHITECTURAL RULES:**
+
+1. **NO PRISMA:** The runtime uses Drizzle ORM exclusively. Do not import or add `PrismaClient`.
+2. **NO REDESIGN:** `paymentVerified` must remain a boolean. Keep the existing schema intact. Do not rename existing DB columns.
+3. **NO HARDCODED SECRETS:** Use `process.env` (Replit Secrets) for all sensitive data.
+4. **MINIMAL DIFFS:** Only make additive changes or fix the specific bugs mentioned.
+
+Execute the following implementation strictly step-by-step:
+
+### STEP 1: Discovery & Auto-Detection
+
+Read the codebase and output a **"What I Detected"** section containing:
+
+* The exact path to the Drizzle schema (e.g., `shared/schema.ts` or `packages/database/src/schema.ts`).
+* The exact name of the token balance column in the `tenants` table (Do NOT assume `tokenBalance`, read the file).
+* The exact shape of the `storage` object/class (in `apps/api/src/storage.ts`) and method signatures for `deductTokensAndLog` and `createAuditLog`.
+* The frontend router structure and Zustand auth store shape.
+
+*Note: You MUST use the exact token field name detected here consistently across all backend responses, frontend store mappings, and the Topbar badge display in the following steps.*
+
+### STEP 2: Backend API & Route Guards
+
+Ensure the following are implemented perfectly:
+
+1. **Tenant Middleware:** Must enforce `paymentVerified === true`. If false, return a strict `403 Forbidden` JSON response.
+2. **Admin Middleware:** Must enforce `adminId`-based JWT verification, `role === 'SUPERADMIN'`, and `admin.email === process.env.ADMIN_EMAIL`.
+3. **Admin Routes:** Ensure `apps/api/src/routes/admin.routes.ts` exists, is mounted under `/api/admin`, and implements:
+* `GET /api/admin/tenants`
+* `PATCH /api/admin/tenants/:id/payment-verified` (updates boolean, calls `createAuditLog`)
+* `POST /api/admin/tenants/:id/topup` (increments tokens atomically, calls `createAuditLog`)
+* `GET /api/admin/audit-logs`
+
+
+
+### STEP 3: Frontend UI & Route Guards
+
+1. **`ProtectedRoute.tsx`**:
+* MUST use separate Zustand selectors to avoid infinite re-renders.
+* MUST return real `<Navigate to="..." replace />` components (no empty `return;` placeholders).
+* If not authenticated -> redirect `/login`.
+* If `requireAdmin` is true and role is not `SUPERADMIN` -> redirect `/admin/login`.
+* If role is `TENANT` and `paymentVerified !== true` -> redirect `/locked`.
+
+
+2. **`Topbar.tsx`**: Parse the auto-detected token balance safely to prevent JS `Number` overflow:
+```tsx
+// Example assuming detected field is 'tokenBalance'
+let displayTokens = "0";
+if (user?.tokenBalance !== undefined) {
+  try {
+    const safeBigInt = BigInt(user.tokenBalance);
+    displayTokens = safeBigInt.toLocaleString();
+  } catch (e) { console.error(e); }
+}
+
+```
+
+
+3. **Sidebar**: Add an "Admin Panel" link visible ONLY if `user?.role === 'SUPERADMIN'`.
+4. **Admin Pages**: Ensure the following compile and exist without errors:
+* `/admin/login` (Admin login form)
+* `/admin` (Dashboard with tenants table, toggle payment status, and top-up functionality)
+* `/admin/audit-logs` (View audit history)
+
+
+
+### STEP 4: Output Generation
+
+Provide your response in this EXACT format:
+
+**1. What I Detected:**
+(Your findings from Step 1, explicitly stating the token field name you found and will use).
+
+**2. Exact File Changes:**
+(Provide the full code blocks with exact file paths. Apply the Zustand fix strictly. Use the detected token field name.)
+
+**3. Exact Replit Commands:**
+(Provide `npm run dev` and any commands needed to restart and verify no runtime errors).
+
+**4. Verification Checklist & QA:**
+Provide exact `curl` commands to test:
+
+* `curl` for an unpaid tenant hitting `/api/tenant/me` (expecting 403).
+* `curl` for a valid admin hitting `/api/admin/tenants` (expecting 200).
