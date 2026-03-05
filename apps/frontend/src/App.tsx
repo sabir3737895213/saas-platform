@@ -32,11 +32,13 @@ import AdminLogin from "@/pages/admin/login";
 import AdminDashboard from "@/pages/admin/admin-dashboard";
 import TenantsList from "@/pages/admin/tenants-list";
 import GlobalCampaigns from "@/pages/admin/global-campaigns";
+import AuditLogs from "@/pages/admin/audit-logs";
 import NotFound from "@/pages/not-found";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated());
+  const { isAuthenticated, user } = useAuthStore((s) => ({ isAuthenticated: s.isAuthenticated(), user: s.user }));
   if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (user && user.paymentVerified === false) return <Navigate to="/checkout" replace />;
   return <>{children}</>;
 }
 
@@ -100,9 +102,10 @@ function AdminLayout() {
           <main className="flex-1 overflow-auto">
             <Routes>
               <Route index             element={<AdminRoute><AdminDashboard /></AdminRoute>} />
-              <Route path="tenants"   element={<AdminRoute><TenantsList /></AdminRoute>} />
-              <Route path="campaigns" element={<AdminRoute><GlobalCampaigns /></AdminRoute>} />
-              <Route path="*"         element={<NotFound />} />
+              <Route path="tenants"    element={<AdminRoute><TenantsList /></AdminRoute>} />
+              <Route path="campaigns"  element={<AdminRoute><GlobalCampaigns /></AdminRoute>} />
+              <Route path="audit-logs" element={<AdminRoute><AuditLogs /></AdminRoute>} />
+              <Route path="*"          element={<NotFound />} />
             </Routes>
           </main>
         </div>

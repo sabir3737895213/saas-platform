@@ -1,8 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Globe, LogOut, User, ChevronDown, Bell, Zap, Building2, CreditCard } from "lucide-react";
+import { Globe, LogOut, User, ChevronDown, Bell, Zap, Building2, CreditCard, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -11,7 +10,11 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { useAuthStore } from "@/store/auth";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
+import { adminApiClient } from "@/services/api-client";
 import type { Tenant } from "@shared/schema";
+
+const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
+const LOW_TOKEN_THRESHOLD = 500;
 
 interface AppHeaderProps {
   adminMode?: boolean;
@@ -28,11 +31,20 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
     enabled: !adminMode && store.isAuthenticated(),
   });
 
+  const { data: adminMe } = useQuery<{ id: string; email: string; role: string }>({
+    queryKey: ["/api/admin/me"],
+    queryFn: () => adminApiClient.get("/api/admin/me").then((r) => r.json()),
+    enabled: adminMode && store.isAdmin(),
+  });
+
   const displayName = adminMode ? "Admin" : (tenant?.name ?? store.user?.name ?? "User");
   const initials = displayName.charAt(0).toUpperCase();
-  const email = adminMode ? "admin@whatsdash.com" : (tenant?.email ?? "");
-  const plan = tenant?.plan ?? "PRO";
+  const email = adminMode ? (adminMe?.email ?? "") : (tenant?.email ?? "");
+  const plan = tenant?.plan ?? "FREE";
   const tokensUsed = tenant?.tokensUsed ?? 0;
+  const planLimit = PLAN_LIMITS[plan] ?? PLAN_LIMITS.FREE;
+  const tokensRemaining = planLimit - tokensUsed;
+  const isLowTokens = !adminMode && tokensRemaining < LOW_TOKEN_THRESHOLD;
   const currentLang = languages.find((l) => l.code === language) ?? languages[0];
 
   const handleLogout = () => {
@@ -48,8 +60,22 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
   return (
     <div className="flex items-center gap-1.5 ms-auto">
 
+      {/* Low-token warning — tenant mode, critically low balance */}
+      {isLowTokens && (
+        <div
+          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-destructive/10 border border-destructive/30 cursor-default animate-pulse"
+          data-testid="banner-low-tokens"
+          title="AI credits critically low"
+        >
+          <AlertTriangle className="w-3.5 h-3.5 text-destructive flex-shrink-0" />
+          <span className="text-xs font-medium text-destructive">
+            Credits low ({tokensRemaining.toLocaleString()} left)
+          </span>
+        </div>
+      )}
+
       {/* AI Tokens badge — tenant mode only */}
-      {!adminMode && (
+      {!adminMode && !isLowTokens && (
         <div
           className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 cursor-default"
           data-testid="badge-ai-tokens"

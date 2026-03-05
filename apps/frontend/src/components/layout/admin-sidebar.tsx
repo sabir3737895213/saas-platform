@@ -5,16 +5,17 @@ import {
   SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, Megaphone, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, Users, Megaphone, ShieldCheck, ScrollText } from "lucide-react";
 
 export function AdminSidebar() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
 
   const adminNav = [
-    { key: "overview",         url: "/admin",           icon: LayoutDashboard, label: t("nav.overview") },
-    { key: "tenants",          url: "/admin/tenants",   icon: Users,           label: t("nav.tenants") },
-    { key: "globalCampaigns",  url: "/admin/campaigns", icon: Megaphone,       label: t("nav.globalCampaigns") },
+    { key: "overview",        url: "/admin",              icon: LayoutDashboard, label: t("nav.overview") },
+    { key: "tenants",         url: "/admin/tenants",      icon: Users,           label: t("nav.tenants") },
+    { key: "globalCampaigns", url: "/admin/campaigns",    icon: Megaphone,       label: t("nav.globalCampaigns") },
+    { key: "auditLogs",       url: "/admin/audit-logs",   icon: ScrollText,      label: "Audit Logs" },
   ];
 
   return (

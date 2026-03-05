@@ -75,6 +75,68 @@ router.patch("/tenants/:id", adminMiddleware(), async (req: AdminRequest, res: R
   }
 });
 
+router.patch("/tenants/:id/payment-verified", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const { verified } = z.object({ verified: z.boolean() }).parse(req.body);
+
+    const tenant = await storage.getTenant(req.params.id);
+    if (!tenant) return res.status(404).json({ error: "Tenant not found" });
+
+    const updated = await storage.updateTenant(req.params.id, { paymentVerified: verified });
+
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: verified ? "SET_PAID" : "SUSPEND",
+      tenantId: req.params.id,
+      note: verified
+        ? `Payment verified for ${tenant.email}`
+        : `Payment unverified (suspended) for ${tenant.email}`,
+    });
+
+    res.json(sanitize(updated));
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/tenants/:id/topup", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const { amount } = z.object({
+      amount: z.number().int().positive().max(10_000_000),
+    }).parse(req.body);
+
+    const tenant = await storage.getTenant(req.params.id);
+    if (!tenant) return res.status(404).json({ error: "Tenant not found" });
+
+    const currentUsed = tenant.tokensUsed ?? 0;
+    const newUsed = Math.max(0, currentUsed - amount);
+    const updated = await storage.updateTenant(req.params.id, { tokensUsed: newUsed });
+
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: "TOP_UP",
+      tenantId: req.params.id,
+      deltaTokens: amount,
+      note: `Topped up ${amount.toLocaleString()} tokens for ${tenant.email} (was ${currentUsed}, now ${newUsed})`,
+    });
+
+    res.json({ ok: true, deltaTokens: amount, tokensUsed: newUsed, tenant: sanitize(updated) });
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.get("/audit-logs", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try {
+    const logs = await storage.getAuditLogs();
+    res.json(logs);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 router.delete("/tenants/:id", adminMiddleware(), async (req: AdminRequest, res: Response) => {
   try { await storage.deleteTenant(req.params.id); res.json({ ok: true }); }
   catch (e: any) { res.status(500).json({ error: e.message }); }

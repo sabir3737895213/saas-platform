@@ -92,6 +92,8 @@ export interface IStorage {
     deltaTokens?: number;
     note?: string;
   }): Promise<void>;
+
+  getAuditLogs(limit?: number): Promise<any[]>;
 }
 
 function firstOrUndef<T>(rows: T[]): T | undefined {
@@ -408,6 +410,14 @@ export class DrizzleStorage implements IStorage {
       deltaTokens: entry.deltaTokens ?? 0,
       note: entry.note ?? null,
     });
+  }
+
+  async getAuditLogs(limit = 100) {
+    return db
+      .select()
+      .from(adminAuditLogs)
+      .orderBy(desc(adminAuditLogs.createdAt))
+      .limit(limit);
   }
 }
 

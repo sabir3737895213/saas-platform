@@ -3,14 +3,27 @@ import { storage } from "@whatsdash/database";
 
 const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
 
+const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
+const MIN_TOKENS_THRESHOLD = parseInt(process.env.MIN_TOKENS_THRESHOLD ?? "500", 10);
+
 export const handleIncomingMessage = async (tenantId: string, userText: string): Promise<string> => {
   try {
-    const [profile, products] = await Promise.all([
+    const [tenant, profile, products] = await Promise.all([
+      storage.getTenant(tenantId),
       storage.getBusinessProfile(tenantId),
       storage.getProducts(tenantId),
     ]);
 
     if (!profile) return "I am currently unavailable.";
+
+    if (tenant) {
+      const planLimit = PLAN_LIMITS[tenant.plan ?? "FREE"] ?? PLAN_LIMITS.FREE;
+      const remaining = planLimit - (tenant.tokensUsed ?? 0);
+      if (remaining < MIN_TOKENS_THRESHOLD) {
+        console.warn(`[AI] Tenant ${tenantId} token balance critically low (${remaining} remaining). Blocking OpenRouter call.`);
+        return "Your AI credits are critically low. Please contact support to top up.";
+      }
+    }
 
     const model = process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
 

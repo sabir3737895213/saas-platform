@@ -66,7 +66,7 @@ export const useAuthStore = create<AuthState>()(
         const t = get().adminToken;
         if (!isTokenValid(t)) return false;
         const payload = parseJwt(t!);
-        return payload?.role === "admin";
+        return payload?.role === "SUPERADMIN";
       },
     }),
     {
