@@ -1,9 +1,10 @@
 import { db, eq, desc, sql } from "./client.js";
 import {
-  tenants, businessProfiles, products, customers,
+  admins, tenants, businessProfiles, products, customers,
   conversations, messages, whatsappSessions, campaigns,
 } from "@shared/schema";
 import type {
+  Admin, InsertAdmin,
   Tenant, InsertTenant,
   BusinessProfile, InsertBusinessProfile,
   Product, InsertProduct,
@@ -14,6 +15,10 @@ import type {
 } from "./types.js";
 
 export interface IStorage {
+  getAdminByEmail(email: string): Promise<Admin | undefined>;
+  getAdminById(id: string): Promise<Admin | undefined>;
+  createAdmin(data: InsertAdmin): Promise<Admin>;
+
   getTenants(): Promise<Tenant[]>;
   getTenant(id: string): Promise<Tenant | undefined>;
   getTenantByEmail(email: string): Promise<Tenant | undefined>;
@@ -77,6 +82,22 @@ function firstOrUndef<T>(rows: T[]): T | undefined {
 }
 
 export class DrizzleStorage implements IStorage {
+  // ── Admins ─────────────────────────────────────────────────────────────────
+  async getAdminByEmail(email: string) {
+    const rows = await db.select().from(admins).where(eq(admins.email, email));
+    return firstOrUndef(rows) as Admin | undefined;
+  }
+
+  async getAdminById(id: string) {
+    const rows = await db.select().from(admins).where(eq(admins.id, id));
+    return firstOrUndef(rows) as Admin | undefined;
+  }
+
+  async createAdmin(data: InsertAdmin) {
+    const rows = await db.insert(admins).values(data as any).returning();
+    return rows[0] as Admin;
+  }
+
   // ── Tenants ────────────────────────────────────────────────────────────────
   async getTenants() {
     return db.select().from(tenants) as Promise<Tenant[]>;

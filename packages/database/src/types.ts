@@ -68,6 +68,13 @@ export interface Campaign {
   completed: number | null;
 }
 
+export interface Admin {
+  id: string;
+  email: string;
+  passwordHash: string;
+  role: "SUPERADMIN" | null;
+}
+
 // Insert types
 export type InsertTenant = Omit<Tenant, "id">;
 export type InsertBusinessProfile = Omit<BusinessProfile, "id">;
@@ -76,3 +83,4 @@ export type InsertCustomer = Omit<Customer, "id">;
 export type InsertConversation = Omit<Conversation, "id" | "createdAt">;
 export type InsertMessage = Omit<Message, "id" | "createdAt">;
 export type InsertCampaign = Omit<Campaign, "id">;
+export type InsertAdmin = Omit<Admin, "id">;

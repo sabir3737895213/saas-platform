@@ -1,16 +1,14 @@
 import { Router, type Request, type Response } from "express";
 import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
 import { storage } from "@whatsdash/database";
 import { adminMiddleware, type AdminRequest } from "../middleware/admin.js";
 import { z } from "zod";
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@whatsdash.com";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin1234";
-
 const router = Router();
 
-function signAdminToken() {
-  return jwt.sign({ role: "admin" }, process.env.JWT_SECRET!, { expiresIn: "8h" });
+function signAdminToken(adminId: string) {
+  return jwt.sign({ adminId, role: "SUPERADMIN" }, process.env.JWT_SECRET!, { expiresIn: "8h" });
 }
 
 function sanitize(t: any) {
@@ -18,16 +16,38 @@ function sanitize(t: any) {
   return rest;
 }
 
-router.post("/login", (req: Request, res: Response) => {
-  const { email, password } = req.body;
-  if (email !== ADMIN_EMAIL || password !== ADMIN_PASSWORD) {
-    return res.status(401).json({ error: "Invalid admin credentials" });
+router.post("/login", async (req: Request, res: Response) => {
+  try {
+    const { email, password } = z.object({
+      email: z.string().email(),
+      password: z.string().min(1),
+    }).parse(req.body);
+
+    const admin = await storage.getAdminByEmail(email);
+    if (!admin) return res.status(401).json({ error: "Invalid admin credentials" });
+
+    if (admin.role !== "SUPERADMIN") {
+      return res.status(403).json({ error: "Insufficient privileges" });
+    }
+
+    const valid = await bcrypt.compare(password, admin.passwordHash);
+    if (!valid) return res.status(401).json({ error: "Invalid admin credentials" });
+
+    res.json({ token: signAdminToken(admin.id) });
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
   }
-  res.json({ token: signAdminToken() });
 });
 
-router.get("/me", adminMiddleware(), (req: AdminRequest, res: Response) => {
-  res.json({ role: "admin", email: ADMIN_EMAIL });
+router.get("/me", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const admin = await storage.getAdminById(req.adminId!);
+    if (!admin) return res.status(404).json({ error: "Admin not found" });
+    res.json({ id: admin.id, email: admin.email, role: admin.role });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
 router.get("/stats", adminMiddleware(), async (_req: AdminRequest, res: Response) => {

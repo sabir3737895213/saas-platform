@@ -8,7 +8,11 @@
     "generate": "prisma generate",
     "db:push": "prisma db push",
     "db:pull": "prisma db pull",
-    "studio": "prisma studio"
+    "studio": "prisma studio",
+    "seed": "tsx prisma/seed.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",

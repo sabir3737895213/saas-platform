@@ -7,34 +7,45 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Plan { FREE, PRO, BUSINESS }
-enum Status { ACTIVE, SUSPENDED }
-enum Role { SUPERADMIN }
+enum Plan {
+  FREE
+  PRO
+  BUSINESS
+}
+
+enum Status {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Role {
+  SUPERADMIN
+}
 
 model Admin {
-  id           String   @id @default(uuid())
-  email        String   @unique
+  id           String @id @default(uuid())
+  email        String @unique
   passwordHash String
-  role         Role     @default(SUPERADMIN)
+  role         Role   @default(SUPERADMIN)
 }
 
 model Tenant {
-  id              String   @id @default(uuid())
+  id              String  @id @default(uuid())
   name            String
-  email           String   @unique
+  email           String  @unique
   passwordHash    String
-  plan            Plan     @default(FREE)
-  status          Status   @default(ACTIVE)
-  paymentVerified Boolean  @default(false)
-  tokensUsed      Int      @default(0)
-  messagesUsed    Int      @default(0)
+  plan            Plan    @default(FREE)
+  status          Status  @default(ACTIVE)
+  paymentVerified Boolean @default(false)
+  tokensUsed      Int     @default(0)
+  messagesUsed    Int     @default(0)
 
-  profile         BusinessProfile?
-  products        Product[]
-  customers       Customer[]
-  conversations   Conversation[]
-  sessions        WhatsAppSession[]
-  campaigns       Campaign[]
+  profile       BusinessProfile?
+  products      Product[]
+  customers     Customer[]
+  conversations Conversation[]
+  sessions      WhatsAppSession[]
+  campaigns     Campaign[]
 }
 
 model BusinessProfile {
@@ -64,6 +75,7 @@ model Customer {
   phone         String
   name          String?
   conversations Conversation[]
+
   @@unique([tenantId, phone])
 }
 
@@ -86,18 +98,18 @@ model Message {
 }
 
 model WhatsAppSession {
-  id        String   @id @default(uuid())
+  id        String @id @default(uuid())
   tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
   stateData Json
 }
 
 model Campaign {
-  id        String   @id @default(uuid())
+  id        String @id @default(uuid())
   tenantId  String
-  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
   name      String
   status    String
-  tasks     Int      @default(0)
-  completed Int      @default(0)
+  tasks     Int    @default(0)
+  completed Int    @default(0)
 }
