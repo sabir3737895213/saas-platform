@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Zap, Loader2 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
-import { setToken } from "@/lib/auth";
+import { setToken, clearAdminToken } from "@/lib/auth";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -56,6 +56,7 @@ export default function Login() {
       const res = await apiRequest("POST", "/api/auth/login", data, { skipRedirectOn401: true });
       const body = await res.json();
       setToken(body.token);
+      clearAdminToken();
       queryClient.clear();
       navigate("/");
     } catch (e: any) {
@@ -74,6 +75,7 @@ export default function Login() {
       }, { skipRedirectOn401: true });
       const body = await res.json();
       setToken(body.token);
+      clearAdminToken();
       queryClient.clear();
       navigate("/");
     } catch (e: any) {

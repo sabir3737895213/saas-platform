@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { storage } from "./storage";
 import { tenantMiddleware, jwtOnly, type AuthRequest } from "./middleware/tenant";
+import { registerAdminRoutes } from "./admin-routes";
 import { insertTenantSchema } from "@shared/schema";
 import { z } from "zod";
 
@@ -13,6 +14,9 @@ function signToken(tenantId: string) {
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
+
+  // ── Admin ─────────────────────────────────────────────────────────────────
+  registerAdminRoutes(app);
 
   // ── Auth ──────────────────────────────────────────────────────────────────
 

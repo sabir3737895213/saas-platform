@@ -22,6 +22,20 @@ A full-stack SaaS dashboard for managing a WhatsApp-powered business: conversati
 - jwtOnly(): lightweight JWT-only bypass for GET /api/tenant, GET /api/auth/me, POST /api/auth/activate
 - ActivationWall: fullscreen fixed overlay (z-50) shown when status=PENDING_PAYMENT, no dismiss
 
+## Frontend Structure
+```
+client/src/
+├── components/layout/   # sidebar.tsx, admin-sidebar.tsx, activation-wall.tsx (re-export), theme-toggle.tsx (re-export)
+├── components/whatsapp/ # qr-code-viewer.tsx, chat-bubble.tsx
+├── components/ui/       # shadcn components (unchanged)
+├── hooks/               # useAuth.ts, useTenant.ts (+ existing use-toast, use-mobile)
+├── pages/auth/          # login.tsx, checkout.tsx
+├── pages/tenant/        # dashboard, conversations, customers, catalog, campaigns, profile-edit, whatsapp-connect
+├── pages/admin/         # login.tsx, admin-dashboard.tsx, tenants-list.tsx, global-campaigns.tsx
+├── services/            # api-client.ts (apiClient + adminApiClient), whatsapp.ts
+└── lib/                 # auth.ts (tenant + admin tokens), queryClient.ts, utils.ts
+```
+
 ## Pages / Features
 1. **Dashboard** (`/`) - Stats overview, recent conversations, campaign activity, usage meters
 2. **Conversations** (`/conversations`) - WhatsApp-Web-style split panel: list + message thread with send
@@ -29,7 +43,12 @@ A full-stack SaaS dashboard for managing a WhatsApp-powered business: conversati
 4. **Products** (`/products`) - Product/service catalog for AI reference (CRUD)
 5. **Campaigns** (`/campaigns`) - Broadcast campaigns with run simulation and progress tracking
 6. **Business Profile** (`/profile`) - Account settings + AI bot profile (profession, description, FAQ, guidelines)
-7. **WhatsApp** (`/whatsapp`) - Session connect/disconnect simulation with status indicator
+7. **WhatsApp** (`/whatsapp`) - Session manager, connect/disconnect, QR code display
+8. **Checkout** (`/checkout`) - PRO/BUSINESS plan selection and simulated payment flow
+9. **Admin Login** (`/admin/login`) - Admin credentials (admin@whatsdash.com / admin1234); clears tenant session
+10. **Admin Overview** (`/admin`) - Global KPIs: tenants, MRR, messages, campaigns; status breakdown
+11. **Admin Tenants** (`/admin/tenants`) - All tenants with suspend/activate/upgrade/downgrade/delete actions
+12. **Admin Campaigns** (`/admin/campaigns`) - All campaigns across all tenants with tenant attribution
 
 ## Project Structure
 ```

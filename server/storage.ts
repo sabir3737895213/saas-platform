@@ -73,6 +73,18 @@ export interface IStorage {
     tokensUsed: number;
   }>;
 
+  // Admin
+  getAdminStats(): Promise<{
+    totalTenants: number;
+    activeTenants: number;
+    pendingTenants: number;
+    suspendedTenants: number;
+    totalMessagesUsed: number;
+    totalCampaigns: number;
+    estimatedMRR: number;
+  }>;
+  getAllCampaigns(): Promise<(Campaign & { tenantName: string; tenantEmail: string })[]>;
+
   // Users (legacy)
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
@@ -235,6 +247,38 @@ export class DbStorage implements IStorage {
       messagesUsed: tenant?.messagesUsed ?? 0,
       tokensUsed: tenant?.tokensUsed ?? 0,
     };
+  }
+
+  async getAdminStats() {
+    const PLAN_MRR: Record<string, number> = { PRO: 29, BUSINESS: 99 };
+    const allTenants = await db.select().from(tenants);
+    const [campCount] = await db.select({ count: count() }).from(campaigns);
+    const totalMessagesUsed = allTenants.reduce((s, t) => s + (t.messagesUsed ?? 0), 0);
+    const estimatedMRR = allTenants
+      .filter(t => t.status === "ACTIVE")
+      .reduce((s, t) => s + (PLAN_MRR[t.plan ?? "PRO"] ?? 29), 0);
+    return {
+      totalTenants: allTenants.length,
+      activeTenants: allTenants.filter(t => t.status === "ACTIVE").length,
+      pendingTenants: allTenants.filter(t => t.status === "PENDING_PAYMENT").length,
+      suspendedTenants: allTenants.filter(t => t.status === "SUSPENDED").length,
+      totalMessagesUsed,
+      totalCampaigns: Number(campCount.count),
+      estimatedMRR,
+    };
+  }
+
+  async getAllCampaigns() {
+    const rows = await db
+      .select({ campaign: campaigns, tenant: { name: tenants.name, email: tenants.email } })
+      .from(campaigns)
+      .leftJoin(tenants, eq(campaigns.tenantId, tenants.id))
+      .orderBy(desc(campaigns.createdAt));
+    return rows.map(r => ({
+      ...r.campaign,
+      tenantName: r.tenant?.name ?? "Unknown",
+      tenantEmail: r.tenant?.email ?? "",
+    }));
   }
 
   async getUser(id: string) {
