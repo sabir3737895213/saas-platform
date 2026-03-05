@@ -70,10 +70,17 @@ client/src/
     queryClient.ts     - TanStack Query client + apiRequest with auth headers
 
 server/
-  routes.ts          - All API endpoints (thin, delegates to storage)
+  index.ts           - Entry point: cors(), raw webhook body, express.json(), error handler, Vite
+  routes.ts          - Orchestrator: mounts auth/tenant/admin routers, jwtOnly GET /api/tenant
+  routes/
+    auth.ts          - POST /register, /login; GET /me; POST /activate (jwtOnly)
+    tenant.ts        - All /api/tenant/* routes (mounted with tenantMiddleware)
+    admin.ts         - All /api/admin/* routes (per-route adminMiddleware)
+    webhooks.ts      - POST /api/webhooks/stripe (raw body, Stripe sig verification stub)
   storage.ts         - Database abstraction layer (DbStorage class)
   middleware/
-    tenant.ts        - JWT tenant middleware with plan limit check
+    tenant.ts        - tenantMiddleware() + jwtOnly() helpers
+    admin.ts         - adminMiddleware() helper
 
 shared/
   schema.ts          - Drizzle schema + Zod validation types

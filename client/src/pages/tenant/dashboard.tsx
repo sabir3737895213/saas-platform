@@ -51,10 +51,10 @@ function StatCard({ icon: Icon, label, value, sub, loading, color }: {
 }
 
 export default function Dashboard() {
-  const { data: stats, isLoading: statsLoading } = useQuery<Stats>({ queryKey: ["/api/stats"] });
+  const { data: stats, isLoading: statsLoading } = useQuery<Stats>({ queryKey: ["/api/tenant/stats"] });
   const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
-  const { data: conversations, isLoading: convsLoading } = useQuery<ConversationWithCustomer[]>({ queryKey: ["/api/conversations"] });
-  const { data: campaigns, isLoading: campsLoading } = useQuery<Campaign[]>({ queryKey: ["/api/campaigns"] });
+  const { data: conversations, isLoading: convsLoading } = useQuery<ConversationWithCustomer[]>({ queryKey: ["/api/tenant/conversations"] });
+  const { data: campaigns, isLoading: campsLoading } = useQuery<Campaign[]>({ queryKey: ["/api/tenant/campaigns"] });
 
   const plan = tenant?.plan ?? "PRO";
   const msgLimit = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS] ?? 10000;

@@ -34,7 +34,7 @@ export default function Products() {
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const { data: products, isLoading } = useQuery<Product[]>({ queryKey: ["/api/products"] });
+  const { data: products, isLoading } = useQuery<Product[]>({ queryKey: ["/api/tenant/products"] });
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -55,11 +55,11 @@ export default function Products() {
 
   const createMutation = useMutation({
     mutationFn: async (data: z.infer<typeof formSchema>) => {
-      const res = await apiRequest("POST", "/api/products", data);
+      const res = await apiRequest("POST", "/api/tenant/products", data);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/products"] });
       setDialogOpen(false);
       toast({ title: "Product added" });
     },
@@ -68,11 +68,11 @@ export default function Products() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: z.infer<typeof formSchema> }) => {
-      const res = await apiRequest("PATCH", `/api/products/${id}`, data);
+      const res = await apiRequest("PATCH", `/api/tenant/products/${id}`, data);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/products"] });
       setDialogOpen(false);
       toast({ title: "Product updated" });
     },
@@ -80,11 +80,11 @@ export default function Products() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await apiRequest("DELETE", `/api/products/${id}`);
+      const res = await apiRequest("DELETE", `/api/tenant/products/${id}`);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/products"] });
       setDeleteId(null);
       toast({ title: "Product deleted" });
     },

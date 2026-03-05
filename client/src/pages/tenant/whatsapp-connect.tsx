@@ -15,7 +15,7 @@ export default function WhatsApp() {
   const [pollInterval, setPollInterval] = useState<number | undefined>(undefined);
 
   const { data: session, isLoading, refetch } = useQuery<WhatsAppSession | null>({
-    queryKey: ["/api/session"],
+    queryKey: ["/api/tenant/session"],
     refetchInterval: connecting ? 2000 : undefined,
   });
 
@@ -28,11 +28,11 @@ export default function WhatsApp() {
 
   const connectMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/session/connect", {});
+      const res = await apiRequest("POST", "/api/tenant/session/connect", {});
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/session"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/session"] });
       setConnecting(true);
       toast({ title: "Scanning QR code…", description: "Your WhatsApp is connecting. This takes a few seconds." });
     },
@@ -41,11 +41,11 @@ export default function WhatsApp() {
 
   const disconnectMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/session/disconnect", {});
+      const res = await apiRequest("POST", "/api/tenant/session/disconnect", {});
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/session"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/session"] });
       setConnecting(false);
       toast({ title: "Disconnected", description: "Your WhatsApp session has been closed." });
     },

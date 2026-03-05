@@ -29,7 +29,7 @@ const tenantSchema = z.object({
 export default function Profile() {
   const { toast } = useToast();
 
-  const { data: profile, isLoading: profileLoading } = useQuery<BusinessProfile | null>({ queryKey: ["/api/profile"] });
+  const { data: profile, isLoading: profileLoading } = useQuery<BusinessProfile | null>({ queryKey: ["/api/tenant/profile"] });
   const { data: tenant, isLoading: tenantLoading } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
 
   const profileForm = useForm<z.infer<typeof profileSchema>>({
@@ -52,11 +52,11 @@ export default function Profile() {
 
   const profileMutation = useMutation({
     mutationFn: async (data: z.infer<typeof profileSchema>) => {
-      const res = await apiRequest("PUT", "/api/profile", data);
+      const res = await apiRequest("PUT", "/api/tenant/profile", data);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/profile"] });
       toast({ title: "Business profile saved" });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),

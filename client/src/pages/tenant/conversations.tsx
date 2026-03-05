@@ -49,14 +49,14 @@ export default function Conversations() {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const { data: conversations, isLoading: convsLoading } = useQuery<ConversationWithCustomer[]>({
-    queryKey: ["/api/conversations"],
+    queryKey: ["/api/tenant/conversations"],
   });
-  const { data: customers } = useQuery<Customer[]>({ queryKey: ["/api/customers"] });
+  const { data: customers } = useQuery<Customer[]>({ queryKey: ["/api/tenant/customers"] });
   const { data: messages, isLoading: msgsLoading } = useQuery<Message[]>({
-    queryKey: ["/api/conversations", selectedId, "messages"],
+    queryKey: ["/api/tenant/conversations", selectedId, "messages"],
     queryFn: async () => {
       if (!selectedId) return [];
-      const res = await fetch(`/api/conversations/${selectedId}/messages`, { credentials: "include" });
+      const res = await fetch(`/api/tenant/conversations/${selectedId}/messages`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to load messages");
       return res.json();
     },
@@ -76,15 +76,15 @@ export default function Conversations() {
   const sendMutation = useMutation({
     mutationFn: async () => {
       if (!selectedId || !newMsg.trim()) return;
-      const res = await apiRequest("POST", `/api/conversations/${selectedId}/messages`, {
+      const res = await apiRequest("POST", `/api/tenant/conversations/${selectedId}/messages`, {
         sender: "BOT",
         content: newMsg,
       });
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/conversations", selectedId, "messages"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/conversations", selectedId, "messages"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/conversations"] });
       setNewMsg("");
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
@@ -92,11 +92,11 @@ export default function Conversations() {
 
   const createConvMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/conversations", { customerId: newConvCustomer });
+      const res = await apiRequest("POST", "/api/tenant/conversations", { customerId: newConvCustomer });
       return res.json();
     },
     onSuccess: (data: any) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/conversations"] });
       setNewConvOpen(false);
       setNewConvCustomer("");
       if (data?.id) setSelectedId(data.id);

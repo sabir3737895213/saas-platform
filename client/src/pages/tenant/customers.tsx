@@ -40,7 +40,7 @@ export default function Customers() {
   const [editCustomer, setEditCustomer] = useState<Customer | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const { data: customers, isLoading } = useQuery<Customer[]>({ queryKey: ["/api/customers"] });
+  const { data: customers, isLoading } = useQuery<Customer[]>({ queryKey: ["/api/tenant/customers"] });
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -61,12 +61,12 @@ export default function Customers() {
 
   const createMutation = useMutation({
     mutationFn: async (data: z.infer<typeof formSchema>) => {
-      const res = await apiRequest("POST", "/api/customers", data);
+      const res = await apiRequest("POST", "/api/tenant/customers", data);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/customers"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/stats"] });
       setDialogOpen(false);
       toast({ title: "Customer added" });
     },
@@ -75,11 +75,11 @@ export default function Customers() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: z.infer<typeof formSchema> }) => {
-      const res = await apiRequest("PATCH", `/api/customers/${id}`, data);
+      const res = await apiRequest("PATCH", `/api/tenant/customers/${id}`, data);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/customers"] });
       setDialogOpen(false);
       toast({ title: "Customer updated" });
     },
@@ -87,12 +87,12 @@ export default function Customers() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await apiRequest("DELETE", `/api/customers/${id}`);
+      const res = await apiRequest("DELETE", `/api/tenant/customers/${id}`);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/customers"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/stats"] });
       setDeleteId(null);
       toast({ title: "Customer deleted" });
     },

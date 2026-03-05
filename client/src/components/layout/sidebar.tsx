@@ -28,7 +28,7 @@ export function AppSidebar() {
   const [location] = useLocation();
   const { logout } = useAuth();
   const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
-  const { data: session } = useQuery<WhatsAppSession | null>({ queryKey: ["/api/session"] });
+  const { data: session } = useQuery<WhatsAppSession | null>({ queryKey: ["/api/tenant/session"] });
 
   return (
     <Sidebar>

@@ -41,7 +41,7 @@ export default function Campaigns() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const { data: campaigns, isLoading } = useQuery<Campaign[]>({ queryKey: ["/api/campaigns"] });
+  const { data: campaigns, isLoading } = useQuery<Campaign[]>({ queryKey: ["/api/tenant/campaigns"] });
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -50,12 +50,12 @@ export default function Campaigns() {
 
   const createMutation = useMutation({
     mutationFn: async (data: z.infer<typeof formSchema>) => {
-      const res = await apiRequest("POST", "/api/campaigns", data);
+      const res = await apiRequest("POST", "/api/tenant/campaigns", data);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/campaigns"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/stats"] });
       setDialogOpen(false);
       form.reset();
       toast({ title: "Campaign created" });
@@ -65,24 +65,24 @@ export default function Campaigns() {
 
   const runMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await apiRequest("POST", `/api/campaigns/${id}/run`, {});
+      const res = await apiRequest("POST", `/api/tenant/campaigns/${id}/run`, {});
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/campaigns"] });
       toast({ title: "Campaign started", description: "Messages are being sent…" });
-      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] }), 6000);
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["/api/tenant/campaigns"] }), 6000);
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await apiRequest("DELETE", `/api/campaigns/${id}`);
+      const res = await apiRequest("DELETE", `/api/tenant/campaigns/${id}`);
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/campaigns"] });
       setDeleteId(null);
       toast({ title: "Campaign deleted" });
     },

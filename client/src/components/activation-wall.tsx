@@ -28,10 +28,10 @@ export function ActivationWall() {
     onSuccess: (data: Tenant) => {
       qc.setQueryData(["/api/tenant"], data);
       qc.invalidateQueries({ queryKey: ["/api/tenant"] });
-      qc.invalidateQueries({ queryKey: ["/api/stats"] });
-      qc.invalidateQueries({ queryKey: ["/api/conversations"] });
-      qc.invalidateQueries({ queryKey: ["/api/customers"] });
-      qc.invalidateQueries({ queryKey: ["/api/campaigns"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/stats"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/conversations"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/customers"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/campaigns"] });
       toast({
         title: "Account activated!",
         description: "Your PRO plan is now active. Welcome aboard!",
