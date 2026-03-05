@@ -1,5 +1,4 @@
 import EventEmitter from "events";
-import type { WhatsAppSession } from "@whatsdash/database";
 
 export interface WAMessage {
   from: string;
@@ -21,19 +20,6 @@ export declare interface WhatsAppSocketManager {
   on(event: "message", listener: (msg: WAMessage) => void): this;
 }
 
-/**
- * WhatsAppSocketManager
- *
- * Manages one Baileys socket per tenant. Persists auth state to the database
- * via the `@whatsdash/database` storage layer so sessions survive restarts.
- *
- * Usage:
- *   const manager = new WhatsAppSocketManager(tenantId, storage);
- *   manager.on("qr", (qr) => sendToFrontend(qr));
- *   manager.on("connected", (phone) => console.log("Connected:", phone));
- *   await manager.connect();
- *   await manager.disconnect();
- */
 export class WhatsAppSocketManager extends EventEmitter {
   private tenantId: string;
   private state: WAConnectionState = { connected: false };
@@ -48,11 +34,14 @@ export class WhatsAppSocketManager extends EventEmitter {
     return { ...this.state };
   }
 
+  /** Returns the raw Baileys socket, or null if not connected. */
+  getSocket(): any {
+    return this.socket;
+  }
+
   async connect(): Promise<void> {
     try {
-      // Baileys is an optional runtime dependency — check if it is available
       const baileys = await import("@whiskeysockets/baileys").catch(() => null);
-
       if (!baileys) {
         console.warn("[WhatsApp] @whiskeysockets/baileys not available — using simulator");
         await this._simulateConnect();
@@ -60,8 +49,6 @@ export class WhatsAppSocketManager extends EventEmitter {
       }
 
       const { default: makeWASocket, DisconnectReason, useMultiFileAuthState } = baileys as any;
-
-      // In production replace with a database-backed auth state adapter
       const { state, saveCreds } = await useMultiFileAuthState(
         `/tmp/baileys-auth/${this.tenantId}`
       );
@@ -91,10 +78,8 @@ export class WhatsAppSocketManager extends EventEmitter {
         if (connection === "close") {
           const shouldReconnect =
             (lastDisconnect?.error as any)?.output?.statusCode !== DisconnectReason.loggedOut;
-
           this.state = { connected: false };
           this.emit("disconnected");
-
           if (shouldReconnect) {
             console.log(`[WhatsApp] Tenant ${this.tenantId} — reconnecting...`);
             setTimeout(() => this.connect(), 5000);
@@ -143,7 +128,11 @@ export class WhatsAppSocketManager extends EventEmitter {
     await this.socket.sendMessage(jid, { text });
   }
 
-  // ── Fallback simulator (no real WhatsApp) ────────────────────────────────────
+  async sendPresenceUpdate(type: "composing" | "paused" | "available", jid: string): Promise<void> {
+    if (!this.socket || !this.state.connected) return;
+    await this.socket.sendPresenceUpdate(type, jid);
+  }
+
   private async _simulateConnect(): Promise<void> {
     this.state = { connected: false, qrCode: "SIMULATED_QR" };
     this.emit("qr", "SIMULATED_QR");
@@ -153,7 +142,7 @@ export class WhatsAppSocketManager extends EventEmitter {
   }
 }
 
-// ── Global registry: one socket per tenant ────────────────────────────────────
+// ── Global registry ────────────────────────────────────────────────────────────
 const registry = new Map<string, WhatsAppSocketManager>();
 
 export function getSocketManager(tenantId: string): WhatsAppSocketManager {
@@ -161,6 +150,16 @@ export function getSocketManager(tenantId: string): WhatsAppSocketManager {
     registry.set(tenantId, new WhatsAppSocketManager(tenantId));
   }
   return registry.get(tenantId)!;
+}
+
+/**
+ * Returns the manager for a tenant if it exists AND is connected.
+ * Used by the campaign worker to send messages. Returns null if not connected.
+ */
+export function getSession(tenantId: string): WhatsAppSocketManager | null {
+  const manager = registry.get(tenantId);
+  if (!manager || !manager.connectionState.connected) return null;
+  return manager;
 }
 
 export function removeSocketManager(tenantId: string): void {

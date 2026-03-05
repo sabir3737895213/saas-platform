@@ -1,7 +1,7 @@
 import { Router, type Response } from "express";
 import { storage } from "@whatsdash/database";
 import { getSocketManager } from "@whatsdash/whatsapp";
-import { generateReply } from "@whatsdash/ai";
+import { handleIncomingMessage } from "@whatsdash/ai";
 import { enqueueCampaign } from "@whatsdash/campaign";
 import type { AuthRequest } from "../middleware/tenant.js";
 
@@ -97,14 +97,9 @@ router.post("/conversations/:id/messages", async (req: AuthRequest, res: Respons
     await storage.updateTenant(tenantId, { messagesUsed: (req.tenant!.messagesUsed ?? 0) + 1 });
 
     if (sender === "USER") {
-      const profile = await storage.getBusinessProfile(tenantId);
-      if (profile) {
-        const history = await storage.getMessages(req.params.id);
-        generateReply(profile, history, content)
-          .then((reply) => storage.createMessage({ conversationId: req.params.id, sender: "BOT", content: reply }))
-          .then(() => storage.updateTenant(tenantId, { messagesUsed: (req.tenant!.messagesUsed ?? 0) + 2 }))
-          .catch((err: any) => console.warn("[AI Reply]", err.message));
-      }
+      handleIncomingMessage(tenantId, content)
+        .then((reply) => storage.createMessage({ conversationId: req.params.id, sender: "BOT", content: reply }))
+        .catch((err: any) => console.warn("[AI Reply]", err.message));
     }
 
     res.json(msg);
@@ -151,6 +146,14 @@ router.post("/session/connect", async (req: AuthRequest, res: Response) => {
         conv = await storage.createConversation({ tenantId, customerId: customer.id });
       }
       await storage.createMessage({ conversationId: conv.id, sender: "USER", content: msg.body });
+
+      // Auto-reply via AI
+      handleIncomingMessage(tenantId, msg.body)
+        .then(async (reply) => {
+          await storage.createMessage({ conversationId: conv!.id, sender: "BOT", content: reply });
+          await manager.sendMessage(msg.from, reply);
+        })
+        .catch((err: any) => console.warn("[AI Auto-Reply]", err.message));
     });
 
     manager.connect();

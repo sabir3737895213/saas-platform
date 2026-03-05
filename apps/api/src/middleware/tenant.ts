@@ -4,7 +4,7 @@ import type { Tenant } from "@whatsdash/database";
 import type { Request, Response, NextFunction } from "express";
 
 const PLAN_LIMITS: Record<string, number> = {
-  FREE: 500,
+  FREE: 100,
   PRO: 10000,
   BUSINESS: 100000,
 };

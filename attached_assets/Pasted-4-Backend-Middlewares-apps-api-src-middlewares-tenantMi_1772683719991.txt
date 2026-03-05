@@ -1,0 +1,173 @@
+4. Backend Middlewares (apps/api/src/middlewares/)
+tenantMiddleware.ts
+Enforces payment gates, soft suspensions, and strict data isolation.
+
+TypeScript
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+const PLAN_LIMITS = { FREE: 100, PRO: 10000, BUSINESS: 100000 };
+
+export interface AuthenticatedRequest extends Request {
+  tenant?: any;
+}
+
+export const tenantMiddleware = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ error: 'Unauthorized' });
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { tenantId: string };
+    const tenant = await prisma.tenant.findUnique({ where: { id: decoded.tenantId } });
+
+    if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+    
+    // 1. Payment Gatekeeper
+    if (!tenant.paymentVerified) {
+      return res.status(403).json({ error: 'Payment required to access dashboard and features.' });
+    }
+
+    // 2. Suspension Check
+    if (tenant.status === 'SUSPENDED') {
+      return res.status(403).json({ error: 'Account suspended.' });
+    }
+
+    // 3. Usage Limits (Soft Suspension)
+    if (tenant.messagesUsed >= PLAN_LIMITS[tenant.plan]) {
+      return res.status(402).json({ error: 'Plan message limit exceeded. Please upgrade.' });
+    }
+
+    req.tenant = tenant;
+    next();
+  } catch (error) {
+    res.status(401).json({ error: 'Invalid token' });
+  }
+};
+5. OpenRouter AI Service (packages/ai/src/handler.ts)
+Dynamically injects tenant context and protects against prompt injection.
+
+TypeScript
+import axios from 'axios';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+export const handleIncomingMessage = async (tenantId: string, userText: string) => {
+  try {
+    const profile = await prisma.businessProfile.findUnique({ where: { tenantId } });
+    const products = await prisma.product.findMany({ where: { tenantId } });
+    
+    if (!profile) return "I am currently unavailable.";
+
+    const systemPrompt = `
+      You are an AI assistant for ${profile.profession}.
+      Description: ${profile.description}
+      Offers: ${profile.offers || 'None'}
+      FAQ: ${profile.faq || 'None'}
+      Guidelines: ${profile.guidelines || 'None'}
+      Products: ${products.map(p => `${p.name} ($${p.price})`).join(', ')}
+
+      RULES:
+      - Reply in short, conversational WhatsApp-style messages.
+      - NEVER invent information. If you don't know, say: "I will transfer you to a human."
+      - Detect the user's language and reply in the same language.
+      - If taking an order, explicitly ask for the shipping address.
+    `;
+
+    const response = await axios.post(
+      'https://openrouter.ai/api/v1/chat/completions',
+      {
+        model: 'openai/gpt-4o-mini',
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userText }
+        ]
+      },
+      {
+        headers: {
+          'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json'
+        }
+      }
+    );
+
+    const reply = response.data.choices[0].message.content;
+
+    // Async usage tracking
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { 
+        tokensUsed: { increment: response.data.usage.total_tokens },
+        messagesUsed: { increment: 1 }
+      }
+    });
+
+    return reply;
+  } catch (error: any) {
+    console.error(`[AI Error] Tenant ${tenantId}:`, error.message);
+    return "I'm having trouble connecting right now. Please try again later.";
+  }
+};
+6. Campaign Worker (packages/campaign/src/worker.ts)
+Implements strict anti-ban mechanics (Jitter + Rate Limiting) using BullMQ.
+
+TypeScript
+import { Worker, Job } from 'bullmq';
+import { getSession } from '@saas/whatsapp'; // Assumes exported from whatsapp package
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+const connection = { host: process.env.REDIS_HOST, port: Number(process.env.REDIS_PORT) };
+
+export const campaignWorker = new Worker('campaignQueue', async (job: Job) => {
+  const { tenantId, phone, messageText, campaignId } = job.data;
+  const sock = getSession(tenantId);
+
+  if (!sock) throw new Error(`WhatsApp session inactive for tenant ${tenantId}`);
+
+  // Anti-Ban: Randomized Jitter (5s to 15s)
+  const delay = Math.floor(Math.random() * 10000) + 5000;
+  await new Promise(res => setTimeout(res, delay));
+
+  const jid = `${phone}@s.whatsapp.net`;
+  
+  // Anti-Ban: Simulate human typing
+  await sock.sendPresenceUpdate('composing', jid);
+  await new Promise(res => setTimeout(res, 2000));
+  
+  await sock.sendMessage(jid, { text: messageText });
+
+  // Update DB Progress
+  await prisma.campaign.update({
+    where: { id: campaignId },
+    data: { completed: { increment: 1 } }
+  });
+
+}, { 
+  connection, 
+  concurrency: 5,
+  limiter: {
+    max: 1,
+    duration: 10000 // Rate limit: Max 1 message per 10 seconds globally per worker instance
+  }
+});
+7. Environment Variables (.env.example)
+Extrait de code
+# Database
+DATABASE_URL="postgresql://user:pass@localhost:5432/whatsapp_saas"
+
+# Redis
+REDIS_HOST="localhost"
+REDIS_PORT=6379
+
+# API Keys
+OPENROUTER_API_KEY="sk-or-v1-..."
+
+# Server
+PORT=3000
+JWT_SECRET="tenant-super-secret-production-key"
+ADMIN_JWT_SECRET="admin-super-secret-production-key"

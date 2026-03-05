@@ -46,6 +46,7 @@
     "@types/cors": "^2.8.19",
     "@types/ioredis": "^4.28.10",
     "@types/jsonwebtoken": "^9.0.10",
+    "axios": "^1.13.6",
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.70.1",
     "class-variance-authority": "^0.7.1",
