@@ -82,6 +82,37 @@ export const campaigns = pgTable("campaigns", {
   completed: integer("completed").default(0),
 });
 
+export const adminSettings = pgTable("admin_settings", {
+  id: integer("id").primaryKey(),
+  defaultModel: text("default_model").notNull().default("openai/gpt-4o-mini"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const actionTypeEnum = pgEnum("action_type", [
+  "TOP_UP", "SET_PAID", "SUSPEND", "ACTIVATE", "UPDATE_SETTINGS",
+]);
+
+export const adminAuditLogs = pgTable("admin_audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  adminEmail: text("admin_email").notNull(),
+  actionType: actionTypeEnum("action_type").notNull(),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "set null" }),
+  deltaTokens: integer("delta_tokens").default(0),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const usageLogs = pgTable("usage_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  model: text("model").notNull(),
+  promptTokens: integer("prompt_tokens").default(0).notNull(),
+  completionTokens: integer("completion_tokens").default(0).notNull(),
+  totalTokens: integer("total_tokens").default(0).notNull(),
+  requestId: text("request_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // ── Zod insert schemas ─────────────────────────────────────────────────────────
 export const insertTenantSchema = createInsertSchema(tenants).omit({ id: true });
 export const insertBusinessProfileSchema = createInsertSchema(businessProfiles).omit({ id: true });

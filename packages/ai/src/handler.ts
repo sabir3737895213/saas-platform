@@ -12,6 +12,8 @@ export const handleIncomingMessage = async (tenantId: string, userText: string):
 
     if (!profile) return "I am currently unavailable.";
 
+    const model = process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
+
     const systemPrompt = `
 You are an AI assistant for ${profile.profession}.
 Description: ${profile.description}
@@ -30,7 +32,7 @@ RULES:
     const response = await axios.post(
       `${OPENROUTER_BASE}/chat/completions`,
       {
-        model: process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini",
+        model,
         temperature: 0.2,
         messages: [
           { role: "system", content: systemPrompt },
@@ -48,14 +50,15 @@ RULES:
     );
 
     const reply: string = response.data.choices[0].message.content;
-    const totalTokens: number = response.data.usage?.total_tokens ?? 0;
+    const usage = response.data.usage;
 
-    // Async usage tracking (fire-and-forget)
-    const tenant = await storage.getTenant(tenantId);
-    if (tenant) {
-      storage.updateTenant(tenantId, {
-        tokensUsed: (tenant.tokensUsed ?? 0) + totalTokens,
-        messagesUsed: (tenant.messagesUsed ?? 0) + 1,
+    if (usage && usage.total_tokens > 0) {
+      storage.deductTokensAndLog(tenantId, {
+        model,
+        promptTokens: usage.prompt_tokens ?? 0,
+        completionTokens: usage.completion_tokens ?? 0,
+        totalTokens: usage.total_tokens,
+        requestId: response.data.id,
       }).catch((err: any) => console.warn("[AI] Usage tracking failed:", err.message));
     }
 

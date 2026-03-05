@@ -2,6 +2,7 @@ import { db, eq, desc, sql } from "./client.js";
 import {
   admins, tenants, businessProfiles, products, customers,
   conversations, messages, whatsappSessions, campaigns,
+  usageLogs, adminAuditLogs,
 } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
@@ -75,6 +76,22 @@ export interface IStorage {
   }>;
 
   getAllCampaigns(): Promise<(Campaign & { tenantName: string; tenantEmail: string })[]>;
+
+  deductTokensAndLog(tenantId: string, usage: {
+    model: string;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    requestId?: string;
+  }): Promise<void>;
+
+  createAuditLog(entry: {
+    adminEmail: string;
+    actionType: "TOP_UP" | "SET_PAID" | "SUSPEND" | "ACTIVATE" | "UPDATE_SETTINGS";
+    tenantId?: string;
+    deltaTokens?: number;
+    note?: string;
+  }): Promise<void>;
 }
 
 function firstOrUndef<T>(rows: T[]): T | undefined {
@@ -343,6 +360,54 @@ export class DrizzleStorage implements IStorage {
       tenantName: r.tenantName ?? "Unknown",
       tenantEmail: r.tenantEmail ?? "",
     })) as (Campaign & { tenantName: string; tenantEmail: string })[];
+  }
+
+  async deductTokensAndLog(tenantId: string, usage: {
+    model: string;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    requestId?: string;
+  }) {
+    if (usage.totalTokens <= 0) return;
+    await db.transaction(async (tx) => {
+      const [tenant] = await tx
+        .select({ tokensUsed: tenants.tokensUsed, messagesUsed: tenants.messagesUsed })
+        .from(tenants)
+        .where(eq(tenants.id, tenantId))
+        .for("update");
+      if (!tenant) return;
+
+      await tx.update(tenants).set({
+        tokensUsed: (tenant.tokensUsed ?? 0) + usage.totalTokens,
+        messagesUsed: (tenant.messagesUsed ?? 0) + 1,
+      }).where(eq(tenants.id, tenantId));
+
+      await tx.insert(usageLogs).values({
+        tenantId,
+        model: usage.model,
+        promptTokens: usage.promptTokens,
+        completionTokens: usage.completionTokens,
+        totalTokens: usage.totalTokens,
+        requestId: usage.requestId ?? null,
+      });
+    });
+  }
+
+  async createAuditLog(entry: {
+    adminEmail: string;
+    actionType: "TOP_UP" | "SET_PAID" | "SUSPEND" | "ACTIVATE" | "UPDATE_SETTINGS";
+    tenantId?: string;
+    deltaTokens?: number;
+    note?: string;
+  }) {
+    await db.insert(adminAuditLogs).values({
+      adminEmail: entry.adminEmail,
+      actionType: entry.actionType,
+      tenantId: entry.tenantId ?? null,
+      deltaTokens: entry.deltaTokens ?? 0,
+      note: entry.note ?? null,
+    });
   }
 }
 

@@ -1,0 +1,370 @@
+As a Senior Full-Stack Engineer specialized in Drizzle ORM and Replit Turborepo architectures, I have completely stripped out any Prisma paradigms and architected this strictly around **Drizzle ORM**.
+
+To satisfy your critical business rules, we will use Postgres row-level locking (`FOR UPDATE`) inside Drizzle transactions to guarantee atomic token deductions, and we will strictly enforce the single Super Admin rule using environment variables.
+
+Here is the exact implementation to patch your monorepo.
+
+### A) Drizzle Schema (`packages/database/src/schema.ts`)
+
+Define the tables and enums. Drizzle uses standard Postgres enums and strictly typed models.
+
+```typescript
+import { pgTable, text, timestamp, bigint, pgEnum, integer, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+// Enums
+export const roleEnum = pgEnum("role", ["SUPERADMIN"]);
+export const tenantStatusEnum = pgEnum("tenant_status", ["ACTIVE", "SUSPENDED"]);
+export const paymentStatusEnum = pgEnum("payment_status", ["PENDING", "PAID", "BLOCKED"]);
+export const actionTypeEnum = pgEnum("action_type", ["TOP_UP", "SET_PAID", "SUSPEND", "ACTIVATE", "UPDATE_SETTINGS"]);
+
+// 1) Admins Table
+export const admins = pgTable("admins", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: roleEnum("role").default("SUPERADMIN").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// 2) Admin Settings (Single Row)
+export const adminSettings = pgTable("admin_settings", {
+  id: integer("id").primaryKey(), // Enforced as 1 in code
+  adminEmail: text("admin_email").notNull().unique(),
+  defaultModel: text("default_model").default("openai/gpt-4o-mini").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 3) Tenants Table
+export const tenants = pgTable("tenants", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  status: tenantStatusEnum("status").default("ACTIVE").notNull(),
+  paymentStatus: paymentStatusEnum("payment_status").default("PENDING").notNull(),
+  
+  // Using bigint mode: 'bigint' returns actual BigInts in JS
+  tokenBalance: bigint("token_balance", { mode: "bigint" }).default(sql`0`).notNull(),
+  tokenSpentTotal: bigint("token_spent_total", { mode: "bigint" }).default(sql`0`).notNull(),
+  
+  selectedModel: text("selected_model"),
+  lastBillingAt: timestamp("last_billing_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// 4) Usage Logs
+export const usageLogs = pgTable("usage_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id").references(() => tenants.id).notNull(),
+  model: text("model").notNull(),
+  promptTokens: integer("prompt_tokens").default(0).notNull(),
+  completionTokens: integer("completion_tokens").default(0).notNull(),
+  totalTokens: integer("total_tokens").default(0).notNull(),
+  requestId: text("request_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// 5) Admin Audit Logs
+export const adminAuditLogs = pgTable("admin_audit_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  adminEmail: text("admin_email").notNull(),
+  actionType: actionTypeEnum("action_type").notNull(),
+  tenantId: uuid("tenant_id").references(() => tenants.id),
+  deltaTokens: bigint("delta_tokens", { mode: "bigint" }).default(sql`0`),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+```
+
+*(Ensure your `packages/database/src/index.ts` exports your connected `db` instance and these schema objects).*
+
+### B) ESM-Safe Seeding (`packages/database/src/seed.ts`)
+
+We read strictly from `process.env`. If the admin password is not provided in the environment, the seed will fail securely rather than inserting a hardcoded default.
+
+```typescript
+import 'dotenv/config';
+import { db } from './index'; // Adjust path to your Drizzle db instance
+import { admins, adminSettings } from './schema';
+import bcrypt from 'bcrypt';
+import { sql } from 'drizzle-orm';
+
+async function main() {
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
+
+  if (!adminEmail || !adminPassword) {
+    throw new Error("CRITICAL: ADMIN_EMAIL and ADMIN_PASSWORD must be set in .env");
+  }
+
+  console.log(`🌱 Seeding Super Admin: ${adminEmail}`);
+  const passwordHash = await bcrypt.hash(adminPassword, 10);
+
+  // Upsert Admin Settings (id = 1)
+  await db.insert(adminSettings)
+    .values({ id: 1, adminEmail, defaultModel: 'openai/gpt-4o-mini' })
+    .onConflictDoUpdate({
+      target: adminSettings.id,
+      set: { adminEmail }
+    });
+
+  // Upsert Admin User
+  await db.insert(admins)
+    .values({ email: adminEmail, passwordHash, role: 'SUPERADMIN' })
+    .onConflictDoUpdate({
+      target: admins.email,
+      set: { passwordHash, role: 'SUPERADMIN' }
+    });
+
+  console.log("✅ Database seeded successfully.");
+  process.exit(0);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+
+```
+
+**Update `packages/database/package.json**` to run this via `tsx`:
+
+```json
+"scripts": {
+  "db:push": "drizzle-kit push",
+  "db:seed": "tsx src/seed.ts"
+}
+
+```
+
+### C) AI Service with Atomic Drizzle Transaction (`apps/api/src/services/ai.service.ts`)
+
+This safely locks the row, verifies the threshold, and deduucts the tokens atomically using pure Drizzle.
+
+```typescript
+import axios from 'axios';
+import { db } from '@saas/database'; // Adjust import based on your monorepo alias
+import { tenants, adminSettings, usageLogs } from '@saas/database/schema';
+import { eq, sql } from 'drizzle-orm';
+
+export const ALLOWED_MODELS = [
+  'openai/gpt-4o-mini',
+  'anthropic/claude-3-haiku',
+  'google/gemini-flash-1.5'
+];
+
+export async function generateAIResponse(tenantId: string, prompt: string) {
+  // 1. Initial Quick Check (No lock needed yet)
+  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId));
+  if (!tenant || tenant.status !== 'ACTIVE' || tenant.paymentStatus !== 'PAID') {
+    return "Your account is locked or pending payment.";
+  }
+
+  const MIN_TOKENS_THRESHOLD = BigInt(process.env.MIN_TOKENS_THRESHOLD || '500');
+  if (tenant.tokenBalance < MIN_TOKENS_THRESHOLD) {
+    return "Insufficient AI credits. Please contact support to top up.";
+  }
+
+  // 2. Determine Model
+  const [settings] = await db.select().from(adminSettings).where(eq(adminSettings.id, 1));
+  const modelToUse = (tenant.selectedModel && ALLOWED_MODELS.includes(tenant.selectedModel)) 
+    ? tenant.selectedModel 
+    : (settings?.defaultModel || 'openai/gpt-4o-mini');
+
+  try {
+    // 3. Call OpenRouter
+    const response = await axios.post(
+      'https://openrouter.ai/api/v1/chat/completions',
+      { model: modelToUse, messages: [{ role: 'user', content: prompt }] },
+      { headers: { 'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}` } }
+    );
+
+    const reply = response.data.choices[0]?.message?.content;
+    const usage = response.data.usage;
+
+    // 4. Atomic Row-Level Lock and Deduction
+    if (usage && usage.total_tokens > 0) {
+      const tokensUsed = BigInt(usage.total_tokens);
+
+      await db.transaction(async (tx) => {
+        // Lock the specific tenant row
+        const [lockedTenant] = await tx.select().from(tenants)
+          .where(eq(tenants.id, tenantId))
+          .for('update');
+          
+        if (!lockedTenant) return;
+
+        let newBalance = lockedTenant.tokenBalance - tokensUsed;
+        let isBlocked = false;
+
+        // Clamp to 0
+        if (newBalance < 0n) {
+          newBalance = 0n;
+          isBlocked = true;
+        }
+
+        // Update Tenant
+        await tx.update(tenants).set({
+          tokenBalance: newBalance,
+          tokenSpentTotal: lockedTenant.tokenSpentTotal + tokensUsed,
+          ...(isBlocked && { paymentStatus: 'BLOCKED' })
+        }).where(eq(tenants.id, tenantId));
+
+        // Insert Log
+        await tx.insert(usageLogs).values({
+          tenantId,
+          model: modelToUse,
+          promptTokens: usage.prompt_tokens || 0,
+          completionTokens: usage.completion_tokens || 0,
+          totalTokens: usage.total_tokens,
+          requestId: response.data.id
+        });
+      });
+    }
+
+    return reply;
+  } catch (error: any) {
+    console.error(`[AI Service Error] Tenant: ${tenantId}`, error?.message);
+    return "Network error contacting AI provider.";
+  }
+}
+
+```
+
+### D) Middlewares (`apps/api/src/middlewares/`)
+
+**`tenantMiddleware.ts`**
+
+```typescript
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import { db } from '@saas/database';
+import { tenants } from '@saas/database/schema';
+import { eq } from 'drizzle-orm';
+
+export const tenantMiddleware = async (req: any, res: Response, next: NextFunction) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ error: 'Unauthorized' });
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as any;
+    const [tenant] = await db.select().from(tenants).where(eq(tenants.id, decoded.tenantId));
+
+    if (!tenant) return res.status(404).json({ error: 'Tenant not found.' });
+    
+    // Strict Gate
+    if (tenant.status !== 'ACTIVE' || tenant.paymentStatus !== 'PAID') {
+      return res.status(403).json({ error: 'Access denied: Payment required.' });
+    }
+
+    // Convert BigInts to strings for safe Express transmission
+    tenant.tokenBalance = tenant.tokenBalance.toString() as any;
+    tenant.tokenSpentTotal = tenant.tokenSpentTotal.toString() as any;
+
+    req.tenant = tenant;
+    next();
+  } catch (error) {
+    res.status(401).json({ error: 'Invalid token.' });
+  }
+};
+
+```
+
+**`adminMiddleware.ts`**
+
+```typescript
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import { db } from '@saas/database';
+import { admins, adminSettings } from '@saas/database/schema';
+import { eq } from 'drizzle-orm';
+
+export const adminMiddleware = async (req: any, res: Response, next: NextFunction) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    const decoded = jwt.verify(token, process.env.ADMIN_JWT_SECRET as string) as any;
+    
+    // 1. Enforce Env identity
+    const [settings] = await db.select().from(adminSettings).where(eq(adminSettings.id, 1));
+    const validAdminEmail = settings?.adminEmail || process.env.ADMIN_EMAIL;
+
+    if (decoded.email !== validAdminEmail) {
+      return res.status(403).json({ error: 'Forbidden: Invalid Admin Identity.' });
+    }
+
+    // 2. Validate DB Role
+    const [admin] = await db.select().from(admins).where(eq(admins.email, decoded.email));
+    if (!admin || admin.role !== 'SUPERADMIN') {
+      return res.status(403).json({ error: 'Forbidden: Insufficient privileges.' });
+    }
+
+    req.adminEmail = admin.email;
+    next();
+  } catch (error) {
+    res.status(401).json({ error: 'Invalid admin token.' });
+  }
+};
+
+```
+
+### E) Frontend Lock Component (`apps/frontend/src/pages/Locked.tsx`)
+
+A high-fidelity, dark-themed SaaS locked page.
+
+```tsx
+import { Lock } from 'lucide-react';
+import { Button } from '@/components/ui/button'; // shadcn
+
+export default function LockedPage() {
+  return (
+    <div className="flex h-screen items-center justify-center bg-slate-900 text-slate-100">
+      <div className="text-center p-8 max-w-md bg-slate-800 rounded-xl shadow-2xl border border-slate-700">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-slate-900 mb-6 border border-slate-700">
+          <Lock className="h-8 w-8 text-teal-500" />
+        </div>
+        <h1 className="text-2xl font-bold mb-3 text-slate-50">Subscription Required</h1>
+        <p className="text-slate-400 mb-8 leading-relaxed">
+          Your dashboard access is currently locked. This happens if your account is pending payment approval or has been suspended.
+        </p>
+        <Button 
+          onClick={() => window.location.href = 'mailto:support@yoursaas.com'}
+          className="w-full bg-teal-500 text-slate-900 hover:bg-teal-400 font-semibold"
+        >
+          Contact Support
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+```
+
+### F) Exact Replit Execution Commands
+
+Run these sequentially in your Replit shell tool to apply the Drizzle schema, seed the admin safely, and start the system.
+
+```bash
+# 1. Install TSX if not present for seeding
+cd packages/database
+npm install -D tsx
+
+# 2. Push Schema to Database (Non-interactive migration)
+npx drizzle-kit push
+
+# 3. Run the secure Seed script to insert your Env Admin
+npm run db:seed
+
+# 4. Navigate to root and start Turborepo
+cd ../../
+npm run dev
+
+```
+
+### Final Checklist Validation
+
+1. **Unpaid locked out:** `tenantMiddleware` checks `paymentStatus === 'PAID'`. Frontend `ProtectedRoute` routes to `<LockedPage />`.
+2. **Admin strictly enforced:** Seed script relies entirely on `.env`, and `adminMiddleware` verifies the email explicitly against `.env` and `adminSettings`.
+3. **Atomic AI tracking:** The `generateAIResponse` method uses Drizzle's `tx.select().for('update')` guaranteeing no race conditions on token balance during bulk WhatsApp messaging.
