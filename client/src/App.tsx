@@ -8,21 +8,23 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
-import Instances from "@/pages/instances";
-import Contacts from "@/pages/contacts";
-import Templates from "@/pages/templates";
+import Conversations from "@/pages/conversations";
+import Customers from "@/pages/customers";
+import Products from "@/pages/products";
 import Campaigns from "@/pages/campaigns";
-import Messages from "@/pages/messages";
+import Profile from "@/pages/profile";
+import WhatsApp from "@/pages/whatsapp";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
-      <Route path="/instances" component={Instances} />
-      <Route path="/contacts" component={Contacts} />
-      <Route path="/templates" component={Templates} />
+      <Route path="/conversations" component={Conversations} />
+      <Route path="/customers" component={Customers} />
+      <Route path="/products" component={Products} />
       <Route path="/campaigns" component={Campaigns} />
-      <Route path="/messages" component={Messages} />
+      <Route path="/profile" component={Profile} />
+      <Route path="/whatsapp" component={WhatsApp} />
       <Route component={NotFound} />
     </Switch>
   );

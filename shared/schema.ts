@@ -1,97 +1,129 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, real, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const instances = pgTable("instances", {
+export const planEnum = pgEnum("plan", ["FREE", "PRO", "BUSINESS"]);
+export const statusEnum = pgEnum("status", ["ACTIVE", "SUSPENDED"]);
+export const roleEnum = pgEnum("role", ["SUPERADMIN"]);
+
+export const admins = pgTable("admins", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  phone: text("phone"),
-  status: text("status").notNull().default("disconnected"),
-  qrCode: text("qr_code"),
-  avatar: text("avatar"),
-  webhookUrl: text("webhook_url"),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: roleEnum("role").default("SUPERADMIN"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const contacts = pgTable("contacts", {
+export const tenants = pgTable("tenants", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  instanceId: varchar("instance_id").references(() => instances.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  plan: planEnum("plan").default("FREE"),
+  status: statusEnum("status").default("ACTIVE"),
+  tokensUsed: integer("tokens_used").default(0),
+  messagesUsed: integer("messages_used").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const businessProfiles = pgTable("business_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().unique().references(() => tenants.id, { onDelete: "cascade" }),
+  profession: text("profession").notNull(),
+  description: text("description").notNull(),
+  offers: text("offers"),
+  faq: text("faq"),
+  guidelines: text("guidelines"),
+});
+
+export const products = pgTable("products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  price: real("price").notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const customers = pgTable("customers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
   phone: text("phone").notNull(),
-  email: text("email"),
-  tags: text("tags").array().default(sql`'{}'::text[]`),
-  notes: text("notes"),
+  name: text("name"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const templates = pgTable("templates", {
+export const conversations = pgTable("conversations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  content: text("content").notNull(),
-  category: text("category").notNull().default("general"),
-  variables: text("variables").array().default(sql`'{}'::text[]`),
+  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  customerId: varchar("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  updatedAt: timestamp("updated_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const campaigns = pgTable("campaigns", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  instanceId: varchar("instance_id").references(() => instances.id, { onDelete: "cascade" }),
-  templateId: varchar("template_id").references(() => templates.id),
-  status: text("status").notNull().default("draft"),
-  scheduledAt: timestamp("scheduled_at"),
-  startedAt: timestamp("started_at"),
-  completedAt: timestamp("completed_at"),
-  totalRecipients: integer("total_recipients").default(0),
-  successCount: integer("success_count").default(0),
-  failCount: integer("fail_count").default(0),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const campaignContacts = pgTable("campaign_contacts", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  campaignId: varchar("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }),
-  contactId: varchar("contact_id").references(() => contacts.id, { onDelete: "cascade" }),
-  status: text("status").notNull().default("pending"),
-  sentAt: timestamp("sent_at"),
-  error: text("error"),
 });
 
 export const messages = pgTable("messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  instanceId: varchar("instance_id").references(() => instances.id, { onDelete: "cascade" }),
-  contactId: varchar("contact_id").references(() => contacts.id),
-  direction: text("direction").notNull().default("outbound"),
+  conversationId: varchar("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  sender: text("sender").notNull(), // "BOT" or "USER"
   content: text("content").notNull(),
-  status: text("status").notNull().default("sent"),
-  timestamp: timestamp("timestamp").defaultNow(),
-  campaignId: varchar("campaign_id").references(() => campaigns.id),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertInstanceSchema = createInsertSchema(instances).omit({ id: true, createdAt: true });
-export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true });
-export const insertTemplateSchema = createInsertSchema(templates).omit({ id: true, createdAt: true });
-export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, createdAt: true, startedAt: true, completedAt: true });
-export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, timestamp: true });
+export const whatsappSessions = pgTable("whatsapp_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().unique().references(() => tenants.id, { onDelete: "cascade" }),
+  stateData: jsonb("state_data").notNull().default(sql`'{}'::jsonb`),
+  connected: boolean("connected").default(false),
+  phone: text("phone"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
 
-export type Instance = typeof instances.$inferSelect;
-export type InsertInstance = z.infer<typeof insertInstanceSchema>;
-export type Contact = typeof contacts.$inferSelect;
-export type InsertContact = z.infer<typeof insertContactSchema>;
-export type Template = typeof templates.$inferSelect;
-export type InsertTemplate = z.infer<typeof insertTemplateSchema>;
-export type Campaign = typeof campaigns.$inferSelect;
-export type InsertCampaign = z.infer<typeof insertCampaignSchema>;
-export type CampaignContact = typeof campaignContacts.$inferSelect;
+export const campaigns = pgTable("campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  message: text("message"),
+  status: text("status").notNull().default("PENDING"), // PENDING, RUNNING, COMPLETED, FAILED
+  tasks: integer("tasks").default(0),
+  completed: integer("completed").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Zod schemas
+export const insertTenantSchema = createInsertSchema(tenants).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertBusinessProfileSchema = createInsertSchema(businessProfiles).omit({ id: true });
+export const insertProductSchema = createInsertSchema(products).omit({ id: true, createdAt: true });
+export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true });
+export const insertConversationSchema = createInsertSchema(conversations).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true });
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, createdAt: true });
+
+// Types
+export type Admin = typeof admins.$inferSelect;
+export type Tenant = typeof tenants.$inferSelect;
+export type InsertTenant = z.infer<typeof insertTenantSchema>;
+export type BusinessProfile = typeof businessProfiles.$inferSelect;
+export type InsertBusinessProfile = z.infer<typeof insertBusinessProfileSchema>;
+export type Product = typeof products.$inferSelect;
+export type InsertProduct = z.infer<typeof insertProductSchema>;
+export type Customer = typeof customers.$inferSelect;
+export type InsertCustomer = z.infer<typeof insertCustomerSchema>;
+export type Conversation = typeof conversations.$inferSelect;
+export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type Message = typeof messages.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type WhatsAppSession = typeof whatsappSessions.$inferSelect;
+export type Campaign = typeof campaigns.$inferSelect;
+export type InsertCampaign = z.infer<typeof insertCampaignSchema>;
 
-export type User = { id: string; username: string; password: string };
-export type InsertUser = { username: string; password: string };
+// Keep User for compatibility
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
 });
+export type User = typeof users.$inferSelect;
+export type InsertUser = { username: string; password: string };
 export const insertUserSchema = createInsertSchema(users).pick({ username: true, password: true });

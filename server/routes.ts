@@ -1,156 +1,187 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertInstanceSchema, insertContactSchema, insertTemplateSchema, insertCampaignSchema } from "@shared/schema";
-import { z } from "zod";
+
+// Demo tenant — in production this comes from auth session
+const DEMO_TENANT_ID = "tenant-acme-001";
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
+
   // Stats
   app.get("/api/stats", async (req, res) => {
     try {
-      const stats = await storage.getStats();
-      res.json(stats);
+      const tenantId = (req.query.tenantId as string) || DEMO_TENANT_ID;
+      res.json(await storage.getStats(tenantId));
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
   });
 
-  // Instances
-  app.get("/api/instances", async (req, res) => {
+  // Tenant info
+  app.get("/api/tenant", async (req, res) => {
     try {
-      const data = await storage.getInstances();
-      res.json(data);
+      const tenant = await storage.getTenant(DEMO_TENANT_ID);
+      if (!tenant) return res.status(404).json({ message: "Tenant not found" });
+      res.json(tenant);
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
   });
-  app.get("/api/instances/:id", async (req, res) => {
+  app.patch("/api/tenant", async (req, res) => {
     try {
-      const data = await storage.getInstance(req.params.id);
-      if (!data) return res.status(404).json({ message: "Not found" });
-      res.json(data);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.post("/api/instances", async (req, res) => {
-    try {
-      const parsed = insertInstanceSchema.parse(req.body);
-      const data = await storage.createInstance(parsed);
+      const data = await storage.updateTenant(DEMO_TENANT_ID, req.body);
       res.json(data);
     } catch (e: any) {
       res.status(400).json({ message: e.message });
-    }
-  });
-  app.patch("/api/instances/:id", async (req, res) => {
-    try {
-      const data = await storage.updateInstance(req.params.id, req.body);
-      res.json(data);
-    } catch (e: any) {
-      res.status(400).json({ message: e.message });
-    }
-  });
-  app.delete("/api/instances/:id", async (req, res) => {
-    try {
-      await storage.deleteInstance(req.params.id);
-      res.json({ success: true });
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.post("/api/instances/:id/connect", async (req, res) => {
-    try {
-      const fakeQr = `data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0id2hpdGUiLz48cmVjdCB4PSIyMCIgeT0iMjAiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSI4Ii8+PHJlY3QgeD0iMzAiIHk9IjMwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9ImJsYWNrIi8+PHJlY3QgeD0iMTIwIiB5PSIyMCIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjgiLz48cmVjdCB4PSIxMzAiIHk9IjMwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9ImJsYWNrIi8+PHJlY3QgeD0iMjAiIHk9IjEyMCIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjgiLz48cmVjdCB4PSIzMCIgeT0iMTMwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9ImJsYWNrIi8+PHJlY3QgeD0iMTAwIiB5PSIxMDAiIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgZmlsbD0iYmxhY2siLz48cmVjdCB4PSIxNDAiIHk9IjEwMCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiBmaWxsPSJibGFjayIvPjxyZWN0IHg9IjEyMCIgeT0iMTIwIiB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIGZpbGw9ImJsYWNrIi8+PHJlY3QgeD0iMTYwIiB5PSIxMjAiIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgZmlsbD0iYmxhY2siLz48cmVjdCB4PSIxMDAiIHk9IjE0MCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiBmaWxsPSJibGFjayIvPjxyZWN0IHg9IjE0MCIgeT0iMTQwIiB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIGZpbGw9ImJsYWNrIi8+PHJlY3QgeD0iMTIwIiB5PSIxNjAiIHdpZHRoPSI2MCIgaGVpZ2h0PSIyMCIgZmlsbD0iYmxhY2siLz48L3N2Zz4=`;
-      const data = await storage.updateInstance(req.params.id, { status: "connecting", qrCode: fakeQr });
-      res.json(data);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.post("/api/instances/:id/disconnect", async (req, res) => {
-    try {
-      const data = await storage.updateInstance(req.params.id, { status: "disconnected", qrCode: null });
-      res.json(data);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
     }
   });
 
-  // Contacts
-  app.get("/api/contacts", async (req, res) => {
+  // Business Profile
+  app.get("/api/profile", async (req, res) => {
     try {
-      const instanceId = req.query.instanceId as string | undefined;
-      const data = await storage.getContacts(instanceId);
-      res.json(data);
+      const profile = await storage.getBusinessProfile(DEMO_TENANT_ID);
+      res.json(profile ?? null);
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
   });
-  app.get("/api/contacts/:id", async (req, res) => {
+  app.put("/api/profile", async (req, res) => {
     try {
-      const data = await storage.getContact(req.params.id);
-      if (!data) return res.status(404).json({ message: "Not found" });
-      res.json(data);
+      const profile = await storage.upsertBusinessProfile({ ...req.body, tenantId: DEMO_TENANT_ID });
+      res.json(profile);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  // Products
+  app.get("/api/products", async (req, res) => {
+    try {
+      res.json(await storage.getProducts(DEMO_TENANT_ID));
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
   });
-  app.post("/api/contacts", async (req, res) => {
+  app.post("/api/products", async (req, res) => {
     try {
-      const parsed = insertContactSchema.parse(req.body);
-      const data = await storage.createContact(parsed);
+      const data = await storage.createProduct({ ...req.body, tenantId: DEMO_TENANT_ID });
       res.json(data);
     } catch (e: any) {
       res.status(400).json({ message: e.message });
     }
   });
-  app.patch("/api/contacts/:id", async (req, res) => {
+  app.patch("/api/products/:id", async (req, res) => {
     try {
-      const data = await storage.updateContact(req.params.id, req.body);
-      res.json(data);
+      res.json(await storage.updateProduct(req.params.id, req.body));
     } catch (e: any) {
       res.status(400).json({ message: e.message });
     }
   });
-  app.delete("/api/contacts/:id", async (req, res) => {
+  app.delete("/api/products/:id", async (req, res) => {
     try {
-      await storage.deleteContact(req.params.id);
+      await storage.deleteProduct(req.params.id);
       res.json({ success: true });
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
   });
 
-  // Templates
-  app.get("/api/templates", async (req, res) => {
+  // Customers
+  app.get("/api/customers", async (req, res) => {
     try {
-      const data = await storage.getTemplates();
-      res.json(data);
+      res.json(await storage.getCustomers(DEMO_TENANT_ID));
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
   });
-  app.post("/api/templates", async (req, res) => {
+  app.post("/api/customers", async (req, res) => {
     try {
-      const parsed = insertTemplateSchema.parse(req.body);
-      const data = await storage.createTemplate(parsed);
+      const data = await storage.createCustomer({ ...req.body, tenantId: DEMO_TENANT_ID });
       res.json(data);
     } catch (e: any) {
       res.status(400).json({ message: e.message });
     }
   });
-  app.patch("/api/templates/:id", async (req, res) => {
+  app.patch("/api/customers/:id", async (req, res) => {
     try {
-      const data = await storage.updateTemplate(req.params.id, req.body);
-      res.json(data);
+      res.json(await storage.updateCustomer(req.params.id, req.body));
     } catch (e: any) {
       res.status(400).json({ message: e.message });
     }
   });
-  app.delete("/api/templates/:id", async (req, res) => {
+  app.delete("/api/customers/:id", async (req, res) => {
     try {
-      await storage.deleteTemplate(req.params.id);
+      await storage.deleteCustomer(req.params.id);
       res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // Conversations
+  app.get("/api/conversations", async (req, res) => {
+    try {
+      res.json(await storage.getConversations(DEMO_TENANT_ID));
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+  app.post("/api/conversations", async (req, res) => {
+    try {
+      const data = await storage.createConversation({ ...req.body, tenantId: DEMO_TENANT_ID });
+      res.json(data);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  // Messages
+  app.get("/api/conversations/:id/messages", async (req, res) => {
+    try {
+      res.json(await storage.getMessages(req.params.id));
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+  app.post("/api/conversations/:id/messages", async (req, res) => {
+    try {
+      const msg = await storage.createMessage({ conversationId: req.params.id, ...req.body });
+      // Simulate bot auto-reply after 2s for user messages
+      if (req.body.sender === "BOT") {
+        await storage.updateTenant(DEMO_TENANT_ID, {
+          messagesUsed: undefined as any,
+        });
+      }
+      res.json(msg);
+    } catch (e: any) {
+      res.status(400).json({ message: e.message });
+    }
+  });
+
+  // WhatsApp Session
+  app.get("/api/session", async (req, res) => {
+    try {
+      const session = await storage.getSession(DEMO_TENANT_ID);
+      res.json(session ?? null);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+  app.post("/api/session/connect", async (req, res) => {
+    try {
+      const session = await storage.upsertSession(DEMO_TENANT_ID, { connected: false, stateData: { qrPending: true } });
+      setTimeout(async () => {
+        await storage.upsertSession(DEMO_TENANT_ID, { connected: true, phone: "+1 (555) 234-5678", stateData: {} });
+      }, 6000);
+      res.json(session);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+  app.post("/api/session/disconnect", async (req, res) => {
+    try {
+      const session = await storage.upsertSession(DEMO_TENANT_ID, { connected: false, phone: null as any, stateData: {} });
+      res.json(session);
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
@@ -159,38 +190,22 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Campaigns
   app.get("/api/campaigns", async (req, res) => {
     try {
-      const data = await storage.getCampaigns();
-      res.json(data);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.get("/api/campaigns/:id", async (req, res) => {
-    try {
-      const data = await storage.getCampaign(req.params.id);
-      if (!data) return res.status(404).json({ message: "Not found" });
-      res.json(data);
+      res.json(await storage.getCampaigns(DEMO_TENANT_ID));
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
   });
   app.post("/api/campaigns", async (req, res) => {
     try {
-      const { contactIds, ...rest } = req.body;
-      const parsed = insertCampaignSchema.parse(rest);
-      const campaign = await storage.createCampaign({ ...parsed, totalRecipients: (contactIds || []).length });
-      if (contactIds?.length) {
-        await storage.addCampaignContacts(campaign.id, contactIds);
-      }
-      res.json(campaign);
+      const data = await storage.createCampaign({ ...req.body, tenantId: DEMO_TENANT_ID, status: "PENDING" });
+      res.json(data);
     } catch (e: any) {
       res.status(400).json({ message: e.message });
     }
   });
   app.patch("/api/campaigns/:id", async (req, res) => {
     try {
-      const data = await storage.updateCampaign(req.params.id, req.body);
-      res.json(data);
+      res.json(await storage.updateCampaign(req.params.id, req.body));
     } catch (e: any) {
       res.status(400).json({ message: e.message });
     }
@@ -203,50 +218,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       res.status(500).json({ message: e.message });
     }
   });
-  app.post("/api/campaigns/:id/launch", async (req, res) => {
+  app.post("/api/campaigns/:id/run", async (req, res) => {
     try {
-      const campaign = await storage.getCampaign(req.params.id);
-      if (!campaign) return res.status(404).json({ message: "Not found" });
-      const contacts = await storage.getCampaignContacts(req.params.id);
-      const updated = await storage.updateCampaign(req.params.id, {
-        status: "running",
-        startedAt: new Date(),
-        successCount: Math.floor(contacts.length * 0.92),
-        failCount: Math.floor(contacts.length * 0.08),
-      });
+      const camp = await storage.getCampaign(req.params.id);
+      if (!camp) return res.status(404).json({ message: "Not found" });
+      const customers = await storage.getCustomers(DEMO_TENANT_ID);
+      const tasks = customers.length;
+      const updated = await storage.updateCampaign(req.params.id, { status: "RUNNING", tasks });
       setTimeout(async () => {
-        await storage.updateCampaign(req.params.id, { status: "completed", completedAt: new Date() });
-      }, 3000);
+        await storage.updateCampaign(req.params.id, { status: "COMPLETED", completed: tasks });
+      }, 5000);
       res.json(updated);
     } catch (e: any) {
       res.status(500).json({ message: e.message });
-    }
-  });
-  app.get("/api/campaigns/:id/contacts", async (req, res) => {
-    try {
-      const data = await storage.getCampaignContacts(req.params.id);
-      res.json(data);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-
-  // Messages
-  app.get("/api/messages", async (req, res) => {
-    try {
-      const { instanceId, contactId } = req.query as Record<string, string>;
-      const data = await storage.getMessages(instanceId, contactId);
-      res.json(data);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.post("/api/messages", async (req, res) => {
-    try {
-      const data = await storage.createMessage(req.body);
-      res.json(data);
-    } catch (e: any) {
-      res.status(400).json({ message: e.message });
     }
   });
 

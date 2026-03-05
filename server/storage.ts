@@ -1,126 +1,206 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, desc, count, sql, and } from "drizzle-orm";
+import { eq, desc, count, and, sql } from "drizzle-orm";
 import pg from "pg";
 import {
-  instances, contacts, templates, campaigns, campaignContacts, messages,
-  type Instance, type InsertInstance,
-  type Contact, type InsertContact,
-  type Template, type InsertTemplate,
+  tenants, businessProfiles, products, customers, conversations, messages,
+  whatsappSessions, campaigns, users,
+  type Tenant, type InsertTenant,
+  type BusinessProfile, type InsertBusinessProfile,
+  type Product, type InsertProduct,
+  type Customer, type InsertCustomer,
+  type Conversation, type InsertConversation,
+  type Message, type InsertMessage,
+  type WhatsAppSession,
   type Campaign, type InsertCampaign,
-  type CampaignContact, type Message, type InsertMessage,
-  users, type User, type InsertUser,
+  type User, type InsertUser,
 } from "@shared/schema";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 export const db = drizzle(pool);
 
 export interface IStorage {
-  // Instances
-  getInstances(): Promise<Instance[]>;
-  getInstance(id: string): Promise<Instance | undefined>;
-  createInstance(data: InsertInstance): Promise<Instance>;
-  updateInstance(id: string, data: Partial<InsertInstance>): Promise<Instance>;
-  deleteInstance(id: string): Promise<void>;
+  // Tenants
+  getTenants(): Promise<Tenant[]>;
+  getTenant(id: string): Promise<Tenant | undefined>;
+  createTenant(data: InsertTenant): Promise<Tenant>;
+  updateTenant(id: string, data: Partial<InsertTenant>): Promise<Tenant>;
+  deleteTenant(id: string): Promise<void>;
 
-  // Contacts
-  getContacts(instanceId?: string): Promise<Contact[]>;
-  getContact(id: string): Promise<Contact | undefined>;
-  createContact(data: InsertContact): Promise<Contact>;
-  updateContact(id: string, data: Partial<InsertContact>): Promise<Contact>;
-  deleteContact(id: string): Promise<void>;
+  // Business Profile
+  getBusinessProfile(tenantId: string): Promise<BusinessProfile | undefined>;
+  upsertBusinessProfile(data: InsertBusinessProfile): Promise<BusinessProfile>;
 
-  // Templates
-  getTemplates(): Promise<Template[]>;
-  getTemplate(id: string): Promise<Template | undefined>;
-  createTemplate(data: InsertTemplate): Promise<Template>;
-  updateTemplate(id: string, data: Partial<InsertTemplate>): Promise<Template>;
-  deleteTemplate(id: string): Promise<void>;
+  // Products
+  getProducts(tenantId: string): Promise<Product[]>;
+  createProduct(data: InsertProduct): Promise<Product>;
+  updateProduct(id: string, data: Partial<InsertProduct>): Promise<Product>;
+  deleteProduct(id: string): Promise<void>;
+
+  // Customers
+  getCustomers(tenantId: string): Promise<Customer[]>;
+  getCustomer(id: string): Promise<Customer | undefined>;
+  createCustomer(data: InsertCustomer): Promise<Customer>;
+  updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer>;
+  deleteCustomer(id: string): Promise<void>;
+
+  // Conversations
+  getConversations(tenantId: string): Promise<(Conversation & { customer: Customer; lastMessage?: Message })[]>;
+  getConversation(id: string): Promise<Conversation | undefined>;
+  createConversation(data: InsertConversation): Promise<Conversation>;
+
+  // Messages
+  getMessages(conversationId: string): Promise<Message[]>;
+  createMessage(data: InsertMessage): Promise<Message>;
+
+  // WhatsApp Session
+  getSession(tenantId: string): Promise<WhatsAppSession | undefined>;
+  upsertSession(tenantId: string, data: Partial<WhatsAppSession>): Promise<WhatsAppSession>;
 
   // Campaigns
-  getCampaigns(): Promise<Campaign[]>;
+  getCampaigns(tenantId: string): Promise<Campaign[]>;
   getCampaign(id: string): Promise<Campaign | undefined>;
   createCampaign(data: InsertCampaign): Promise<Campaign>;
   updateCampaign(id: string, data: Partial<InsertCampaign>): Promise<Campaign>;
   deleteCampaign(id: string): Promise<void>;
-  addCampaignContacts(campaignId: string, contactIds: string[]): Promise<void>;
-  getCampaignContacts(campaignId: string): Promise<(CampaignContact & { contact: Contact })[]>;
-
-  // Messages
-  getMessages(instanceId?: string, contactId?: string): Promise<Message[]>;
-  createMessage(data: InsertMessage): Promise<Message>;
 
   // Stats
-  getStats(): Promise<{ totalInstances: number; connectedInstances: number; totalContacts: number; totalCampaigns: number; messagesSent: number }>;
+  getStats(tenantId: string): Promise<{
+    totalCustomers: number;
+    activeConversations: number;
+    totalCampaigns: number;
+    messagesUsed: number;
+    tokensUsed: number;
+  }>;
 
-  // Users
+  // Users (legacy)
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
 }
 
 export class DbStorage implements IStorage {
-  async getInstances() {
-    return db.select().from(instances).orderBy(desc(instances.createdAt));
+  async getTenants() {
+    return db.select().from(tenants).orderBy(desc(tenants.createdAt));
   }
-  async getInstance(id: string) {
-    const [r] = await db.select().from(instances).where(eq(instances.id, id));
+  async getTenant(id: string) {
+    const [r] = await db.select().from(tenants).where(eq(tenants.id, id));
     return r;
   }
-  async createInstance(data: InsertInstance) {
-    const [r] = await db.insert(instances).values(data).returning();
+  async createTenant(data: InsertTenant) {
+    const [r] = await db.insert(tenants).values(data).returning();
     return r;
   }
-  async updateInstance(id: string, data: Partial<InsertInstance>) {
-    const [r] = await db.update(instances).set(data).where(eq(instances.id, id)).returning();
+  async updateTenant(id: string, data: Partial<InsertTenant>) {
+    const [r] = await db.update(tenants).set(data).where(eq(tenants.id, id)).returning();
     return r;
   }
-  async deleteInstance(id: string) {
-    await db.delete(instances).where(eq(instances.id, id));
+  async deleteTenant(id: string) {
+    await db.delete(tenants).where(eq(tenants.id, id));
   }
 
-  async getContacts(instanceId?: string) {
-    if (instanceId) {
-      return db.select().from(contacts).where(eq(contacts.instanceId, instanceId)).orderBy(desc(contacts.createdAt));
+  async getBusinessProfile(tenantId: string) {
+    const [r] = await db.select().from(businessProfiles).where(eq(businessProfiles.tenantId, tenantId));
+    return r;
+  }
+  async upsertBusinessProfile(data: InsertBusinessProfile) {
+    const existing = await this.getBusinessProfile(data.tenantId);
+    if (existing) {
+      const [r] = await db.update(businessProfiles).set(data).where(eq(businessProfiles.tenantId, data.tenantId)).returning();
+      return r;
     }
-    return db.select().from(contacts).orderBy(desc(contacts.createdAt));
-  }
-  async getContact(id: string) {
-    const [r] = await db.select().from(contacts).where(eq(contacts.id, id));
+    const [r] = await db.insert(businessProfiles).values(data).returning();
     return r;
-  }
-  async createContact(data: InsertContact) {
-    const [r] = await db.insert(contacts).values(data).returning();
-    return r;
-  }
-  async updateContact(id: string, data: Partial<InsertContact>) {
-    const [r] = await db.update(contacts).set(data).where(eq(contacts.id, id)).returning();
-    return r;
-  }
-  async deleteContact(id: string) {
-    await db.delete(contacts).where(eq(contacts.id, id));
   }
 
-  async getTemplates() {
-    return db.select().from(templates).orderBy(desc(templates.createdAt));
+  async getProducts(tenantId: string) {
+    return db.select().from(products).where(eq(products.tenantId, tenantId)).orderBy(desc(products.createdAt));
   }
-  async getTemplate(id: string) {
-    const [r] = await db.select().from(templates).where(eq(templates.id, id));
+  async createProduct(data: InsertProduct) {
+    const [r] = await db.insert(products).values(data).returning();
     return r;
   }
-  async createTemplate(data: InsertTemplate) {
-    const [r] = await db.insert(templates).values(data).returning();
+  async updateProduct(id: string, data: Partial<InsertProduct>) {
+    const [r] = await db.update(products).set(data).where(eq(products.id, id)).returning();
     return r;
   }
-  async updateTemplate(id: string, data: Partial<InsertTemplate>) {
-    const [r] = await db.update(templates).set(data).where(eq(templates.id, id)).returning();
-    return r;
-  }
-  async deleteTemplate(id: string) {
-    await db.delete(templates).where(eq(templates.id, id));
+  async deleteProduct(id: string) {
+    await db.delete(products).where(eq(products.id, id));
   }
 
-  async getCampaigns() {
-    return db.select().from(campaigns).orderBy(desc(campaigns.createdAt));
+  async getCustomers(tenantId: string) {
+    return db.select().from(customers).where(eq(customers.tenantId, tenantId)).orderBy(desc(customers.createdAt));
+  }
+  async getCustomer(id: string) {
+    const [r] = await db.select().from(customers).where(eq(customers.id, id));
+    return r;
+  }
+  async createCustomer(data: InsertCustomer) {
+    const [r] = await db.insert(customers).values(data).returning();
+    return r;
+  }
+  async updateCustomer(id: string, data: Partial<InsertCustomer>) {
+    const [r] = await db.update(customers).set(data).where(eq(customers.id, id)).returning();
+    return r;
+  }
+  async deleteCustomer(id: string) {
+    await db.delete(customers).where(eq(customers.id, id));
+  }
+
+  async getConversations(tenantId: string) {
+    const rows = await db
+      .select({ conv: conversations, customer: customers })
+      .from(conversations)
+      .innerJoin(customers, eq(conversations.customerId, customers.id))
+      .where(eq(conversations.tenantId, tenantId))
+      .orderBy(desc(conversations.updatedAt));
+
+    const result = [];
+    for (const row of rows) {
+      const [lastMsg] = await db
+        .select()
+        .from(messages)
+        .where(eq(messages.conversationId, row.conv.id))
+        .orderBy(desc(messages.createdAt))
+        .limit(1);
+      result.push({ ...row.conv, customer: row.customer, lastMessage: lastMsg });
+    }
+    return result;
+  }
+  async getConversation(id: string) {
+    const [r] = await db.select().from(conversations).where(eq(conversations.id, id));
+    return r;
+  }
+  async createConversation(data: InsertConversation) {
+    const [r] = await db.insert(conversations).values(data).returning();
+    return r;
+  }
+
+  async getMessages(conversationId: string) {
+    return db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(messages.createdAt);
+  }
+  async createMessage(data: InsertMessage) {
+    const [r] = await db.insert(messages).values(data).returning();
+    // Update conversation updatedAt
+    await db.update(conversations).set({ updatedAt: new Date() }).where(eq(conversations.id, data.conversationId));
+    return r;
+  }
+
+  async getSession(tenantId: string) {
+    const [r] = await db.select().from(whatsappSessions).where(eq(whatsappSessions.tenantId, tenantId));
+    return r;
+  }
+  async upsertSession(tenantId: string, data: Partial<WhatsAppSession>) {
+    const existing = await this.getSession(tenantId);
+    if (existing) {
+      const [r] = await db.update(whatsappSessions).set({ ...data, updatedAt: new Date() }).where(eq(whatsappSessions.tenantId, tenantId)).returning();
+      return r;
+    }
+    const [r] = await db.insert(whatsappSessions).values({ tenantId, stateData: {}, ...data }).returning();
+    return r;
+  }
+
+  async getCampaigns(tenantId: string) {
+    return db.select().from(campaigns).where(eq(campaigns.tenantId, tenantId)).orderBy(desc(campaigns.createdAt));
   }
   async getCampaign(id: string) {
     const [r] = await db.select().from(campaigns).where(eq(campaigns.id, id));
@@ -137,48 +217,18 @@ export class DbStorage implements IStorage {
   async deleteCampaign(id: string) {
     await db.delete(campaigns).where(eq(campaigns.id, id));
   }
-  async addCampaignContacts(campaignId: string, contactIds: string[]) {
-    if (!contactIds.length) return;
-    await db.insert(campaignContacts).values(contactIds.map(cid => ({ campaignId, contactId: cid })));
-  }
-  async getCampaignContacts(campaignId: string) {
-    const rows = await db
-      .select({ cc: campaignContacts, contact: contacts })
-      .from(campaignContacts)
-      .innerJoin(contacts, eq(campaignContacts.contactId, contacts.id))
-      .where(eq(campaignContacts.campaignId, campaignId));
-    return rows.map(r => ({ ...r.cc, contact: r.contact }));
-  }
 
-  async getMessages(instanceId?: string, contactId?: string) {
-    const conditions = [];
-    if (instanceId) conditions.push(eq(messages.instanceId, instanceId));
-    if (contactId) conditions.push(eq(messages.contactId, contactId));
-    let q = db.select().from(messages);
-    if (conditions.length === 1) {
-      return q.where(conditions[0]).orderBy(desc(messages.timestamp)).limit(100);
-    } else if (conditions.length === 2) {
-      return q.where(and(...conditions as [any, any])).orderBy(desc(messages.timestamp)).limit(100);
-    }
-    return q.orderBy(desc(messages.timestamp)).limit(100);
-  }
-  async createMessage(data: InsertMessage) {
-    const [r] = await db.insert(messages).values(data).returning();
-    return r;
-  }
-
-  async getStats() {
-    const [instCount] = await db.select({ count: count() }).from(instances);
-    const [connCount] = await db.select({ count: count() }).from(instances).where(eq(instances.status, "connected"));
-    const [ctCount] = await db.select({ count: count() }).from(contacts);
-    const [campCount] = await db.select({ count: count() }).from(campaigns);
-    const [msgCount] = await db.select({ count: count() }).from(messages).where(eq(messages.direction, "outbound"));
+  async getStats(tenantId: string) {
+    const [custCount] = await db.select({ count: count() }).from(customers).where(eq(customers.tenantId, tenantId));
+    const [convCount] = await db.select({ count: count() }).from(conversations).where(eq(conversations.tenantId, tenantId));
+    const [campCount] = await db.select({ count: count() }).from(campaigns).where(eq(campaigns.tenantId, tenantId));
+    const [tenant] = await db.select({ tokensUsed: tenants.tokensUsed, messagesUsed: tenants.messagesUsed }).from(tenants).where(eq(tenants.id, tenantId));
     return {
-      totalInstances: instCount.count,
-      connectedInstances: connCount.count,
-      totalContacts: ctCount.count,
+      totalCustomers: custCount.count,
+      activeConversations: convCount.count,
       totalCampaigns: campCount.count,
-      messagesSent: msgCount.count,
+      messagesUsed: tenant?.messagesUsed ?? 0,
+      tokensUsed: tenant?.tokensUsed ?? 0,
     };
   }
 
