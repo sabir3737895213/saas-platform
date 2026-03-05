@@ -1,0 +1,177 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "conversations": "Conversations",
+    "customers": "Customers",
+    "products": "Products",
+    "campaigns": "Campaigns",
+    "profile": "Business Profile",
+    "whatsapp": "WhatsApp",
+    "overview": "Overview",
+    "tenants": "Tenants",
+    "globalCampaigns": "Global Campaigns"
+  },
+  "auth": {
+    "login": "Sign In",
+    "register": "Create Account",
+    "logout": "Sign Out",
+    "email": "Email",
+    "password": "Password",
+    "confirmPassword": "Confirm Password",
+    "businessName": "Business Name",
+    "demoAccount": "Demo Account",
+    "loginFailed": "Login failed",
+    "registerFailed": "Registration failed",
+    "invalidEmail": "Invalid email",
+    "passwordRequired": "Password is required",
+    "passwordMin": "Password must be at least 6 characters",
+    "passwordsNoMatch": "Passwords do not match"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "welcome": "Welcome back",
+    "metrics": {
+      "customers": "Customers",
+      "conversations": "Conversations",
+      "campaigns": "Campaigns",
+      "tokensUsed": "AI Tokens Used",
+      "thisMonth": "this month"
+    },
+    "usage": "Usage",
+    "messages": "messages",
+    "recentConversations": "Recent Conversations",
+    "recentCampaigns": "Recent Campaigns"
+  },
+  "onboarding": {
+    "title": "Get Started",
+    "subtitle": "Set up your WhatsApp AI platform in 5 steps",
+    "steps": {
+      "whatsapp": "Connect WhatsApp",
+      "profile": "Business Profile",
+      "faq": "FAQ Setup",
+      "catalog": "Product Catalog",
+      "activate": "Activate AI"
+    },
+    "whatsapp": {
+      "heading": "Connect your WhatsApp",
+      "desc": "Scan the QR code with your WhatsApp mobile app to link your business number.",
+      "scanning": "Waiting for QR code…",
+      "connected": "WhatsApp Connected!"
+    },
+    "profile": {
+      "heading": "Tell us about your business",
+      "profession": "Profession / Industry",
+      "professionPlaceholder": "e.g. Restaurant, E-commerce, Real Estate",
+      "description": "Business Description",
+      "descriptionPlaceholder": "Describe your business, services, and target audience…"
+    },
+    "faq": {
+      "heading": "Set up your FAQ",
+      "desc": "Add common questions your customers ask. The AI will use these to answer automatically.",
+      "question": "Question",
+      "answer": "Answer",
+      "addFaq": "Add FAQ",
+      "empty": "No FAQs added yet. Add your first one above."
+    },
+    "catalog": {
+      "heading": "Add your products",
+      "desc": "List your products or services. The AI will reference these when customers ask.",
+      "name": "Product Name",
+      "price": "Price",
+      "addProduct": "Add Product",
+      "empty": "No products added yet."
+    },
+    "activate": {
+      "heading": "You're all set!",
+      "desc": "Your AI chatbot is now configured and ready to handle customer messages automatically.",
+      "goToDashboard": "Go to Dashboard"
+    },
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip",
+    "finish": "Finish"
+  },
+  "campaigns": {
+    "title": "Campaigns",
+    "create": "Create Campaign",
+    "name": "Campaign Name",
+    "message": "Broadcast Message",
+    "status": {
+      "PENDING": "Pending",
+      "RUNNING": "Running",
+      "COMPLETED": "Completed"
+    },
+    "run": "Run",
+    "delete": "Delete",
+    "empty": "No campaigns yet. Create your first one.",
+    "progress": "Progress"
+  },
+  "customers": {
+    "title": "Customers",
+    "add": "Add Customer",
+    "phone": "Phone Number",
+    "name": "Name",
+    "empty": "No customers yet.",
+    "search": "Search customers…"
+  },
+  "products": {
+    "title": "Products",
+    "add": "Add Product",
+    "name": "Product Name",
+    "price": "Price",
+    "description": "Description",
+    "empty": "No products yet.",
+    "search": "Search products…"
+  },
+  "whatsapp": {
+    "title": "WhatsApp",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "reconnect": "Reconnect",
+    "lastSync": "Last sync",
+    "scanQr": "Scan QR Code"
+  },
+  "profile": {
+    "title": "Business Profile",
+    "profession": "Profession",
+    "description": "Description",
+    "offers": "Offers",
+    "faq": "FAQ",
+    "guidelines": "AI Guidelines",
+    "save": "Save Changes",
+    "testAI": "Test AI",
+    "testPlaceholder": "Ask your AI a question…",
+    "send": "Send"
+  },
+  "admin": {
+    "title": "Admin Panel",
+    "tenants": "Tenants",
+    "systemLogs": "System Logs",
+    "revenue": "Revenue",
+    "suspend": "Suspend",
+    "activate": "Activate",
+    "plan": "Plan",
+    "status": "Status",
+    "search": "Search tenants…"
+  },
+  "common": {
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "confirm": "Confirm",
+    "search": "Search",
+    "noData": "No data available",
+    "error": "Something went wrong"
+  },
+  "lang": {
+    "en": "English",
+    "ar": "Arabic",
+    "fr": "French",
+    "es": "Spanish"
+  }
+}

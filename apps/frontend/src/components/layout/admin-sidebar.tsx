@@ -1,22 +1,21 @@
-import { Link, useLocation } from "wouter";
+import { Link, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup,
   SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, Megaphone, ShieldCheck, LogOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/useAuth";
-
-const adminNav = [
-  { title: "Overview",         url: "/admin",           icon: LayoutDashboard },
-  { title: "Tenants",          url: "/admin/tenants",   icon: Users },
-  { title: "Global Campaigns", url: "/admin/campaigns", icon: Megaphone },
-];
+import { LayoutDashboard, Users, Megaphone, ShieldCheck } from "lucide-react";
 
 export function AdminSidebar() {
-  const [location] = useLocation();
-  const { logoutAdmin } = useAuth();
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+
+  const adminNav = [
+    { key: "overview",         url: "/admin",           icon: LayoutDashboard, label: t("nav.overview") },
+    { key: "tenants",          url: "/admin/tenants",   icon: Users,           label: t("nav.tenants") },
+    { key: "globalCampaigns",  url: "/admin/campaigns", icon: Megaphone,       label: t("nav.globalCampaigns") },
+  ];
 
   return (
     <Sidebar>
@@ -27,7 +26,7 @@ export function AdminSidebar() {
           </div>
           <div>
             <p className="font-bold text-sm leading-none">WhatsDash</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Admin Panel</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{t("admin.title")}</p>
           </div>
         </div>
       </SidebarHeader>
@@ -39,14 +38,14 @@ export function AdminSidebar() {
             <SidebarMenu>
               {adminNav.map((item) => {
                 const isActive = item.url === "/admin"
-                  ? location === "/admin"
-                  : location.startsWith(item.url);
+                  ? pathname === "/admin"
+                  : pathname.startsWith(item.url);
                 return (
-                  <SidebarMenuItem key={item.title}>
+                  <SidebarMenuItem key={item.key}>
                     <SidebarMenuButton asChild data-active={isActive}>
-                      <Link href={item.url} data-testid={`admin-nav-${item.title.toLowerCase().replace(/\s+/g, "-")}`}>
+                      <Link to={item.url} data-testid={`admin-nav-${item.key}`}>
                         <item.icon className="w-4 h-4" />
-                        <span>{item.title}</span>
+                        <span>{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -58,16 +57,17 @@ export function AdminSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-3 border-t border-sidebar-border">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start text-muted-foreground hover:text-foreground gap-2 px-2"
-          onClick={logoutAdmin}
-          data-testid="button-admin-logout"
-        >
-          <LogOut className="w-4 h-4" />
-          Sign out
-        </Button>
+        <div className="px-2 py-2 rounded-md bg-sidebar-accent">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-md bg-destructive/20 flex items-center justify-center flex-shrink-0">
+              <ShieldCheck className="w-4 h-4 text-destructive" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold">Administrator</p>
+              <p className="text-[10px] text-muted-foreground">Full access</p>
+            </div>
+          </div>
+        </div>
       </SidebarFooter>
     </Sidebar>
   );

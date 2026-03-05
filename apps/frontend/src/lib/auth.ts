@@ -1,46 +1,29 @@
-const TOKEN_KEY = "whatsdash_token";
-const ADMIN_TOKEN_KEY = "whatsdash_admin_token";
+import { useAuthStore } from "@/store/auth";
 
-// ── Tenant auth ───────────────────────────────────────────────────────────────
-
+// ── Tenant auth ─────────────────────────────────────────────────────────────
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return useAuthStore.getState().token;
 }
 export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
+  useAuthStore.getState().setToken(token);
 }
 export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
+  useAuthStore.setState({ token: null, user: null });
 }
 export function isAuthenticated(): boolean {
-  const token = getToken();
-  if (!token) return false;
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload.exp * 1000 > Date.now();
-  } catch {
-    return false;
-  }
+  return useAuthStore.getState().isAuthenticated();
 }
 
-// ── Admin auth ────────────────────────────────────────────────────────────────
-
+// ── Admin auth ───────────────────────────────────────────────────────────────
 export function getAdminToken(): string | null {
-  return localStorage.getItem(ADMIN_TOKEN_KEY);
+  return useAuthStore.getState().adminToken;
 }
 export function setAdminToken(token: string): void {
-  localStorage.setItem(ADMIN_TOKEN_KEY, token);
+  useAuthStore.getState().setAdminToken(token);
 }
 export function clearAdminToken(): void {
-  localStorage.removeItem(ADMIN_TOKEN_KEY);
+  useAuthStore.setState({ adminToken: null });
 }
 export function isAdmin(): boolean {
-  const token = getAdminToken();
-  if (!token) return false;
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload.role === "admin" && payload.exp * 1000 > Date.now();
-  } catch {
-    return false;
-  }
+  return useAuthStore.getState().isAdmin();
 }

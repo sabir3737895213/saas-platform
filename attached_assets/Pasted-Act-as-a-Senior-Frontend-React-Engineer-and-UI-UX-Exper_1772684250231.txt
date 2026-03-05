@@ -1,0 +1,91 @@
+Act as a Senior Frontend React Engineer and UI/UX Expert.
+
+Build the frontend for a Multi-Tenant SaaS WhatsApp AI Chatbot platform. The UI must be professional, minimal, and highly polished, inspired by Stripe, Notion, and Vercel.
+
+TECH STACK:
+
+React (Vite) + TypeScript
+
+TailwindCSS (for styling, using a white background, neutral gray text, and a primary blue/purple brand color).
+
+shadcn/ui (for clean, accessible components: Cards, Buttons, Inputs, Tables, Modals, Skeleton loaders).
+
+Lucide React (for minimal iconography).
+
+react-i18next (for multi-language support: EN, AR, FR, ES).
+
+Zustand (for global state management: User, Auth, Payment Status).
+
+React Router DOM (for routing).
+
+1. APP ROUTING & PAYMENT GATE (CRITICAL ENTRY FLOW)
+
+Implement a strict routing flow:
+
+/register & /login -> Standard auth pages.
+
+/checkout -> The hard payment gate. Users land here immediately after registration. No free tier.
+
+ProtectedRoute wrapper -> Checks if user.hasPaid. If false, forces redirect to /checkout.
+
+/onboarding -> A step-by-step wizard shown ONLY once after successful payment.
+
+2. ONBOARDING WIZARD COMPONENT
+
+Create a sleek 5-step wizard (/onboarding):
+
+Connect WhatsApp (Shows dummy QR code skeleton).
+
+Business Profile (Inputs: Profession, Description).
+
+FAQ Setup (Dynamic list to add questions/answers).
+
+Product Catalog (Simple table to add initial items).
+
+Activate AI (Success state with smooth transitions).
+
+3. MULTI-LANGUAGE SYSTEM (i18n)
+
+Setup react-i18next with en.json, ar.json, fr.json, es.json inside a /locales folder.
+
+Create a hook useLanguage that checks the user's IP/Browser locale on first load, sets the language, and saves the preference to localStorage.
+
+RTL Support: If Arabic ('ar') is selected, dynamically add dir="rtl" to the HTML root and swap Tailwind margins/paddings accordingly.
+
+Use translation keys for all UI text (e.g., {t('dashboard.metrics.revenue')}).
+
+4. TENANT DASHBOARD LAYOUT (/tenant/*)
+Create a shared Layout component with a collapsible Sidebar and a Header (with language switcher and user dropdown).
+
+Dashboard: Use shadcn Cards to display metrics (Messages Sent, AI Tokens, Active Campaigns) with Skeleton loaders for initial data fetching.
+
+WhatsApp Page: Show connection status badge (Green/Red), last sync time, and a Reconnect button.
+
+AI Settings: Form with textareas for Business description, Offers, Guidelines, and a "Test AI" chat preview window on the right side.
+
+Products & Customers: Implement shadcn Data Tables with pagination, search, and "Add New" modals.
+
+Campaigns: Create a view showing a list of campaigns with status badges (Sent/Delivered/Failed) and a "Create Campaign" slide-out panel.
+
+5. ADMIN DASHBOARD LAYOUT (/admin/*)
+
+Strictly separated from the Tenant view.
+
+Pages: Global Dashboard, Tenants List (Table with Suspend/Activate toggles), Revenue Analytics, and System Logs.
+
+6. DESIGN SYSTEM INSTRUCTIONS
+
+Use radius-md for soft, modern corners.
+
+Use Tailwind's shadow-sm for cards, avoiding heavy drop shadows.
+
+Ensure every button and link has smooth hover transitions (transition-colors duration-200).
+
+Generate a complete folder structure inside /src (components, pages, store, locales, lib).
+
+🏗️ Why this specific structure works for AI:
+State Management (Zustand): Replit AI handles complex routing better when you tell it exactly how to store the hasPaid boolean. Without a global state manager mentioned, the AI might write messy prop-drilling code for your payment gate.
+
+RTL/LTR Handling: Arabic requires Right-to-Left styling. By explicitly telling the AI to inject dir="rtl" and use logical Tailwind properties (like ms-4 instead of ml-4), your UI won't break when a user switches from English to Arabic.
+
+shadcn/ui Focus: This forces the AI to use pre-built, highly polished Radix UI components rather than trying to build raw, clunky HTML tables and modals from scratch.

@@ -106,21 +106,31 @@ To enable: provide `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` as environmen
 ## Frontend Structure
 ```
 apps/frontend/src/
-├── components/layout/   # sidebar.tsx, admin-sidebar.tsx, activation-wall.tsx, theme-toggle.tsx
+├── components/layout/   # sidebar.tsx, admin-sidebar.tsx, header.tsx (lang switcher + user menu), activation-wall.tsx
 ├── components/whatsapp/ # qr-code-viewer.tsx, chat-bubble.tsx
 ├── components/ui/       # shadcn components
-├── hooks/               # useAuth.ts, useTenant.ts, use-toast, use-mobile
+├── hooks/               # useAuth.ts (Zustand-based), useTenant.ts, useLanguage.ts, use-toast, use-mobile
+├── locales/             # en.json, ar.json, fr.json, es.json
 ├── pages/auth/          # login.tsx, checkout.tsx
-├── pages/tenant/        # dashboard, conversations, customers, catalog, campaigns, profile-edit, whatsapp-connect
+├── pages/tenant/        # dashboard, conversations, customers, catalog, campaigns, profile-edit, whatsapp-connect, onboarding.tsx
 ├── pages/admin/         # login.tsx, admin-dashboard.tsx, tenants-list.tsx, global-campaigns.tsx
 ├── services/            # api-client.ts, whatsapp.ts
-└── lib/                 # auth.ts, queryClient.ts, utils.ts
+├── store/               # auth.ts (Zustand store: token, adminToken, user, setToken, logout…)
+└── lib/                 # auth.ts (bridges to Zustand), i18n.ts, queryClient.ts, utils.ts
 ```
 
+## Frontend Architecture
+- **Router**: `react-router-dom` (BrowserRouter) — replaced wouter
+- **State**: Zustand (`useAuthStore`) with localStorage persistence — replaces isAuthenticated() pattern
+- **i18n**: `react-i18next` with EN/AR/FR/ES locales; `useLanguage` hook applies RTL for Arabic
+- **Header**: `AppHeader` component — language switcher (Globe icon) + user dropdown with logout
+- **Onboarding**: 5-step wizard at `/onboarding` — runs after registration/payment, saves profile + products
+- **ProtectedRoute**: checks `useAuthStore.isAuthenticated()` (JWT expiry check)
+
 ## Design Notes
-- Sidebar: Shadcn `SidebarProvider` with `--sidebar-width: 17rem`
-- Dark mode: `.dark` class toggle on `document.documentElement`
+- Sidebar: Shadcn `SidebarProvider` with `--sidebar-width: 17rem`; sidebar footer shows plan badge + message usage progress bar
+- Brand colors: blue/purple primary (`221 83% 53%`), white background, neutral gray text
+- All buttons have `transition-colors duration-200` for smooth hover
 - `apiRequest` returns `Response` — mutations must call `.json()` to parse
 - Never use `<SelectItem value="">` — use sentinel like `"__all__"` (Radix bug)
-- `hover-elevate` utility class defined in `index.css`
 - All interactive elements have `data-testid` attributes

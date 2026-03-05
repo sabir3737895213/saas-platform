@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Users, MessageSquare, Megaphone, Zap, TrendingUp, Clock, Bot, User } from "lucide-react";
 import { type Tenant, type Campaign } from "@shared/schema";
-import { Link } from "wouter";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow, format } from "date-fns";
 
@@ -121,7 +121,7 @@ export default function Dashboard() {
               <CardTitle className="text-base">Recent Conversations</CardTitle>
               <CardDescription className="text-xs mt-0.5">Latest customer activity</CardDescription>
             </div>
-            <Link href="/conversations">
+            <Link to="/conversations">
               <Button variant="ghost" size="sm" data-testid="link-all-conversations">View all</Button>
             </Link>
           </CardHeader>
@@ -175,7 +175,7 @@ export default function Dashboard() {
             <CardTitle className="text-base">Campaign Activity</CardTitle>
             <CardDescription className="text-xs">Recent campaign performance</CardDescription>
           </div>
-          <Link href="/campaigns">
+          <Link to="/campaigns">
             <Button variant="ghost" size="sm" data-testid="link-all-campaigns">View all</Button>
           </Link>
         </CardHeader>

@@ -1,7 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useState, useEffect, useRef } from "react";
-import { useLocation } from "wouter";
+import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,8 +38,8 @@ function getInitials(name: string | null | undefined, phone: string) {
 
 export default function Conversations() {
   const { toast } = useToast();
-  const [location] = useLocation();
-  const urlId = new URLSearchParams(location.includes("?") ? location.split("?")[1] : "").get("id");
+  const [searchParams] = useSearchParams();
+  const urlId = searchParams.get("id");
 
   const [selectedId, setSelectedId] = useState<string | null>(urlId);
   const [search, setSearch] = useState("");

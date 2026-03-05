@@ -20,7 +20,7 @@ import { insertCustomerSchema, type Customer } from "@shared/schema";
 import { z } from "zod";
 import { Plus, Users, Search, Trash2, Pencil, Phone, MessageSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { Link } from "wouter";
+import { Link } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 
 const formSchema = z.object({
@@ -172,7 +172,7 @@ export default function Customers() {
                   </p>
                 )}
                 <div className="flex gap-2">
-                  <Link href={`/conversations?customerId=${c.id}`} className="flex-1">
+                  <Link to={`/conversations?customerId=${c.id}`} className="flex-1">
                     <Button size="sm" variant="outline" className="w-full" data-testid={`button-message-${c.id}`}>
                       <MessageSquare className="w-3 h-3 mr-1" /> Chat
                     </Button>

@@ -1,14 +1,15 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useLocation } from "wouter";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { ShieldCheck, Loader2 } from "lucide-react";
-import { setAdminToken, clearToken } from "@/lib/auth";
 import { adminApiClient } from "@/services/api-client";
+import { useAuthStore } from "@/store/auth";
+import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 const schema = z.object({
@@ -17,8 +18,9 @@ const schema = z.object({
 });
 
 export default function AdminLogin() {
-  const [, navigate] = useLocation();
+  const navigate = useNavigate();
   const { toast } = useToast();
+  const store = useAuthStore();
 
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
@@ -34,9 +36,10 @@ export default function AdminLogin() {
     try {
       const res = await adminApiClient.post("/api/admin/login", data, { skipRedirectOn401: true });
       const body = await res.json();
-      setAdminToken(body.token);
-      clearToken();
-      navigate("/admin");
+      store.setAdminToken(body.token);
+      store.setToken("");
+      queryClient.clear();
+      navigate("/admin", { replace: true });
     } catch (e: any) {
       let msg = e.message ?? "";
       try { msg = JSON.parse(msg.replace(/^\d+: /, "")).error ?? msg; } catch {}
@@ -57,14 +60,14 @@ export default function AdminLogin() {
           <p className="text-muted-foreground text-sm">Admin portal — restricted access</p>
           <button
             onClick={fillDemo}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 transition-colors text-xs font-medium"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 transition-colors duration-200 text-xs font-medium"
             data-testid="button-fill-admin-demo"
           >
             Fill demo credentials →
           </button>
         </div>
 
-        <Card>
+        <Card className="shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg">Admin Sign In</CardTitle>
             <CardDescription>Enter your admin credentials to continue</CardDescription>
@@ -92,11 +95,11 @@ export default function AdminLogin() {
                 )} />
                 <Button
                   type="submit"
-                  className="w-full"
+                  className="w-full transition-colors duration-200"
                   disabled={form.formState.isSubmitting}
                   data-testid="button-admin-login-submit"
                 >
-                  {form.formState.isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {form.formState.isSubmitting && <Loader2 className="w-4 h-4 me-2 animate-spin" />}
                   Sign In as Admin
                 </Button>
               </form>

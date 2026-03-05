@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useNavigate, Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +9,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { useTenant } from "@/hooks/useTenant";
 import { useToast } from "@/hooks/use-toast";
-import { Link } from "wouter";
 
 const PLANS = [
   {
@@ -27,7 +26,7 @@ const PLANS = [
 ];
 
 export default function Checkout() {
-  const [, navigate] = useLocation();
+  const navigate = useNavigate();
   const { toast } = useToast();
   const qc = useQueryClient();
   const { tenant } = useTenant();
@@ -42,7 +41,7 @@ export default function Checkout() {
       qc.setQueryData(["/api/tenant"], data);
       qc.invalidateQueries({ queryKey: ["/api/tenant"] });
       toast({ title: "Payment successful!", description: `Your ${selectedPlan} plan is now active.` });
-      navigate("/");
+      navigate("/onboarding");
     },
     onError: (e: any) => {
       toast({ title: "Payment failed", description: e.message, variant: "destructive" });
@@ -55,14 +54,19 @@ export default function Checkout() {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-2xl space-y-6">
         <div className="flex items-center gap-3">
-          <Link href="/">
-            <Button variant="ghost" size="sm" className="gap-1.5" data-testid="button-back">
+          <Link to="/">
+            <Button variant="ghost" size="sm" className="gap-1.5 transition-colors duration-200" data-testid="button-back">
               <ArrowLeft className="w-3.5 h-3.5" /> Back
             </Button>
           </Link>
-          <div className="flex items-center gap-2 ml-auto text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 ms-auto text-xs text-muted-foreground">
             <Lock className="w-3.5 h-3.5" /> Secured checkout
           </div>
+        </div>
+
+        <div className="text-center space-y-1">
+          <h1 className="text-2xl font-bold">Choose your plan</h1>
+          <p className="text-muted-foreground text-sm">Start sending AI-powered WhatsApp messages today</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -71,7 +75,7 @@ export default function Checkout() {
               key={p.id}
               onClick={() => setSelectedPlan(p.id as any)}
               data-testid={`button-plan-${p.id.toLowerCase()}`}
-              className={`rounded-xl border-2 p-5 text-left transition-all ${
+              className={`rounded-xl border-2 p-5 text-left transition-all duration-200 ${
                 selectedPlan === p.id
                   ? "border-primary bg-primary/5"
                   : "border-border hover:border-primary/50"
@@ -94,7 +98,7 @@ export default function Checkout() {
           ))}
         </div>
 
-        <Card>
+        <Card className="shadow-sm">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <CreditCard className="w-4 h-4" /> Order Summary
@@ -127,7 +131,7 @@ export default function Checkout() {
             </div>
 
             <Button
-              className="w-full h-11 gap-2 text-base"
+              className="w-full h-11 gap-2 text-base transition-colors duration-200"
               onClick={() => checkoutMutation.mutate()}
               disabled={checkoutMutation.isPending}
               data-testid="button-pay-now"

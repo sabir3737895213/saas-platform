@@ -63,6 +63,8 @@
     "express": "^5.0.1",
     "express-session": "^1.18.1",
     "framer-motion": "^11.13.1",
+    "i18next": "^25.8.14",
+    "i18next-browser-languagedetector": "^8.2.1",
     "input-otp": "^1.4.2",
     "ioredis": "^5.10.0",
     "jsonwebtoken": "^9.0.3",
@@ -78,8 +80,10 @@
     "react-day-picker": "^8.10.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.55.0",
+    "react-i18next": "^16.5.4",
     "react-icons": "^5.4.0",
     "react-resizable-panels": "^2.1.7",
+    "react-router-dom": "^7.13.1",
     "recharts": "^2.15.2",
     "stripe": "^20.4.0",
     "tailwind-merge": "^2.6.0",
@@ -90,7 +94,8 @@
     "wouter": "^3.3.5",
     "ws": "^8.18.0",
     "zod": "^3.24.2",
-    "zod-validation-error": "^3.4.0"
+    "zod-validation-error": "^3.4.0",
+    "zustand": "^5.0.11"
   },
   "devDependencies": {
     "@replit/vite-plugin-cartographer": "^0.4.4",

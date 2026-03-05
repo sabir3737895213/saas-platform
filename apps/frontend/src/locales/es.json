@@ -1,0 +1,177 @@
+{
+  "nav": {
+    "dashboard": "Panel",
+    "conversations": "Conversaciones",
+    "customers": "Clientes",
+    "products": "Productos",
+    "campaigns": "Campañas",
+    "profile": "Perfil comercial",
+    "whatsapp": "WhatsApp",
+    "overview": "Resumen",
+    "tenants": "Inquilinos",
+    "globalCampaigns": "Campañas globales"
+  },
+  "auth": {
+    "login": "Iniciar sesión",
+    "register": "Crear cuenta",
+    "logout": "Cerrar sesión",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "confirmPassword": "Confirmar contraseña",
+    "businessName": "Nombre del negocio",
+    "demoAccount": "Cuenta demo",
+    "loginFailed": "Error al iniciar sesión",
+    "registerFailed": "Error al registrarse",
+    "invalidEmail": "Correo inválido",
+    "passwordRequired": "La contraseña es obligatoria",
+    "passwordMin": "La contraseña debe tener al menos 6 caracteres",
+    "passwordsNoMatch": "Las contraseñas no coinciden"
+  },
+  "dashboard": {
+    "title": "Panel",
+    "welcome": "Bienvenido de vuelta",
+    "metrics": {
+      "customers": "Clientes",
+      "conversations": "Conversaciones",
+      "campaigns": "Campañas",
+      "tokensUsed": "Tokens de IA usados",
+      "thisMonth": "este mes"
+    },
+    "usage": "Uso",
+    "messages": "mensajes",
+    "recentConversations": "Conversaciones recientes",
+    "recentCampaigns": "Campañas recientes"
+  },
+  "onboarding": {
+    "title": "Comenzar",
+    "subtitle": "Configura tu plataforma WhatsApp IA en 5 pasos",
+    "steps": {
+      "whatsapp": "Conectar WhatsApp",
+      "profile": "Perfil comercial",
+      "faq": "Preguntas frecuentes",
+      "catalog": "Catálogo de productos",
+      "activate": "Activar IA"
+    },
+    "whatsapp": {
+      "heading": "Conecta tu WhatsApp",
+      "desc": "Escanea el código QR con tu aplicación de WhatsApp para vincular tu número comercial.",
+      "scanning": "Esperando código QR…",
+      "connected": "¡WhatsApp conectado!"
+    },
+    "profile": {
+      "heading": "Cuéntanos sobre tu negocio",
+      "profession": "Profesión / Industria",
+      "professionPlaceholder": "ej. Restaurante, E-commerce, Inmobiliaria",
+      "description": "Descripción del negocio",
+      "descriptionPlaceholder": "Describe tu negocio, servicios y público objetivo…"
+    },
+    "faq": {
+      "heading": "Configura tus preguntas frecuentes",
+      "desc": "Agrega preguntas comunes de tus clientes. La IA las usará para responder automáticamente.",
+      "question": "Pregunta",
+      "answer": "Respuesta",
+      "addFaq": "Agregar pregunta",
+      "empty": "Aún no hay preguntas. Agrega la primera."
+    },
+    "catalog": {
+      "heading": "Agrega tus productos",
+      "desc": "Lista tus productos o servicios. La IA los mencionará cuando los clientes pregunten.",
+      "name": "Nombre del producto",
+      "price": "Precio",
+      "addProduct": "Agregar producto",
+      "empty": "Aún no hay productos."
+    },
+    "activate": {
+      "heading": "¡Todo listo!",
+      "desc": "Tu chatbot de IA está configurado y listo para manejar mensajes de clientes automáticamente.",
+      "goToDashboard": "Ir al panel"
+    },
+    "next": "Siguiente",
+    "back": "Atrás",
+    "skip": "Omitir",
+    "finish": "Finalizar"
+  },
+  "campaigns": {
+    "title": "Campañas",
+    "create": "Crear campaña",
+    "name": "Nombre de campaña",
+    "message": "Mensaje de difusión",
+    "status": {
+      "PENDING": "Pendiente",
+      "RUNNING": "En ejecución",
+      "COMPLETED": "Completada"
+    },
+    "run": "Ejecutar",
+    "delete": "Eliminar",
+    "empty": "Aún no hay campañas.",
+    "progress": "Progreso"
+  },
+  "customers": {
+    "title": "Clientes",
+    "add": "Agregar cliente",
+    "phone": "Número de teléfono",
+    "name": "Nombre",
+    "empty": "Aún no hay clientes.",
+    "search": "Buscar clientes…"
+  },
+  "products": {
+    "title": "Productos",
+    "add": "Agregar producto",
+    "name": "Nombre del producto",
+    "price": "Precio",
+    "description": "Descripción",
+    "empty": "Aún no hay productos.",
+    "search": "Buscar productos…"
+  },
+  "whatsapp": {
+    "title": "WhatsApp",
+    "connected": "Conectado",
+    "disconnected": "Desconectado",
+    "connect": "Conectar",
+    "disconnect": "Desconectar",
+    "reconnect": "Reconectar",
+    "lastSync": "Última sincronización",
+    "scanQr": "Escanear código QR"
+  },
+  "profile": {
+    "title": "Perfil comercial",
+    "profession": "Profesión",
+    "description": "Descripción",
+    "offers": "Ofertas",
+    "faq": "Preguntas frecuentes",
+    "guidelines": "Directrices de IA",
+    "save": "Guardar cambios",
+    "testAI": "Probar IA",
+    "testPlaceholder": "Hazle una pregunta a tu IA…",
+    "send": "Enviar"
+  },
+  "admin": {
+    "title": "Panel de administración",
+    "tenants": "Inquilinos",
+    "systemLogs": "Registros del sistema",
+    "revenue": "Ingresos",
+    "suspend": "Suspender",
+    "activate": "Activar",
+    "plan": "Plan",
+    "status": "Estado",
+    "search": "Buscar inquilinos…"
+  },
+  "common": {
+    "loading": "Cargando…",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "close": "Cerrar",
+    "confirm": "Confirmar",
+    "search": "Buscar",
+    "noData": "Sin datos disponibles",
+    "error": "Algo salió mal"
+  },
+  "lang": {
+    "en": "Inglés",
+    "ar": "Árabe",
+    "fr": "Francés",
+    "es": "Español"
+  }
+}

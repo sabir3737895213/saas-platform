@@ -1,21 +1,23 @@
-import { isAuthenticated, isAdmin, clearToken, clearAdminToken } from "@/lib/auth";
+import { useAuthStore } from "@/store/auth";
 import { queryClient } from "@/lib/queryClient";
 
 export function useAuth() {
+  const store = useAuthStore();
+
   return {
-    isAuthenticated: isAuthenticated(),
-    isAdmin: isAdmin(),
+    isAuthenticated: store.isAuthenticated(),
+    isAdmin: store.isAdmin(),
+    user: store.user,
+    token: store.token,
 
     logout() {
-      clearToken();
+      store.logout();
       queryClient.clear();
-      window.location.href = "/login";
     },
 
     logoutAdmin() {
-      clearAdminToken();
+      store.logoutAdmin();
       queryClient.clear();
-      window.location.href = "/admin/login";
     },
   };
 }
