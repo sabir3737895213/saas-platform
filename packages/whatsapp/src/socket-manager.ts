@@ -14,16 +14,21 @@ export interface WAConnectionState {
 }
 
 export declare interface WhatsAppSocketManager {
-  on(event: "qr", listener: (qr: string) => void): this;
+  on(event: "qr", listener: (qrDataUrl: string) => void): this;
   on(event: "connected", listener: (phone: string) => void): this;
   on(event: "disconnected", listener: () => void): this;
   on(event: "message", listener: (msg: WAMessage) => void): this;
 }
 
+/** Raw QR strings keyed by tenantId — used by /whatsapp/qr endpoint */
+export const rawQrCodes = new Map<string, string>();
+
 export class WhatsAppSocketManager extends EventEmitter {
   private tenantId: string;
   private state: WAConnectionState = { connected: false };
   private socket: any = null;
+  private connecting = false;
+  private reconnectScheduled = false;
 
   constructor(tenantId: string) {
     super();
@@ -34,17 +39,35 @@ export class WhatsAppSocketManager extends EventEmitter {
     return { ...this.state };
   }
 
-  /** Returns the raw Baileys socket, or null if not connected. */
   getSocket(): any {
     return this.socket;
   }
 
+  isConnecting(): boolean {
+    return this.connecting || this.reconnectScheduled;
+  }
+
+  getStatus(): "CONNECTED" | "WAITING_FOR_SCAN" | "RECONNECTING" | "DISCONNECTED" {
+    if (this.state.connected) return "CONNECTED";
+    if (rawQrCodes.has(this.tenantId) || this.state.qrCode) return "WAITING_FOR_SCAN";
+    if (this.connecting || this.reconnectScheduled) return "RECONNECTING";
+    return "DISCONNECTED";
+  }
+
   async connect(): Promise<void> {
+    if (this.socket || this.connecting) {
+      console.log(`[WhatsApp] Tenant ${this.tenantId} — socket already active, skipping re-connect`);
+      return;
+    }
+
+    this.connecting = true;
+
     try {
       const baileys = await import("@whiskeysockets/baileys").catch(() => null);
       if (!baileys) {
         console.warn("[WhatsApp] @whiskeysockets/baileys not available — using simulator");
         await this._simulateConnect();
+        this.connecting = false;
         return;
       }
 
@@ -63,26 +86,40 @@ export class WhatsAppSocketManager extends EventEmitter {
         const { connection, lastDisconnect, qr } = update;
 
         if (qr) {
-          const qrcode = await import("qrcode").catch(() => null);
-          const qrDataUrl = qrcode ? await qrcode.default.toDataURL(qr) : qr;
+          rawQrCodes.set(this.tenantId, qr);
+          const qrcodeLib = await import("qrcode").catch(() => null);
+          const qrDataUrl = qrcodeLib ? await qrcodeLib.default.toDataURL(qr) : qr;
           this.state = { connected: false, qrCode: qrDataUrl };
           this.emit("qr", qrDataUrl);
         }
 
         if (connection === "open") {
+          rawQrCodes.delete(this.tenantId);
+          this.connecting = false;
           const phone = this.socket.user?.id?.split(":")[0] ?? "unknown";
           this.state = { connected: true, phone };
           this.emit("connected", phone);
         }
 
         if (connection === "close") {
-          const shouldReconnect =
-            (lastDisconnect?.error as any)?.output?.statusCode !== DisconnectReason.loggedOut;
+          rawQrCodes.delete(this.tenantId);
+          this.connecting = false;
+          const closeError = lastDisconnect?.error as any;
+          const statusCode = closeError?.output?.statusCode;
+          const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+          console.log(
+            `[WhatsApp] Tenant ${this.tenantId} — connection closed. code=${statusCode ?? "?"} err=${closeError?.message ?? closeError ?? "unknown"} reconnect=${shouldReconnect}`
+          );
           this.state = { connected: false };
+          this.socket = null;
           this.emit("disconnected");
           if (shouldReconnect) {
-            console.log(`[WhatsApp] Tenant ${this.tenantId} — reconnecting...`);
-            setTimeout(() => this.connect(), 5000);
+            this.reconnectScheduled = true;
+            console.log(`[WhatsApp] Tenant ${this.tenantId} — reconnecting in 5s...`);
+            setTimeout(() => {
+              this.reconnectScheduled = false;
+              this.connect();
+            }, 5000);
           }
         }
       });
@@ -96,6 +133,7 @@ export class WhatsAppSocketManager extends EventEmitter {
               msg.message.conversation ||
               msg.message.extendedTextMessage?.text ||
               "";
+            if (!body.trim()) continue;
             this.emit("message", {
               from: msg.key.remoteJid ?? "",
               body,
@@ -105,6 +143,8 @@ export class WhatsAppSocketManager extends EventEmitter {
         }
       });
     } catch (err: any) {
+      this.connecting = false;
+      this.socket = null;
       console.error(`[WhatsApp] Tenant ${this.tenantId} connect error:`, err.message);
       this.state = { connected: false, error: err.message };
       this.emit("disconnected");
@@ -112,6 +152,8 @@ export class WhatsAppSocketManager extends EventEmitter {
   }
 
   async disconnect(): Promise<void> {
+    rawQrCodes.delete(this.tenantId);
+    this.connecting = false;
     if (this.socket) {
       await this.socket.logout().catch(() => {});
       this.socket = null;
@@ -134,15 +176,18 @@ export class WhatsAppSocketManager extends EventEmitter {
   }
 
   private async _simulateConnect(): Promise<void> {
+    const simulatedRaw = "SIMULATED_QR_STRING_" + this.tenantId;
+    rawQrCodes.set(this.tenantId, simulatedRaw);
     this.state = { connected: false, qrCode: "SIMULATED_QR" };
     this.emit("qr", "SIMULATED_QR");
     await new Promise((r) => setTimeout(r, 6000));
+    rawQrCodes.delete(this.tenantId);
     this.state = { connected: true, phone: "+1 (555) 234-5678" };
     this.emit("connected", "+1 (555) 234-5678");
   }
 }
 
-// ── Global registry ────────────────────────────────────────────────────────────
+// ── Global registry ─────────────────────────────────────────────────────────────
 const registry = new Map<string, WhatsAppSocketManager>();
 
 export function getSocketManager(tenantId: string): WhatsAppSocketManager {
@@ -153,8 +198,22 @@ export function getSocketManager(tenantId: string): WhatsAppSocketManager {
 }
 
 /**
+ * Gets-or-creates a manager AND starts connect() if the socket is not yet active.
+ * Safe to call on every QR poll — will NOT spawn a new socket if one already exists.
+ */
+export function getOrCreateSession(tenantId: string): WhatsAppSocketManager {
+  const manager = getSocketManager(tenantId);
+  if (!manager.getSocket() && !manager.isConnecting()) {
+    manager.connect().catch((err: any) =>
+      console.error(`[WhatsApp] getOrCreateSession error:`, err.message)
+    );
+  }
+  return manager;
+}
+
+/**
  * Returns the manager for a tenant if it exists AND is connected.
- * Used by the campaign worker to send messages. Returns null if not connected.
+ * Used by campaign worker to send messages.
  */
 export function getSession(tenantId: string): WhatsAppSocketManager | null {
   const manager = registry.get(tenantId);

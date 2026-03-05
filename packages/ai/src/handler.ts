@@ -17,15 +17,20 @@ export const handleIncomingMessage = async (tenantId: string, userText: string):
     if (!profile) return "I am currently unavailable.";
 
     if (tenant) {
+      if (!tenant.paymentVerified) {
+        console.warn(`[AI] Tenant ${tenantId} payment not verified — blocking AI call.`);
+        return "Account inactive. Please contact support.";
+      }
       const planLimit = PLAN_LIMITS[tenant.plan ?? "FREE"] ?? PLAN_LIMITS.FREE;
       const remaining = planLimit - (tenant.tokensUsed ?? 0);
       if (remaining < MIN_TOKENS_THRESHOLD) {
         console.warn(`[AI] Tenant ${tenantId} token balance critically low (${remaining} remaining). Blocking OpenRouter call.`);
-        return "Your AI credits are critically low. Please contact support to top up.";
+        return "AI credits depleted. Please top up to continue.";
       }
     }
 
-    const model = process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
+    const settings = await storage.getAdminSettings().catch(() => null);
+    const model = settings?.defaultModel ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
 
     const systemPrompt = `
 You are an AI assistant for ${profile.profession}.

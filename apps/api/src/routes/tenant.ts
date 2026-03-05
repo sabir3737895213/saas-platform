@@ -1,7 +1,7 @@
 import { Router, type Response } from "express";
 import axios from "axios";
 import { storage } from "@whatsdash/database";
-import { getSocketManager } from "@whatsdash/whatsapp";
+import { getSocketManager, getOrCreateSession, rawQrCodes } from "@whatsdash/whatsapp";
 import { handleIncomingMessage } from "@whatsdash/ai";
 import { enqueueCampaign } from "@whatsdash/campaign";
 import type { AuthRequest } from "../middleware/tenant.js";
@@ -167,6 +167,37 @@ router.post("/session/disconnect", async (req: AuthRequest, res: Response) => {
     const tenantId = req.tenant!.id;
     await getSocketManager(tenantId).disconnect();
     res.json({ connected: false });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Dedicated WhatsApp status + QR endpoints ────────────────────────────────
+// GET /whatsapp/status — lightweight read from in-memory state, no socket spawning
+router.get("/whatsapp/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenantId = req.tenant!.id;
+    const manager = getSocketManager(tenantId);
+    const status = manager.getStatus();
+    res.json({ status, phone: manager.connectionState.phone ?? null });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// GET /whatsapp/qr — triggers getOrCreateSession (no-op if already active), returns QR
+router.get("/whatsapp/qr", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenantId = req.tenant!.id;
+    const manager = getOrCreateSession(tenantId);
+    const state = manager.connectionState;
+
+    if (state.connected) {
+      return res.json({ status: "CONNECTED", qr: null, qrDataUrl: null, phone: state.phone });
+    }
+
+    const rawQr = rawQrCodes.get(tenantId) ?? null;
+    res.json({
+      status: rawQr ? "WAITING_FOR_SCAN" : "DISCONNECTED",
+      qr: rawQr,
+      qrDataUrl: state.qrCode ?? null,
+    });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

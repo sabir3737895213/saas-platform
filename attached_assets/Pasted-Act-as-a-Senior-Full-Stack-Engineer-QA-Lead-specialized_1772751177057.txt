@@ -1,0 +1,112 @@
+Act as a Senior Full-Stack Engineer + QA Lead specialized in Replit Turborepo, Express, Drizzle ORM, and Baileys (WhatsApp Web).
+
+Your mission is to fix the WhatsApp QR connection (replacing any demo/placeholder with real Baileys multi-tenant QR generation) and connect the real WhatsApp message handler to the existing AI token + usage logging pipeline.
+
+CRITICAL ARCHITECTURAL RULES:
+
+NO PRISMA: The runtime uses Drizzle ORM exclusively. Do not import or add PrismaClient.
+
+EXISTING LOGIC ONLY: Use the existing storage.deductTokensAndLog(tenantId, usageObj) for atomic DB writes. Keep paymentVerified as a boolean. Use the existing token formula: remaining = planLimit - tokensUsed.
+
+MULTI-TENANT SAFE: Baileys sessions MUST be isolated by tenantId. Use useMultiFileAuthState saving to ./sessions/tenant-${tenantId}.
+
+NO INFINITE LOOPS: Do not spawn a new Baileys socket every time the QR endpoint is polled. Store active sockets in memory (Map<string, WASocket>).
+
+Execute the following implementation strictly step-by-step:
+
+STEP 1: Discovery & Auto-Detection
+Read the codebase and output a "What I Detected" section containing:
+
+The exact path to the Baileys session manager (e.g., apps/api/src/whatsapp/manager.ts).
+
+The exact path to the WhatsApp API routes (apps/api/src/routes/whatsapp.routes.ts).
+
+The exact path to the frontend QR connection page (apps/frontend/src/pages/tenant/WhatsAppConnect.tsx).
+
+The shape of storage.deductTokensAndLog and where admin_settings is fetched.
+
+STEP 2: Phase 1 - Real QR Flow & Session Persistence (Backend)
+Baileys Manager: Refactor the WhatsApp manager to export a function like getOrCreateSession(tenantId).
+
+Use useMultiFileAuthState(\./sessions/tenant-${tenantId}`)`.
+
+On connection.update, if a qr string is emitted, store it in an exported in-memory Map: qrCodes.set(tenantId, { qr, updatedAt: Date.now() }).
+
+If connection === 'open', clear the QR from the map and set status to CONNECTED.
+
+API Routes: Implement protected routes under /api/tenant/whatsapp:
+
+GET /status: Returns { status: 'CONNECTED' | 'DISCONNECTED', phone: '...' } based on the active socket state.
+
+GET /qr: Calls getOrCreateSession(req.tenant.id). Returns { qr: qrCodes.get(tenantId)?.qr, status: 'WAITING_FOR_SCAN' }.
+
+Ensure these routes are protected by tenantMiddleware (which enforces paymentVerified === true).
+
+STEP 3: Phase 1 - Real QR Flow (Frontend)
+Refactor the frontend WhatsApp Connect page:
+
+Remove placeholder/demo QR images.
+
+Implement polling (every 2-3 seconds) to GET /api/tenant/whatsapp/status and GET /api/tenant/whatsapp/qr.
+
+Use qrcode.react (or similar existing library) to render the raw QR string.
+
+Show clear status badges: "🟢 Connected", "🟡 Waiting for Scan", "🔴 Disconnected".
+
+Add a manual "Reconnect / Refresh QR" button.
+
+STEP 4: Phase 2 - Wire Message Handler to AI & Tokens
+Inside the Baileys messages.upsert event listener:
+
+Ignore messages from the bot itself (msg.key.fromMe) and system notifications.
+
+Gate Checks:
+
+Verify tenant.paymentVerified === true. If false, send WhatsApp reply: "Account inactive. Please contact support." and return.
+
+Calculate tokens: const remaining = tenant.planLimit - tenant.tokensUsed. Compare against process.env.MIN_TOKENS_THRESHOLD (default 500). If insufficient, reply: "AI credits depleted. Please top up to continue." and return.
+
+AI Generation:
+
+Fetch default_model from admin_settings (id=1).
+
+Call OpenRouter API (https://openrouter.ai/api/v1/chat/completions) using process.env.OPENROUTER_API_KEY.
+
+Deduction & Logging:
+
+Extract usage.total_tokens from the OpenRouter response.
+
+Await storage.deductTokensAndLog(tenantId, { model, promptTokens, completionTokens, totalTokens, requestId }).
+
+Reply:
+
+Send the AI's reply back to the user via Baileys sock.sendMessage.
+
+STEP 5: Output Generation
+Provide your response in this EXACT format:
+
+1. What I Detected:
+(Your findings from Step 1, including exact file paths).
+
+2. Exact File Changes:
+(Provide full code blocks for the Baileys manager, WhatsApp routes, Frontend QR component, and the AI message handler integration. Keep diffs minimal).
+
+3. Exact Replit Commands:
+(Provide npm run dev and any installation commands if qrcode.react is missing).
+
+4. QA Checklist & Verification:
+Provide a checklist confirming:
+
+QR appears within 3 seconds and polling works.
+
+Scanning updates status to Connected automatically.
+
+AI replies successfully deduct tokens.
+Provide curl commands to test:
+
+curl -H "Authorization: Bearer <TOKEN>" http://localhost:3000/api/tenant/whatsapp/status
+
+curl -H "Authorization: Bearer <TOKEN>" http://localhost:3000/api/tenant/whatsapp/qr
+Provide exact SQL to verify usage logs:
+
+SELECT * FROM usage_logs ORDER BY created_at DESC LIMIT 5;
