@@ -84,6 +84,7 @@ export const campaigns = pgTable("campaigns", {
 
 export const adminSettings = pgTable("admin_settings", {
   id: integer("id").primaryKey(),
+  adminEmail: text("admin_email").notNull().unique(),
   defaultModel: text("default_model").notNull().default("openai/gpt-4o-mini"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

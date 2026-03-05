@@ -1,0 +1,272 @@
+Here is the exact, comprehensive prompt you should copy and paste into your Replit Agent. It gives the AI strict boundaries, provides the exact SQL for the safe schema migration, and dictates the precise Drizzle and Express logic needed.
+
+---
+
+### 📋 Copy and Paste This into Replit Agent
+
+> **System Prompt: Act as a Senior Full-Stack Engineer specialized in Replit Turborepo and Drizzle ORM.**
+> You are working on an existing multi-tenant SaaS. Your goal is to add the `admin_email` column to the `admin_settings` table, enforce a single-admin rule based on environment variables, and ensure the tenant payment gate (`paymentVerified`) is strictly enforced across the backend and frontend.
+> **CRITICAL RULES:**
+> 1. **DO NOT add Prisma.** The runtime uses Drizzle ORM exclusively.
+> 2. **DO NOT guess file paths or schema names.** Read the actual Drizzle schema file (`shared/schema.ts` or `packages/database/src/schema.ts`) and the storage layer (`apps/api/src/storage.ts`) before patching.
+> 3. **DO NOT change `paymentVerified` to an enum.** It must remain a boolean.
+> 4. **DO NOT hardcode secrets.** Always use `process.env`.
+> 
+> 
+> Execute the following steps exactly:
+> ### STEP 1: Drizzle Schema Update
+> 
+> 
+> Locate the Drizzle schema file. Find the `admin_settings` table definition. Add the `adminEmail` column as a `text` field that is not null and unique.
+> ```typescript
+> // Example addition to admin_settings table definition:
+> adminEmail: text("admin_email").notNull().unique(),
+> 
+> ```
+> 
+> 
+> ### STEP 2: Safe Database Migration (SQL)
+> 
+> 
+> To avoid interactive `drizzle-kit push` dropping data, output the following SQL commands and instruct the user to run them in the Replit Database Console to backfill the existing row:
+> ```sql
+> ALTER TABLE admin_settings ADD COLUMN IF NOT EXISTS admin_email TEXT;
+> -- Backfill the existing row (if id=1 exists). The user should replace the email with their actual ADMIN_EMAIL env value if running manually.
+> UPDATE admin_settings SET admin_email = 'your_admin_email@example.com' WHERE id=1;
+> -- Now enforce constraints
+> ALTER TABLE admin_settings ALTER COLUMN admin_email SET NOT NULL;
+> ALTER TABLE admin_settings ADD CONSTRAINT admin_settings_email_unique UNIQUE(admin_email);
+> 
+> ```
+> 
+> 
+> ### STEP 3: Update Seed Script
+> 
+> 
+> Locate the seed script (e.g., `packages/database/src/seed.ts` or similar). Update the logic to upsert `admin_settings` (id=1) using `process.env.ADMIN_EMAIL`:
+> ```typescript
+> // Ensure this logic exists in the seed file:
+> const adminEmail = process.env.ADMIN_EMAIL;
+> if (!adminEmail) throw new Error("ADMIN_EMAIL is missing in environment variables.");
+> 
+> ```
+> 
+> 
+
+> await db.insert(adminSettings)
+> .values({ id: 1, adminEmail, defaultModel: 'openai/gpt-4o-mini' })
+> .onConflictDoUpdate({
+> target: adminSettings.id,
+> set: { adminEmail }
+> });
+> ```
+> 
+> ### STEP 4: Update Backend Middlewares (`apps/api/src/middlewares/`)
+> 
+> ```
+> 
+> 
+
+> Patch the middlewares to strictly enforce the rules without breaking the existing JWT payload shapes.
+
+> **`adminMiddleware.ts`**
+
+> ```typescript
+> import { Request, Response, NextFunction } from 'express';
+> import jwt from 'jsonwebtoken';
+> import { db } from '@saas/database'; // Adjust import based on actual project structure
+> import { admins, adminSettings } from '@saas/database/schema';
+> import { eq } from 'drizzle-orm';
+> 
+> ```
+> 
+> 
+
+> export const adminMiddleware = async (req: any, res: Response, next: NextFunction) => {
+> try {
+> const token = req.headers.authorization?.split(' ')[1];
+> if (!token) return res.status(401).json({ error: 'Unauthorized' });
+
+> ```
+> const decoded = jwt.verify(token, process.env.ADMIN_JWT_SECRET as string) as any;
+> 
+> ```
+> 
+> 
+
+> // 1. Load admin by existing adminId shape
+> const [admin] = await db.select().from(admins).where(eq(admins.id, decoded.adminId));
+> if (!admin || admin.role !== 'SUPERADMIN') {
+> return res.status(403).json({ error: 'Forbidden: Insufficient privileges.' });
+> }
+> ```
+> 
+> ```
+> 
+> 
+
+> ```
+> // 2. Strict Single Admin Check against Environment
+> if (admin.email !== process.env.ADMIN_EMAIL) {
+>   return res.status(403).json({ error: 'Forbidden: Invalid Admin Identity.' });
+> }
+> 
+> ```
+> 
+> 
+
+> ```
+> // 3. Optional fallback check against admin_settings
+> const [settings] = await db.select().from(adminSettings).where(eq(adminSettings.id, 1));
+> if (settings && settings.adminEmail !== admin.email) {
+>    return res.status(403).json({ error: 'Forbidden: Admin identity mismatch with settings.' });
+> }
+> 
+> ```
+> 
+> 
+
+> ```
+> req.adminEmail = admin.email;
+> req.adminId = admin.id;
+> next();
+> 
+> ```
+> 
+> 
+> } catch (error) {
+> res.status(401).json({ error: 'Invalid admin token.' });
+> }
+> };
+> ```
+> 
+> **`tenantMiddleware.ts`**
+> 
+> ```
+> 
+> 
+
+> ```typescript
+> import { Request, Response, NextFunction } from 'express';
+> import jwt from 'jsonwebtoken';
+> import { db } from '@saas/database';
+> import { tenants } from '@saas/database/schema';
+> import { eq } from 'drizzle-orm';
+> 
+> ```
+> 
+> 
+
+> export const tenantMiddleware = async (req: any, res: Response, next: NextFunction) => {
+> try {
+> const token = req.headers.authorization?.split(' ')[1];
+> if (!token) return res.status(401).json({ error: 'Unauthorized' });
+
+> ```
+> const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as any;
+> const [tenant] = await db.select().from(tenants).where(eq(tenants.id, decoded.tenantId));
+> 
+> ```
+> 
+> 
+
+> ```
+> if (!tenant) return res.status(404).json({ error: 'Tenant not found.' });
+> 
+> ```
+> 
+> 
+
+> // STRICT GATE: Block access if payment is not verified
+> if (tenant.paymentVerified !== true) {
+> return res.status(403).json({ error: 'Access denied: Payment verification required.' });
+> }
+> ```
+> 
+> ```
+> 
+> 
+
+> ```
+> // Safely format BigInt for Express JSON serialization
+> if (typeof tenant.tokenBalance === 'bigint') {
+>    tenant.tokenBalance = tenant.tokenBalance.toString() as any;
+> }
+> 
+> ```
+> 
+> 
+
+> req.tenant = tenant;
+> next();
+> ```
+> 
+> } catch (error) {
+> res.status(401).json({ error: 'Invalid token.' });
+> }
+> };
+> 
+> 
+> ```
+> 
+> 
+> ### STEP 5: Frontend Verification (`apps/frontend/`)
+> 
+> 
+
+> Verify or create the `ProtectedRoute` component and ensure it is wired correctly. Ensure the Topbar safely parses BigInts.
+
+> **`ProtectedRoute.tsx` (Ensure this logic exists):**
+
+> ```tsx
+> import { Navigate, Outlet, useLocation } from 'react-router-dom';
+> import { useAuthStore } from '../store/useAuthStore'; // Adjust path
+> 
+> ```
+> 
+> 
+
+> export default function ProtectedRoute({ requireAdmin = false }) {
+> const { user, isAuthenticated } = useAuthStore();
+> const location = useLocation();
+
+> if (!isAuthenticated || !user) {
+> return <Navigate to={requireAdmin ? "/admin/login" : "/login"} state={{ from: location }} replace />;
+> }
+
+> if (requireAdmin && user.role !== 'SUPERADMIN') {
+> return ;
+> }
+
+> if (!requireAdmin && user.role === 'TENANT') {
+> if (user.paymentVerified !== true) {
+> return ;
+> }
+> }
+
+> return ;
+> }
+> ```
+> 
+> Inspect the router (e.g., `App.tsx`) to ensure `/admin`, `/admin/login`, and `/admin/audit-logs` exist. If missing, generate minimal placeholder pages for them.
+> 
+> ```
+> 
+> 
+
+> ### STEP 6: Final Instructions for User
+> 
+> 
+
+> After applying these patches, output the exact commands I need to run to verify this works:
+
+> 1. The seed execution command (e.g., `npm run db:seed` or `npx tsx packages/database/src/seed.ts`).
+> 2. The dev server restart command (e.g., `npm run dev`).
+> 3. Two `curl` commands: one to test an unauthorized tenant hitting a protected route (expecting 403), and one to test an unauthorized admin login (expecting 403).
+> 
+> 
+> ```
+> 
+> ```
+> 
+>

@@ -5,6 +5,7 @@ import { storage } from "@whatsdash/database";
 export interface AdminRequest extends Request {
   adminId?: string;
   adminRole?: string;
+  adminEmail?: string;
 }
 
 export function adminMiddleware() {
@@ -17,7 +18,6 @@ export function adminMiddleware() {
       if (!secret) return res.status(500).json({ error: "Server misconfiguration" });
 
       const decoded = jwt.verify(token, secret) as { adminId?: string; role?: string };
-
       if (!decoded.adminId) {
         return res.status(403).json({ error: "Admin access required" });
       }
@@ -27,8 +27,13 @@ export function adminMiddleware() {
         return res.status(403).json({ error: "Admin access required" });
       }
 
+      if (process.env.ADMIN_EMAIL && admin.email !== process.env.ADMIN_EMAIL) {
+        return res.status(403).json({ error: "Forbidden: Invalid admin identity" });
+      }
+
       req.adminId = admin.id;
       req.adminRole = admin.role;
+      req.adminEmail = admin.email;
       next();
     } catch (error: any) {
       if (error.name === "TokenExpiredError") return res.status(401).json({ error: "Token expired" });
