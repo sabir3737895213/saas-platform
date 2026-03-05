@@ -25,7 +25,7 @@ interface ConversationWithCustomer {
   lastMessage?: { sender: string; content: string; createdAt: string };
 }
 
-const PLAN_LIMITS = { FREE: 500, PRO: 5000, BUSINESS: 50000 };
+const PLAN_LIMITS = { PRO: 10000, BUSINESS: 100000 };
 
 function StatCard({ icon: Icon, label, value, sub, loading, color }: {
   icon: React.ElementType; label: string; value: string | number; sub?: string; loading?: boolean; color?: string;
@@ -56,8 +56,9 @@ export default function Dashboard() {
   const { data: conversations, isLoading: convsLoading } = useQuery<ConversationWithCustomer[]>({ queryKey: ["/api/conversations"] });
   const { data: campaigns, isLoading: campsLoading } = useQuery<Campaign[]>({ queryKey: ["/api/campaigns"] });
 
-  const plan = tenant?.plan ?? "FREE";
-  const msgLimit = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS] ?? 500;
+  const plan = tenant?.plan ?? "PRO";
+  const status = tenant?.status;
+  const msgLimit = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS] ?? 10000;
   const msgPct = Math.min(((stats?.messagesUsed ?? 0) / msgLimit) * 100, 100);
 
   return (
@@ -69,9 +70,14 @@ export default function Dashboard() {
             Welcome back, <span className="font-medium text-foreground">{tenant?.name ?? "…"}</span>
           </p>
         </div>
-        <Badge variant={plan === "PRO" || plan === "BUSINESS" ? "default" : "secondary"} className="text-sm px-3 py-1">
-          {plan} Plan
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant="default" className="text-sm px-3 py-1">{plan}</Badge>
+          {status === "PENDING_PAYMENT" && (
+            <Badge variant="outline" className="text-sm px-3 py-1 border-amber-400 text-amber-600 dark:text-amber-400">
+              Pending Activation
+            </Badge>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -108,8 +114,10 @@ export default function Dashboard() {
               </div>
               <Progress value={Math.min((stats?.tokensUsed ?? 0) / 100000 * 100, 100)} className="h-2" />
             </div>
-            {plan === "FREE" && (
-              <Button variant="default" size="sm" className="w-full mt-2">Upgrade to PRO</Button>
+            {plan === "PRO" && (
+              <p className="text-xs text-muted-foreground text-center pt-1">
+                Need more? <span className="font-medium text-foreground">Upgrade to BUSINESS</span> for 100k messages/month.
+              </p>
             )}
           </CardContent>
         </Card>

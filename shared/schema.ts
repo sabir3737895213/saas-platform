@@ -3,8 +3,8 @@ import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, real, pgEnu
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const planEnum = pgEnum("plan", ["FREE", "PRO", "BUSINESS"]);
-export const statusEnum = pgEnum("status", ["ACTIVE", "SUSPENDED"]);
+export const planEnum = pgEnum("plan", ["PRO", "BUSINESS"]);
+export const statusEnum = pgEnum("status", ["PENDING_PAYMENT", "ACTIVE", "SUSPENDED"]);
 export const roleEnum = pgEnum("role", ["SUPERADMIN"]);
 
 export const admins = pgTable("admins", {
@@ -20,8 +20,8 @@ export const tenants = pgTable("tenants", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
-  plan: planEnum("plan").default("FREE"),
-  status: statusEnum("status").default("ACTIVE"),
+  plan: planEnum("plan").default("PRO"),
+  status: statusEnum("status").default("PENDING_PAYMENT"),
   tokensUsed: integer("tokens_used").default(0),
   messagesUsed: integer("messages_used").default(0),
   createdAt: timestamp("created_at").defaultNow(),

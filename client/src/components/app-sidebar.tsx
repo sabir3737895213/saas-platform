@@ -25,7 +25,6 @@ const navItems = [
 ];
 
 const planColors: Record<string, string> = {
-  FREE: "secondary",
   PRO: "default",
   BUSINESS: "default",
 };

@@ -16,8 +16,9 @@ A full-stack SaaS dashboard for managing a WhatsApp-powered business: conversati
 - All API routes protected by `tenantMiddleware` (reads Bearer token from `Authorization` header)
 - Message-sending routes additionally check plan limits (`checkLimit: true`)
 - Auto-redirect to `/login` on 401 (except in login/register forms themselves)
-- Demo account: `acme@example.com` / `demo1234` (PRO plan, tenant ID: `tenant-acme-001`)
-- New registrations default to FREE plan
+- Demo account: `acme@example.com` / `demo1234` (PRO plan, ACTIVE status, tenant ID: `tenant-acme-001`)
+- New registrations: plan=PRO, status=PENDING_PAYMENT (must activate before sending messages)
+- POST /api/auth/activate — simulates payment completion, sets status to ACTIVE
 
 ## Pages / Features
 1. **Dashboard** (`/`) - Stats overview, recent conversations, campaign activity, usage meters

@@ -22,7 +22,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         name: z.string().min(1),
         email: z.string().email(),
         password: z.string().min(6, "Password must be at least 6 characters"),
-        plan: z.enum(["FREE", "PRO", "BUSINESS"]).optional().default("FREE"),
       });
       const body = schema.parse(req.body);
 
@@ -36,8 +35,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         name: body.name,
         email: body.email,
         passwordHash,
-        plan: body.plan,
-        status: "ACTIVE",
+        plan: "PRO",
+        status: "PENDING_PAYMENT",
       });
 
       // Create empty business profile
@@ -90,6 +89,22 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.get("/api/auth/me", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     res.json(sanitizeTenant(req.tenant!));
+  });
+
+  // Simulate payment activation (in production: Stripe webhook sets status to ACTIVE)
+  app.post("/api/auth/activate", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+    try {
+      if (req.tenant!.status === "ACTIVE") {
+        return res.json(sanitizeTenant(req.tenant!));
+      }
+      if (req.tenant!.status === "SUSPENDED") {
+        return res.status(403).json({ error: "Account suspended. Please contact support." });
+      }
+      const updated = await storage.updateTenant(req.tenant!.id, { status: "ACTIVE" } as any);
+      res.json(sanitizeTenant(updated));
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
   });
 
   // ── Stats ─────────────────────────────────────────────────────────────────

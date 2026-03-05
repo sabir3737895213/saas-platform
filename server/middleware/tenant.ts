@@ -4,7 +4,6 @@ import type { Request, Response, NextFunction } from "express";
 import type { Tenant } from "@shared/schema";
 
 const PLAN_LIMITS: Record<string, number> = {
-  FREE: 1000,
   PRO: 10000,
   BUSINESS: 100000,
 };
@@ -32,16 +31,27 @@ export function tenantMiddleware(options?: { checkLimit?: boolean }) {
       if (!tenant) {
         return res.status(404).json({ error: "Tenant not found" });
       }
+
+      // Hard block — account is suspended by admin
       if (tenant.status === "SUSPENDED") {
-        return res.status(403).json({ error: "Account suspended" });
+        return res.status(403).json({ error: "Account suspended. Please contact support." });
       }
 
-      // Soft suspension — only block write/send operations when limit is specified
+      // Soft block on write/send routes — payment not yet activated
       if (options?.checkLimit) {
-        const limit = PLAN_LIMITS[tenant.plan ?? "FREE"] ?? 1000;
+        if (tenant.status === "PENDING_PAYMENT") {
+          return res.status(402).json({
+            error: "Payment required",
+            code: "PENDING_PAYMENT",
+            message: "Activate your account to start sending messages.",
+          });
+        }
+
+        const limit = PLAN_LIMITS[tenant.plan ?? "PRO"] ?? 10000;
         if ((tenant.messagesUsed ?? 0) >= limit) {
           return res.status(402).json({
             error: "Plan message limit exceeded. Please upgrade.",
+            code: "LIMIT_EXCEEDED",
             messagesUsed: tenant.messagesUsed,
             limit,
             plan: tenant.plan,
