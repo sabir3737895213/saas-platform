@@ -1,0 +1,153 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ── Enums (must match existing PostgreSQL enum type names exactly) ─────────────
+
+enum plan {
+  PRO
+  BUSINESS
+}
+
+enum status {
+  PENDING_PAYMENT
+  ACTIVE
+  SUSPENDED
+}
+
+enum role {
+  SUPERADMIN
+}
+
+// ── Models ────────────────────────────────────────────────────────────────────
+
+model Tenant {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  name         String
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  plan         plan?     @default(PRO)
+  status       status?   @default(PENDING_PAYMENT)
+  tokensUsed   Int?      @default(0) @map("tokens_used")
+  messagesUsed Int?      @default(0) @map("messages_used")
+  createdAt    DateTime? @default(now()) @map("created_at")
+  updatedAt    DateTime? @default(now()) @map("updated_at")
+
+  businessProfile BusinessProfile?
+  products        Product[]
+  customers       Customer[]
+  conversations   Conversation[]
+  campaigns       Campaign[]
+  whatsappSession WhatsappSession?
+
+  @@map("tenants")
+}
+
+model BusinessProfile {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  tenantId    String  @unique @map("tenant_id") @db.VarChar
+  profession  String
+  description String
+  offers      String?
+  faq         String?
+  guidelines  String?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("business_profiles")
+}
+
+model Product {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  tenantId    String    @map("tenant_id") @db.VarChar
+  name        String
+  price       Float     @db.Real
+  description String?
+  createdAt   DateTime? @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("products")
+}
+
+model Customer {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  tenantId  String    @map("tenant_id") @db.VarChar
+  phone     String
+  name      String?
+  createdAt DateTime? @default(now()) @map("created_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+
+  @@map("customers")
+}
+
+model Conversation {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  tenantId   String    @map("tenant_id") @db.VarChar
+  customerId String    @map("customer_id") @db.VarChar
+  updatedAt  DateTime? @default(now()) @map("updated_at")
+  createdAt  DateTime? @default(now()) @map("created_at")
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  conversationId String    @map("conversation_id") @db.VarChar
+  sender         String
+  content        String
+  createdAt      DateTime? @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+model WhatsappSession {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  tenantId  String    @unique @map("tenant_id") @db.VarChar
+  stateData Json      @default("{}") @map("state_data")
+  connected Boolean?  @default(false)
+  phone     String?
+  updatedAt DateTime? @default(now()) @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("whatsapp_sessions")
+}
+
+model Campaign {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  tenantId  String    @map("tenant_id") @db.VarChar
+  name      String
+  message   String?
+  status    String    @default("PENDING")
+  tasks     Int?      @default(0)
+  completed Int?      @default(0)
+  createdAt DateTime? @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("campaigns")
+}
+
+model Admin {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         role?     @default(SUPERADMIN)
+  createdAt    DateTime? @default(now()) @map("created_at")
+
+  @@map("admins")
+}

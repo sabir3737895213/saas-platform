@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "paths": {
+      "@whatsdash/database": ["../../packages/database/src/index.ts"],
+      "@whatsdash/whatsapp": ["../../packages/whatsapp/src/index.ts"],
+      "@whatsdash/ai": ["../../packages/ai/src/index.ts"],
+      "@whatsdash/campaign": ["../../packages/campaign/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*"]
+}

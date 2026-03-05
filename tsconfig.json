@@ -1,5 +1,5 @@
 {
-  "include": ["client/src/**/*", "shared/**/*", "server/**/*"],
+  "include": ["client/src/**/*", "shared/**/*", "server/**/*", "apps/**/*", "packages/**/*"],
   "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
   "compilerOptions": {
     "incremental": true,
@@ -17,7 +17,12 @@
     "types": ["node", "vite/client"],
     "paths": {
       "@/*": ["./client/src/*"],
-      "@shared/*": ["./shared/*"]
+      "@shared/*": ["./shared/*"],
+      "@assets/*": ["./attached_assets/*"],
+      "@whatsdash/database": ["./packages/database/src/index.ts"],
+      "@whatsdash/whatsapp": ["./packages/whatsapp/src/index.ts"],
+      "@whatsdash/ai": ["./packages/ai/src/index.ts"],
+      "@whatsdash/campaign": ["./packages/campaign/src/index.ts"]
     }
   }
 }

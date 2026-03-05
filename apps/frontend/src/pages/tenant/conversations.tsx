@@ -1,0 +1,321 @@
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useState, useEffect, useRef } from "react";
+import { useLocation } from "wouter";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { type Message } from "@shared/schema";
+import { MessageSquare, Send, Bot, User, Search, Plus } from "lucide-react";
+import { formatDistanceToNow, format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+
+interface ConversationWithCustomer {
+  id: string;
+  customerId: string;
+  updatedAt: string;
+  createdAt: string;
+  customer: { id: string; name: string | null; phone: string };
+  lastMessage?: { sender: string; content: string; createdAt: string };
+}
+
+interface Customer { id: string; name: string | null; phone: string; }
+
+function getInitials(name: string | null | undefined, phone: string) {
+  const src = name ?? phone;
+  return src.replace(/\D/g, "").charAt(0) || src.charAt(0).toUpperCase();
+}
+
+export default function Conversations() {
+  const { toast } = useToast();
+  const [location] = useLocation();
+  const urlId = new URLSearchParams(location.includes("?") ? location.split("?")[1] : "").get("id");
+
+  const [selectedId, setSelectedId] = useState<string | null>(urlId);
+  const [search, setSearch] = useState("");
+  const [newMsg, setNewMsg] = useState("");
+  const [newConvOpen, setNewConvOpen] = useState(false);
+  const [newConvCustomer, setNewConvCustomer] = useState("");
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const { data: conversations, isLoading: convsLoading } = useQuery<ConversationWithCustomer[]>({
+    queryKey: ["/api/tenant/conversations"],
+  });
+  const { data: customers } = useQuery<Customer[]>({ queryKey: ["/api/tenant/customers"] });
+  const { data: messages, isLoading: msgsLoading } = useQuery<Message[]>({
+    queryKey: ["/api/tenant/conversations", selectedId, "messages"],
+    queryFn: async () => {
+      if (!selectedId) return [];
+      const res = await fetch(`/api/tenant/conversations/${selectedId}/messages`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load messages");
+      return res.json();
+    },
+    enabled: !!selectedId,
+  });
+
+  useEffect(() => {
+    if (urlId) setSelectedId(urlId);
+  }, [urlId]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const selectedConv = conversations?.find(c => c.id === selectedId);
+
+  const sendMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedId || !newMsg.trim()) return;
+      const res = await apiRequest("POST", `/api/tenant/conversations/${selectedId}/messages`, {
+        sender: "BOT",
+        content: newMsg,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/conversations", selectedId, "messages"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/conversations"] });
+      setNewMsg("");
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const createConvMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/tenant/conversations", { customerId: newConvCustomer });
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/conversations"] });
+      setNewConvOpen(false);
+      setNewConvCustomer("");
+      if (data?.id) setSelectedId(data.id);
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const filtered = (conversations ?? []).filter(c => {
+    const name = c.customer.name ?? c.customer.phone;
+    return name.toLowerCase().includes(search.toLowerCase()) || c.customer.phone.includes(search);
+  });
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMutation.mutate();
+    }
+  };
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      {/* Sidebar */}
+      <div className="w-80 flex-shrink-0 border-r flex flex-col bg-background">
+        <div className="p-3 border-b">
+          <div className="flex items-center gap-2 mb-3">
+            <h2 className="font-semibold flex-1">Conversations</h2>
+            <Button size="icon" variant="ghost" onClick={() => setNewConvOpen(true)} data-testid="button-new-conversation">
+              <Plus className="w-4 h-4" />
+            </Button>
+          </div>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+            <Input
+              className="pl-8 h-8 text-sm"
+              placeholder="Search…"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              data-testid="input-search-conversations"
+            />
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto">
+          {convsLoading ? (
+            <div className="p-3 space-y-2">
+              {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-16 rounded-md" />)}
+            </div>
+          ) : !filtered.length ? (
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground px-4 text-center">
+              <MessageSquare className="w-8 h-8 mb-2 opacity-30" />
+              <p className="text-sm">{search ? "No results" : "No conversations yet"}</p>
+            </div>
+          ) : (
+            filtered.map(c => {
+              const isSelected = c.id === selectedId;
+              return (
+                <button
+                  key={c.id}
+                  className={`w-full flex items-start gap-3 px-4 py-3 border-b text-left transition-colors ${
+                    isSelected ? "bg-sidebar-accent" : "hover:bg-muted/50"
+                  }`}
+                  onClick={() => setSelectedId(c.id)}
+                  data-testid={`conv-item-${c.id}`}
+                >
+                  <Avatar className="w-9 h-9 flex-shrink-0">
+                    <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
+                      {getInitials(c.customer.name, c.customer.phone)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-sm font-medium truncate">{c.customer.name ?? c.customer.phone}</p>
+                      <p className="text-xs text-muted-foreground flex-shrink-0">
+                        {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: false }) : ""}
+                      </p>
+                    </div>
+                    {c.customer.name && (
+                      <p className="text-xs text-muted-foreground">{c.customer.phone}</p>
+                    )}
+                    {c.lastMessage && (
+                      <p className="text-xs text-muted-foreground truncate mt-0.5 flex items-center gap-1">
+                        {c.lastMessage.sender === "BOT" ? <Bot className="w-3 h-3 flex-shrink-0" /> : <User className="w-3 h-3 flex-shrink-0" />}
+                        {c.lastMessage.content}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* Chat panel */}
+      <div className="flex-1 flex flex-col min-w-0 bg-background">
+        {!selectedId || !selectedConv ? (
+          <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+            <MessageSquare className="w-16 h-16 mb-4 opacity-20" />
+            <p className="text-lg font-medium">Select a conversation</p>
+            <p className="text-sm mt-1">Choose a conversation from the left to view messages</p>
+          </div>
+        ) : (
+          <>
+            {/* Header */}
+            <div className="flex items-center gap-3 px-5 py-3 border-b bg-card/50">
+              <Avatar className="w-9 h-9 flex-shrink-0">
+                <AvatarFallback className="text-sm font-semibold bg-primary/10 text-primary">
+                  {getInitials(selectedConv.customer.name, selectedConv.customer.phone)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm">{selectedConv.customer.name ?? selectedConv.customer.phone}</p>
+                <p className="text-xs text-muted-foreground">{selectedConv.customer.phone}</p>
+              </div>
+              <Badge variant="secondary" className="text-xs">
+                <Bot className="w-3 h-3 mr-1" /> AI Active
+              </Badge>
+            </div>
+
+            {/* Messages */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {msgsLoading ? (
+                <div className="space-y-3">
+                  {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-3/4" />)}
+                </div>
+              ) : !messages?.length ? (
+                <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+                  <p className="text-sm">No messages yet — start the conversation</p>
+                </div>
+              ) : (
+                messages.map(msg => {
+                  const isBot = msg.sender === "BOT";
+                  return (
+                    <div key={msg.id} className={`flex gap-3 ${isBot ? "flex-row-reverse" : "flex-row"}`} data-testid={`msg-${msg.id}`}>
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isBot ? "bg-primary" : "bg-muted"}`}>
+                        {isBot ? <Bot className="w-3.5 h-3.5 text-primary-foreground" /> : <User className="w-3.5 h-3.5" />}
+                      </div>
+                      <div className={`max-w-[70%] flex flex-col ${isBot ? "items-end" : "items-start"}`}>
+                        <div className={`px-4 py-2.5 rounded-xl text-sm whitespace-pre-wrap leading-relaxed ${
+                          isBot
+                            ? "bg-primary text-primary-foreground rounded-tr-sm"
+                            : "bg-muted rounded-tl-sm"
+                        }`}>
+                          {msg.content}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1 px-1">
+                          {isBot ? "Bot" : "Customer"} · {msg.createdAt ? format(new Date(msg.createdAt), "h:mm a") : ""}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={bottomRef} />
+            </div>
+
+            {/* Input */}
+            <div className="px-5 py-3 border-t bg-card/30">
+              <div className="flex items-end gap-2">
+                <Textarea
+                  className="resize-none text-sm flex-1"
+                  placeholder="Type a message… (Enter to send)"
+                  rows={2}
+                  value={newMsg}
+                  onChange={e => setNewMsg(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  data-testid="input-message"
+                />
+                <Button
+                  size="icon"
+                  onClick={() => sendMutation.mutate()}
+                  disabled={!newMsg.trim() || sendMutation.isPending}
+                  data-testid="button-send-message"
+                >
+                  <Send className="w-4 h-4" />
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1.5">Sending as <strong>Bot</strong> · Press Shift+Enter for new line</p>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* New Conversation Dialog */}
+      <Dialog open={newConvOpen} onOpenChange={setNewConvOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New Conversation</DialogTitle>
+            <DialogDescription>Start a conversation with one of your customers.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Select Customer</label>
+              <Select value={newConvCustomer} onValueChange={setNewConvCustomer}>
+                <SelectTrigger data-testid="select-new-conv-customer">
+                  <SelectValue placeholder="Choose a customer…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {customers?.map(c => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name ?? c.phone} {c.name ? `(${c.phone})` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNewConvOpen(false)}>Cancel</Button>
+            <Button
+              disabled={!newConvCustomer || createConvMutation.isPending}
+              onClick={() => createConvMutation.mutate()}
+              data-testid="button-create-conversation"
+            >
+              Start Conversation
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

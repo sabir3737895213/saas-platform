@@ -1,0 +1,14 @@
+{
+  "name": "@whatsdash/campaign",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@whatsdash/database": "*",
+    "@whatsdash/whatsapp": "*",
+    "@whatsdash/ai": "*",
+    "bullmq": "^5.0.0",
+    "ioredis": "^5.0.0"
+  }
+}

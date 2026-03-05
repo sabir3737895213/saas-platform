@@ -1,0 +1,13 @@
+{
+  "name": "@whatsdash/whatsapp",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@whatsdash/database": "*",
+    "@whiskeysockets/baileys": "^6.7.18",
+    "pino": "^9.0.0",
+    "qrcode": "^1.5.4"
+  }
+}
