@@ -123,14 +123,39 @@ apps/frontend/src/
 - **Router**: `react-router-dom` (BrowserRouter) — replaced wouter
 - **State**: Zustand (`useAuthStore`) with localStorage persistence — replaces isAuthenticated() pattern
 - **i18n**: `react-i18next` with EN/AR/FR/ES locales; `useLanguage` hook applies RTL for Arabic
-- **Header**: `AppHeader` component — language switcher (Globe icon) + user dropdown with logout
+- **Header**: `AppHeader` — Upgrade button (teal), notification bell with dot, AI tokens badge, language switcher, user dropdown (org/billing/settings/logout)
 - **Onboarding**: 5-step wizard at `/onboarding` — runs after registration/payment, saves profile + products
 - **ProtectedRoute**: checks `useAuthStore.isAuthenticated()` (JWT expiry check)
 
+## Design System (Forced Dark Mode)
+- **Background**: slate-900 `#0f172a` → `222 47% 11%` in CSS
+- **Cards**: slate-800 `#1e293b` → `217 33% 17%`
+- **Primary**: teal-500 `#14b8a6` → `173 58% 39%`
+- **Border**: slate-700 → `215 25% 22%`
+- **Dark class forced** on `<html>` in main.tsx; CSS `:root` = `.dark` (identical)
+- Charts use Recharts (LineChart) with `hsl(173 58% 50%)` teal lines on dark backgrounds
+- `chartTooltipStyle` constant for consistent dark Recharts tooltips
+
+## Sidebar Nav Groups
+- **Main**: Dashboard (`/`), Orders (`/orders`), WhatsApp Profiles (`/whatsapp`)
+- **Automation**: Flow Builder (`/flow-builder`), Campaigns (`/campaigns`), AI Agents (`/ai-agent`)
+- **Data**: Products (`/products`), Customers (`/customers`)
+- **Platform**: Integrations (`/integrations`), Media (`/media`), Apps (`/apps`)
+- **Account**: Billing (`/billing`), Settings (`/settings`)
+
+## Key Pages
+- **Dashboard**: 4 stat cards (WA Profiles, Orders, AI Tokens, Revenue) + 2 Recharts line charts (daily events Mon-Sun, weekly orders Week 1-4)
+- **AI Agent** (`/ai-agent`): 2-column — left: config form (profession, description, offers, FAQ, guidelines); right: sticky test chat with local simulation + typing indicator
+- **Orders**: full table with status icons, stat cards
+- **Flow Builder**: visual node preview + flow cards list
+- **Integrations**: card grid (Shopify, Stripe, Slack, HubSpot, Google Sheets, Zapier) via react-icons/si
+- **Media**: grid/list view toggle with search
+- **Apps**: marketplace card grid with ratings and installs
+- **Billing**: plan comparison (PRO $29/BUSINESS $99) + invoice history
+- **Settings**: org name/email form + danger zone
+
 ## Design Notes
-- Sidebar: Shadcn `SidebarProvider` with `--sidebar-width: 17rem`; sidebar footer shows plan badge + message usage progress bar
-- Brand colors: blue/purple primary (`221 83% 53%`), white background, neutral gray text
-- All buttons have `transition-colors duration-200` for smooth hover
 - `apiRequest` returns `Response` — mutations must call `.json()` to parse
 - Never use `<SelectItem value="">` — use sentinel like `"__all__"` (Radix bug)
 - All interactive elements have `data-testid` attributes
+- Chat messages: `message-bot-{i}` / `message-user-{i}` for testability

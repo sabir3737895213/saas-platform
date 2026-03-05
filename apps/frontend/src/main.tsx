@@ -3,4 +3,6 @@ import App from "./App";
 import "./lib/i18n";
 import "./index.css";
 
+document.documentElement.classList.add("dark");
+
 createRoot(document.getElementById("root")!).render(<App />);

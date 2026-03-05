@@ -1,12 +1,20 @@
 {
   "nav": {
     "dashboard": "Dashboard",
+    "orders": "Orders",
     "conversations": "Conversations",
     "customers": "Customers",
     "products": "Products",
     "campaigns": "Campaigns",
+    "aiAgent": "AI Agents",
+    "flowBuilder": "Flow Builder",
     "profile": "Business Profile",
-    "whatsapp": "WhatsApp",
+    "whatsapp": "WhatsApp Profiles",
+    "integrations": "Integrations",
+    "media": "Media",
+    "apps": "Apps",
+    "billing": "Billing",
+    "settings": "Settings",
     "overview": "Overview",
     "tenants": "Tenants",
     "globalCampaigns": "Global Campaigns"

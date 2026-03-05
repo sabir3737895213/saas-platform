@@ -1,0 +1,92 @@
+Act as a Senior Frontend React Engineer, SaaS Architect, and UI/UX Expert.
+
+You are tasked with building the complete frontend for a production-grade Multi-Tenant WhatsApp AI SaaS platform. The UI must be highly polished, dark-themed, and inspired by modern SaaS platforms like Vercel, Stripe, Intercom, and Qunvert.
+
+1. TECH STACK & LIBRARIES
+
+Framework: React (Vite) + TypeScript.
+
+Styling: TailwindCSS (Strictly Dark Mode).
+
+UI Components: shadcn/ui (Cards, Buttons, Data Tables, Drawers, Modals, Skeletons, Selects).
+
+Icons: Lucide React (minimal, consistent line weight).
+
+Charts: Recharts (Responsive line charts, dark tooltips, no heavy grid lines).
+
+State Management: Zustand (for useAuthStore, useTenantStore, useAdminStore).
+
+Routing: React Router DOM (v6+).
+
+Localization: react-i18next (EN, AR, FR, ES) + i18next-browser-languagedetector.
+
+2. DESIGN SYSTEM & THEME
+
+Theme: Force Dark Mode globally.
+
+Colors: >   * Background: #0f172a (Tailwind slate-900).
+
+Cards/Surfaces: #1e293b (Tailwind slate-800).
+
+Primary Accent: Teal (#14b8a6 / teal-500).
+
+Borders: Subtle gray/slate (slate-700).
+
+Styling Rules: Soft modern shadows (shadow-lg), rounded-xl for cards, smooth hover transitions. Clear, legible typography.
+
+3. CRITICAL BUSINESS RULE: THE HARD PAYMENT GATE & ROUTING
+There is NO free plan. Implement strict Route Guards using React Router and Zustand:
+
+Public Routes: /login, /register.
+
+Payment Gate (/checkout): After registration, users MUST be routed here to select a plan and pay.
+
+RequirePayment Wrapper: A higher-order component that wraps all /tenant/* routes. If user.isActive or user.hasPaid is false, render a locked screen: "Your subscription is required to access the platform. [Go to Billing]" and block all dashboard access.
+
+RequireAdmin Wrapper: Protects /admin/* routes.
+
+4. MULTI-LANGUAGE SYSTEM (i18n & RTL)
+
+Configure react-i18next with mock JSON translation files for EN, AR, FR, ES.
+
+Auto-detect language on first load based on browser/IP.
+
+RTL Implementation: If the active language is Arabic ('ar'), dynamically set <html dir="rtl">. Use Tailwind's logical properties (e.g., ms-4, pe-2, start-0) everywhere instead of physical properties (ml-4, pr-2, left-0) so the UI flips flawlessly.
+
+5. TENANT DASHBOARD (/tenant/*)
+Create a TenantLayout component:
+
+Left Sidebar (Collapsible): >   * Links: Dashboard, Orders, WhatsApp Profiles, Flow Builder, Campaigns, AI Agents, Products, Customers, Integrations, Media, Apps, Billing, Settings.
+
+Active state gets a low-opacity teal background and teal text.
+
+Top Navbar: >   * Organization Selector, "Upgrade" Button (Teal), Notification Bell, Language Switcher, User Menu, and an "AI Tokens" counter badge.
+
+Tenant Pages to Build:
+
+Main Dashboard (/tenant/dashboard): >   * Top: 4 Stat Cards (Active WA Profiles, Orders Generated, AI Tokens Used, Revenue).
+
+Bottom: 2 Recharts components (Daily Automation Events [Mon-Sun line chart], Weekly Generated Orders [Week 1-4 line chart]). Use teal lines.
+
+WhatsApp Connection (/tenant/whatsapp): QR Code scanner UI (use skeleton if loading), Connection Status badge, Reconnect Button, Last Connection Timestamp.
+
+Customers (/tenant/customers): shadcn Data Table (Name, Phone, Last Message, Status, Actions). Clicking a row opens a shadcn Drawer (sliding from the right/RTL-left) showing the conversation history.
+
+Campaigns (/tenant/campaigns): "Create Campaign" form (Message template textarea, Customer list multi-select, Schedule datetime picker) and a list of active campaigns with Progress Bars.
+
+AI Agent Settings (/tenant/ai-agent): Two-column layout. Left: Form fields (Business Profession, Description, Offers, FAQ, Guidelines). Right: A sticky "Test AI" chat simulation window.
+
+6. SUPER ADMIN DASHBOARD (/admin/*)
+Create an AdminLayout completely separate from the Tenant view.
+
+Admin Overview: Show global metrics: Total Revenue, Total Users, Total WA Connections, Total AI Tokens Used, Campaigns Running.
+
+Tenants Management Table: Data table listing all organizations. Include actions to Manually Suspend, Activate, or view granular usage (tokens/messages) per tenant.
+
+7. DELIVERABLE REQUIREMENTS
+
+Generate a highly organized, production-ready src folder structure (components/, pages/, store/, locales/, lib/, layouts/).
+
+Provide the complete code for the layouts, the Recharts implementations, the Zustand stores, the i18n setup, and the React Router configuration.
+
+Use dummy data for charts, tables, and metrics so the UI looks complete upon running.

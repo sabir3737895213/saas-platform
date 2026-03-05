@@ -1,12 +1,20 @@
 {
   "nav": {
     "dashboard": "لوحة التحكم",
+    "orders": "الطلبات",
     "conversations": "المحادثات",
     "customers": "العملاء",
     "products": "المنتجات",
     "campaigns": "الحملات",
+    "aiAgent": "وكلاء الذكاء",
+    "flowBuilder": "منشئ التدفق",
     "profile": "الملف التجاري",
-    "whatsapp": "واتساب",
+    "whatsapp": "ملفات واتساب",
+    "integrations": "التكاملات",
+    "media": "الوسائط",
+    "apps": "التطبيقات",
+    "billing": "الفواتير",
+    "settings": "الإعدادات",
     "overview": "نظرة عامة",
     "tenants": "المستأجرون",
     "globalCampaigns": "الحملات العالمية"

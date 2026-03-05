@@ -18,9 +18,16 @@ import Conversations from "@/pages/tenant/conversations";
 import Customers from "@/pages/tenant/customers";
 import Catalog from "@/pages/tenant/catalog";
 import Campaigns from "@/pages/tenant/campaigns";
-import ProfileEdit from "@/pages/tenant/profile-edit";
+import AiAgent from "@/pages/tenant/ai-agent";
 import WhatsAppConnect from "@/pages/tenant/whatsapp-connect";
 import Onboarding from "@/pages/tenant/onboarding";
+import Orders from "@/pages/tenant/orders";
+import FlowBuilder from "@/pages/tenant/flow-builder";
+import Integrations from "@/pages/tenant/integrations";
+import Media from "@/pages/tenant/media";
+import Apps from "@/pages/tenant/apps";
+import Billing from "@/pages/tenant/billing";
+import Settings from "@/pages/tenant/settings";
 import AdminLogin from "@/pages/admin/login";
 import AdminDashboard from "@/pages/admin/admin-dashboard";
 import TenantsList from "@/pages/admin/tenants-list";
@@ -50,21 +57,28 @@ function TenantLayout() {
       <div className="flex h-screen w-full overflow-hidden">
         <AppSidebar />
         <div className="flex flex-col flex-1 min-w-0">
-          <header className="flex items-center justify-between px-4 py-2 border-b bg-background/80 backdrop-blur-sm sticky top-0 z-10 flex-shrink-0">
-            <SidebarTrigger data-testid="button-sidebar-toggle" />
+          <header className="flex items-center gap-3 px-4 py-2 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-10 flex-shrink-0 h-14">
+            <SidebarTrigger data-testid="button-sidebar-toggle" className="text-muted-foreground hover:text-foreground" />
             <AppHeader />
           </header>
           <ActivationWall />
           <main className="flex-1 overflow-hidden">
             <Routes>
-              <Route path="/"              element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+              <Route path="/"             element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+              <Route path="/orders"       element={<ProtectedRoute><Orders /></ProtectedRoute>} />
               <Route path="/conversations" element={<ProtectedRoute><Conversations /></ProtectedRoute>} />
-              <Route path="/customers"     element={<ProtectedRoute><Customers /></ProtectedRoute>} />
-              <Route path="/products"      element={<ProtectedRoute><Catalog /></ProtectedRoute>} />
-              <Route path="/campaigns"     element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
-              <Route path="/profile"       element={<ProtectedRoute><ProfileEdit /></ProtectedRoute>} />
-              <Route path="/whatsapp"      element={<ProtectedRoute><WhatsAppConnect /></ProtectedRoute>} />
-              <Route path="*"              element={<NotFound />} />
+              <Route path="/customers"    element={<ProtectedRoute><Customers /></ProtectedRoute>} />
+              <Route path="/products"     element={<ProtectedRoute><Catalog /></ProtectedRoute>} />
+              <Route path="/campaigns"    element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
+              <Route path="/ai-agent"     element={<ProtectedRoute><AiAgent /></ProtectedRoute>} />
+              <Route path="/flow-builder" element={<ProtectedRoute><FlowBuilder /></ProtectedRoute>} />
+              <Route path="/whatsapp"     element={<ProtectedRoute><WhatsAppConnect /></ProtectedRoute>} />
+              <Route path="/integrations" element={<ProtectedRoute><Integrations /></ProtectedRoute>} />
+              <Route path="/media"        element={<ProtectedRoute><Media /></ProtectedRoute>} />
+              <Route path="/apps"         element={<ProtectedRoute><Apps /></ProtectedRoute>} />
+              <Route path="/billing"      element={<ProtectedRoute><Billing /></ProtectedRoute>} />
+              <Route path="/settings"     element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+              <Route path="*"             element={<NotFound />} />
             </Routes>
           </main>
         </div>
@@ -79,8 +93,8 @@ function AdminLayout() {
       <div className="flex h-screen w-full overflow-hidden">
         <AdminSidebar />
         <div className="flex flex-col flex-1 min-w-0">
-          <header className="flex items-center justify-between px-4 py-2 border-b bg-background/80 backdrop-blur-sm sticky top-0 z-10 flex-shrink-0">
-            <SidebarTrigger data-testid="button-admin-sidebar-toggle" />
+          <header className="flex items-center gap-3 px-4 py-2 border-b border-border bg-background/80 backdrop-blur-sm sticky top-0 z-10 flex-shrink-0 h-14">
+            <SidebarTrigger data-testid="button-admin-sidebar-toggle" className="text-muted-foreground hover:text-foreground" />
             <AppHeader adminMode />
           </header>
           <main className="flex-1 overflow-auto">

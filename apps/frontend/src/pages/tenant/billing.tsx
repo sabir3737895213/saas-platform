@@ -1,0 +1,145 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CreditCard, Zap, CheckCircle, ArrowRight } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import type { Tenant } from "@shared/schema";
+
+const PLANS = [
+  {
+    name: "PRO",
+    price: "$29",
+    period: "/month",
+    color: "border-primary/40 bg-primary/5",
+    badge: "bg-primary/20 text-primary border-primary/30",
+    features: ["10,000 messages/month", "AI-powered replies", "Campaign builder", "WhatsApp profiles", "Email support"],
+  },
+  {
+    name: "BUSINESS",
+    price: "$99",
+    period: "/month",
+    color: "border-violet-500/40 bg-violet-500/5",
+    badge: "bg-violet-500/20 text-violet-400 border-violet-500/30",
+    popular: true,
+    features: ["100,000 messages/month", "Unlimited AI tokens", "Flow builder access", "API integrations", "Priority support", "Custom AI guidelines"],
+  },
+];
+
+export default function Billing() {
+  const navigate = useNavigate();
+  const { data: tenant, isLoading } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
+  const currentPlan = tenant?.plan ?? "PRO";
+
+  return (
+    <div className="p-6 space-y-6 overflow-auto h-full max-w-3xl">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Billing</h1>
+        <p className="text-muted-foreground text-sm mt-1">Manage your subscription and payment details</p>
+      </div>
+
+      {/* Current plan */}
+      <Card className="rounded-xl border-border/60">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-primary" /> Current Subscription
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex items-center justify-between flex-wrap gap-4">
+          {isLoading ? <Skeleton className="h-10 w-48" /> : (
+            <div className="flex items-center gap-3">
+              <div>
+                <p className="text-2xl font-bold">{currentPlan}</p>
+                <p className="text-xs text-muted-foreground">Active subscription · renews monthly</p>
+              </div>
+              <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/20">
+                <CheckCircle className="w-3 h-3 me-1" />
+                Active
+              </Badge>
+            </div>
+          )}
+          <Button variant="outline" size="sm" className="border-border/60">
+            Manage Payment
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Plan comparison */}
+      <div>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-4">Available Plans</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {PLANS.map(plan => (
+            <Card key={plan.name} className={`rounded-xl relative ${plan.color} ${plan.popular ? "border-2" : "border"}`} data-testid={`plan-card-${plan.name.toLowerCase()}`}>
+              {plan.popular && (
+                <div className="absolute -top-3 start-1/2 -translate-x-1/2">
+                  <Badge className="bg-violet-500 text-white border-0 px-3">Most Popular</Badge>
+                </div>
+              )}
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <Badge className={`text-xs ${plan.badge}`}>{plan.name}</Badge>
+                    <div className="flex items-end gap-1 mt-2">
+                      <span className="text-3xl font-bold">{plan.price}</span>
+                      <span className="text-muted-foreground text-sm mb-1">{plan.period}</span>
+                    </div>
+                  </div>
+                  <Zap className="w-5 h-5 text-primary mt-1" />
+                </div>
+                <ul className="space-y-2">
+                  {plan.features.map(f => (
+                    <li key={f} className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <CheckCircle className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <Button
+                  className={`w-full gap-2 ${currentPlan === plan.name
+                    ? "bg-muted text-muted-foreground cursor-default"
+                    : plan.popular
+                    ? "bg-violet-600 hover:bg-violet-500 text-white"
+                    : "bg-primary hover:bg-primary/90 text-white"
+                  }`}
+                  disabled={currentPlan === plan.name}
+                  onClick={() => currentPlan !== plan.name && navigate("/checkout")}
+                  data-testid={`button-select-${plan.name.toLowerCase()}`}
+                >
+                  {currentPlan === plan.name ? "Current Plan" : "Upgrade"}
+                  {currentPlan !== plan.name && <ArrowRight className="w-4 h-4" />}
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      {/* Invoice history */}
+      <Card className="rounded-xl border-border/60">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold">Invoice History</CardTitle>
+          <CardDescription className="text-xs">Your recent billing activity</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {[
+            { date: "Feb 1, 2026", desc: `${currentPlan} Plan`, amount: currentPlan === "BUSINESS" ? "$99.00" : "$29.00", status: "Paid" },
+            { date: "Jan 1, 2026", desc: `${currentPlan} Plan`, amount: currentPlan === "BUSINESS" ? "$99.00" : "$29.00", status: "Paid" },
+          ].map((inv, i) => (
+            <div key={i} className="flex items-center justify-between px-5 py-3.5 border-b last:border-b-0 border-border/40 hover:bg-muted/20 transition-colors">
+              <div>
+                <p className="text-sm font-medium">{inv.desc}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{inv.date}</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="font-semibold text-sm">{inv.amount}</span>
+                <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/20 text-[10px]">{inv.status}</Badge>
+                <Button variant="ghost" size="sm" className="text-xs text-primary h-7">Download</Button>
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
