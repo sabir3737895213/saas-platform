@@ -1,18 +1,19 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "tasks": {
-    "generate": {
-      "cache": false,
-      "outputs": ["src/generated/**"]
-    },
-    "dev": {
-      "dependsOn": ["^generate"],
-      "persistent": true,
-      "cache": false
-    },
+  "pipeline": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", ".next/**", "public/build/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "outputs": []
+    },
+    "start": {
+      "dependsOn": ["build"]
     }
   }
 }

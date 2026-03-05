@@ -1,28 +1,29 @@
 {
-  "include": ["client/src/**/*", "shared/**/*", "server/**/*", "apps/**/*", "packages/**/*"],
-  "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
   "compilerOptions": {
-    "incremental": true,
-    "tsBuildInfoFile": "./node_modules/typescript/tsbuildinfo",
-    "noEmit": true,
-    "module": "ESNext",
+    "target": "ES2020",
+    "module": "CommonJS",
+    "moduleResolution": "node",
     "strict": true,
-    "lib": ["esnext", "dom", "dom.iterable"],
-    "jsx": "preserve",
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "allowImportingTsExtensions": true,
-    "moduleResolution": "bundler",
+    "forceConsistentCasingInFileNames": true,
+    "composite": true,
+    "declaration": true,
+    "declarationMap": true,
     "baseUrl": ".",
-    "types": ["node", "vite/client"],
     "paths": {
-      "@/*": ["./client/src/*"],
-      "@shared/*": ["./shared/*"],
-      "@assets/*": ["./attached_assets/*"],
-      "@whatsdash/database": ["./packages/database/src/index.ts"],
-      "@whatsdash/whatsapp": ["./packages/whatsapp/src/index.ts"],
-      "@whatsdash/ai": ["./packages/ai/src/index.ts"],
-      "@whatsdash/campaign": ["./packages/campaign/src/index.ts"]
+      "@saas/database": ["packages/database/src"],
+      "@saas/whatsapp": ["packages/whatsapp/src"],
+      "@saas/ai": ["packages/ai/src"],
+      "@saas/campaign": ["packages/campaign/src"],
+      "@whatsdash/database": ["packages/database/src/index.ts"],
+      "@whatsdash/whatsapp": ["packages/whatsapp/src/index.ts"],
+      "@whatsdash/ai": ["packages/ai/src/index.ts"],
+      "@whatsdash/campaign": ["packages/campaign/src/index.ts"],
+      "@/*": ["client/src/*"],
+      "@shared/*": ["shared/*"],
+      "@assets/*": ["attached_assets/*"]
     }
-  }
+  },
+  "exclude": ["node_modules", "dist"]
 }
