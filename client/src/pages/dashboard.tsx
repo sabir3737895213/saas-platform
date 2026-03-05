@@ -57,7 +57,6 @@ export default function Dashboard() {
   const { data: campaigns, isLoading: campsLoading } = useQuery<Campaign[]>({ queryKey: ["/api/campaigns"] });
 
   const plan = tenant?.plan ?? "PRO";
-  const status = tenant?.status;
   const msgLimit = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS] ?? 10000;
   const msgPct = Math.min(((stats?.messagesUsed ?? 0) / msgLimit) * 100, 100);
 
@@ -70,14 +69,7 @@ export default function Dashboard() {
             Welcome back, <span className="font-medium text-foreground">{tenant?.name ?? "…"}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="default" className="text-sm px-3 py-1">{plan}</Badge>
-          {status === "PENDING_PAYMENT" && (
-            <Badge variant="outline" className="text-sm px-3 py-1 border-amber-400 text-amber-600 dark:text-amber-400">
-              Pending Activation
-            </Badge>
-          )}
-        </div>
+        <Badge variant="default" className="text-sm px-3 py-1">{plan}</Badge>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

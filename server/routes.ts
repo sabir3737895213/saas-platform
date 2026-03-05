@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { storage } from "./storage";
-import { tenantMiddleware, type AuthRequest } from "./middleware/tenant";
+import { tenantMiddleware, jwtOnly, type AuthRequest } from "./middleware/tenant";
 import { insertTenantSchema } from "@shared/schema";
 import { z } from "zod";
 
@@ -87,12 +87,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  app.get("/api/auth/me", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+  app.get("/api/auth/me", jwtOnly(), async (req: AuthRequest, res: Response) => {
     res.json(sanitizeTenant(req.tenant!));
   });
 
   // Simulate payment activation (in production: Stripe webhook sets status to ACTIVE)
-  app.post("/api/auth/activate", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+  app.post("/api/auth/activate", jwtOnly(), async (req: AuthRequest, res: Response) => {
     try {
       if (req.tenant!.status === "ACTIVE") {
         return res.json(sanitizeTenant(req.tenant!));
@@ -119,7 +119,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   // ── Tenant ────────────────────────────────────────────────────────────────
 
-  app.get("/api/tenant", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+  // jwtOnly — PENDING_PAYMENT users must be able to read their tenant status
+  app.get("/api/tenant", jwtOnly(), async (req: AuthRequest, res: Response) => {
     res.json(sanitizeTenant(req.tenant!));
   });
 
