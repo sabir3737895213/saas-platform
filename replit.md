@@ -10,11 +10,14 @@ A full-stack SaaS dashboard for managing a WhatsApp-powered business: conversati
 - **Styling**: Tailwind CSS + shadcn/ui + dark mode via `.dark` CSS class
 - **Database**: PostgreSQL (Replit built-in)
 
-## Demo Tenant
-- ID: `tenant-acme-001`
-- Name: Acme Solutions
-- Plan: PRO
-- Hardcoded in `server/routes.ts` as `DEMO_TENANT_ID` (no auth needed for demo)
+## Authentication
+- JWT-based auth with 7-day expiration
+- Token stored in localStorage under `whatsdash_token`
+- All API routes protected by `tenantMiddleware` (reads Bearer token from `Authorization` header)
+- Message-sending routes additionally check plan limits (`checkLimit: true`)
+- Auto-redirect to `/login` on 401 (except in login/register forms themselves)
+- Demo account: `acme@example.com` / `demo1234` (PRO plan, tenant ID: `tenant-acme-001`)
+- New registrations default to FREE plan
 
 ## Pages / Features
 1. **Dashboard** (`/`) - Stats overview, recent conversations, campaign activity, usage meters
@@ -29,6 +32,7 @@ A full-stack SaaS dashboard for managing a WhatsApp-powered business: conversati
 ```
 client/src/
   pages/
+    login.tsx          - Login + Register page (public route)
     dashboard.tsx      - Stats + recent conversations + campaign activity
     conversations.tsx  - Split-panel WhatsApp inbox
     customers.tsx      - Customer management cards
@@ -37,12 +41,17 @@ client/src/
     profile.tsx        - Business profile + account settings
     whatsapp.tsx       - WhatsApp session management
   components/
-    app-sidebar.tsx    - Navigation sidebar with tenant info footer
+    app-sidebar.tsx    - Navigation sidebar with logout button
     theme-toggle.tsx   - Dark/light mode toggle
+  lib/
+    auth.ts            - JWT token helpers (get/set/clear/isAuthenticated)
+    queryClient.ts     - TanStack Query client + apiRequest with auth headers
 
 server/
   routes.ts          - All API endpoints (thin, delegates to storage)
   storage.ts         - Database abstraction layer (DbStorage class)
+  middleware/
+    tenant.ts        - JWT tenant middleware with plan limit check
 
 shared/
   schema.ts          - Drizzle schema + Zod validation types
@@ -59,6 +68,9 @@ shared/
 - `campaigns` - Broadcast campaigns (name, message, status, tasks, completed)
 
 ## API Endpoints
+- `POST /api/auth/login` - Login with email+password → returns {token, tenant}
+- `POST /api/auth/register` - Register → returns {token, tenant}
+- `GET /api/auth/me` - Validate token and return tenant info
 - `GET /api/stats` - Aggregate dashboard stats
 - `GET/PATCH /api/tenant` - Tenant info
 - `GET/PUT /api/profile` - Business profile (upsert)

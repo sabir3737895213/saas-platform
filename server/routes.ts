@@ -1,238 +1,354 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
+import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
 import { storage } from "./storage";
+import { tenantMiddleware, type AuthRequest } from "./middleware/tenant";
+import { insertTenantSchema } from "@shared/schema";
+import { z } from "zod";
 
-// Demo tenant — in production this comes from auth session
-const DEMO_TENANT_ID = "tenant-acme-001";
+function signToken(tenantId: string) {
+  const secret = process.env.JWT_SECRET!;
+  return jwt.sign({ tenantId }, secret, { expiresIn: "7d" });
+}
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
 
-  // Stats
-  app.get("/api/stats", async (req, res) => {
+  // ── Auth ──────────────────────────────────────────────────────────────────
+
+  app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
-      const tenantId = (req.query.tenantId as string) || DEMO_TENANT_ID;
-      res.json(await storage.getStats(tenantId));
+      const schema = z.object({
+        name: z.string().min(1),
+        email: z.string().email(),
+        password: z.string().min(6, "Password must be at least 6 characters"),
+        plan: z.enum(["FREE", "PRO", "BUSINESS"]).optional().default("FREE"),
+      });
+      const body = schema.parse(req.body);
+
+      const existing = await storage.getTenantByEmail(body.email);
+      if (existing) {
+        return res.status(409).json({ error: "Email already registered" });
+      }
+
+      const passwordHash = await bcrypt.hash(body.password, 10);
+      const tenant = await storage.createTenant({
+        name: body.name,
+        email: body.email,
+        passwordHash,
+        plan: body.plan,
+        status: "ACTIVE",
+      });
+
+      // Create empty business profile
+      await storage.upsertBusinessProfile({
+        tenantId: tenant.id,
+        profession: "",
+        description: "",
+      });
+
+      const token = signToken(tenant.id);
+      res.json({ token, tenant: sanitizeTenant(tenant) });
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      if (e instanceof z.ZodError) {
+        return res.status(400).json({ error: e.errors[0].message });
+      }
+      res.status(400).json({ error: e.message });
     }
   });
 
-  // Tenant info
-  app.get("/api/tenant", async (req, res) => {
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
-      const tenant = await storage.getTenant(DEMO_TENANT_ID);
-      if (!tenant) return res.status(404).json({ message: "Tenant not found" });
-      res.json(tenant);
+      const schema = z.object({
+        email: z.string().email(),
+        password: z.string().min(1),
+      });
+      const { email, password } = schema.parse(req.body);
+
+      const tenant = await storage.getTenantByEmail(email);
+      if (!tenant) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+      if (tenant.status === "SUSPENDED") {
+        return res.status(403).json({ error: "Account suspended" });
+      }
+
+      const valid = await bcrypt.compare(password, tenant.passwordHash);
+      if (!valid) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+
+      const token = signToken(tenant.id);
+      res.json({ token, tenant: sanitizeTenant(tenant) });
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.patch("/api/tenant", async (req, res) => {
-    try {
-      const data = await storage.updateTenant(DEMO_TENANT_ID, req.body);
-      res.json(data);
-    } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      if (e instanceof z.ZodError) {
+        return res.status(400).json({ error: e.errors[0].message });
+      }
+      res.status(400).json({ error: e.message });
     }
   });
 
-  // Business Profile
-  app.get("/api/profile", async (req, res) => {
+  app.get("/api/auth/me", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+    res.json(sanitizeTenant(req.tenant!));
+  });
+
+  // ── Stats ─────────────────────────────────────────────────────────────────
+
+  app.get("/api/stats", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      const profile = await storage.getBusinessProfile(DEMO_TENANT_ID);
-      res.json(profile ?? null);
+      res.json(await storage.getStats(req.tenant!.id));
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
-  app.put("/api/profile", async (req, res) => {
+
+  // ── Tenant ────────────────────────────────────────────────────────────────
+
+  app.get("/api/tenant", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+    res.json(sanitizeTenant(req.tenant!));
+  });
+
+  app.patch("/api/tenant", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      const profile = await storage.upsertBusinessProfile({ ...req.body, tenantId: DEMO_TENANT_ID });
+      const updated = await storage.updateTenant(req.tenant!.id, req.body);
+      res.json(sanitizeTenant(updated));
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  // ── Business Profile ──────────────────────────────────────────────────────
+
+  app.get("/api/profile", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+    try {
+      res.json(await storage.getBusinessProfile(req.tenant!.id) ?? null);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.put("/api/profile", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+    try {
+      const profile = await storage.upsertBusinessProfile({ ...req.body, tenantId: req.tenant!.id });
       res.json(profile);
     } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      res.status(400).json({ error: e.message });
     }
   });
 
-  // Products
-  app.get("/api/products", async (req, res) => {
+  // ── Products ──────────────────────────────────────────────────────────────
+
+  app.get("/api/products", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      res.json(await storage.getProducts(DEMO_TENANT_ID));
+      res.json(await storage.getProducts(req.tenant!.id));
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
-  app.post("/api/products", async (req, res) => {
+
+  app.post("/api/products", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      const data = await storage.createProduct({ ...req.body, tenantId: DEMO_TENANT_ID });
-      res.json(data);
+      res.json(await storage.createProduct({ ...req.body, tenantId: req.tenant!.id }));
     } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      res.status(400).json({ error: e.message });
     }
   });
-  app.patch("/api/products/:id", async (req, res) => {
+
+  app.patch("/api/products/:id", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
       res.json(await storage.updateProduct(req.params.id, req.body));
     } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      res.status(400).json({ error: e.message });
     }
   });
-  app.delete("/api/products/:id", async (req, res) => {
+
+  app.delete("/api/products/:id", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
       await storage.deleteProduct(req.params.id);
       res.json({ success: true });
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
 
-  // Customers
-  app.get("/api/customers", async (req, res) => {
+  // ── Customers ─────────────────────────────────────────────────────────────
+
+  app.get("/api/customers", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      res.json(await storage.getCustomers(DEMO_TENANT_ID));
+      res.json(await storage.getCustomers(req.tenant!.id));
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
-  app.post("/api/customers", async (req, res) => {
+
+  app.post("/api/customers", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      const data = await storage.createCustomer({ ...req.body, tenantId: DEMO_TENANT_ID });
-      res.json(data);
+      res.json(await storage.createCustomer({ ...req.body, tenantId: req.tenant!.id }));
     } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      res.status(400).json({ error: e.message });
     }
   });
-  app.patch("/api/customers/:id", async (req, res) => {
+
+  app.patch("/api/customers/:id", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
       res.json(await storage.updateCustomer(req.params.id, req.body));
     } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      res.status(400).json({ error: e.message });
     }
   });
-  app.delete("/api/customers/:id", async (req, res) => {
+
+  app.delete("/api/customers/:id", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
       await storage.deleteCustomer(req.params.id);
       res.json({ success: true });
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
 
-  // Conversations
-  app.get("/api/conversations", async (req, res) => {
+  // ── Conversations ─────────────────────────────────────────────────────────
+
+  app.get("/api/conversations", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      res.json(await storage.getConversations(DEMO_TENANT_ID));
+      res.json(await storage.getConversations(req.tenant!.id));
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.post("/api/conversations", async (req, res) => {
-    try {
-      const data = await storage.createConversation({ ...req.body, tenantId: DEMO_TENANT_ID });
-      res.json(data);
-    } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
 
-  // Messages
-  app.get("/api/conversations/:id/messages", async (req, res) => {
+  app.post("/api/conversations", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+    try {
+      res.json(await storage.createConversation({ ...req.body, tenantId: req.tenant!.id }));
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  // ── Messages ──────────────────────────────────────────────────────────────
+
+  app.get("/api/conversations/:id/messages", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
       res.json(await storage.getMessages(req.params.id));
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.post("/api/conversations/:id/messages", async (req, res) => {
-    try {
-      const msg = await storage.createMessage({ conversationId: req.params.id, ...req.body });
-      // Simulate bot auto-reply after 2s for user messages
-      if (req.body.sender === "BOT") {
-        await storage.updateTenant(DEMO_TENANT_ID, {
-          messagesUsed: undefined as any,
-        });
-      }
-      res.json(msg);
-    } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
 
-  // WhatsApp Session
-  app.get("/api/session", async (req, res) => {
+  app.post(
+    "/api/conversations/:id/messages",
+    tenantMiddleware({ checkLimit: true }),
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const msg = await storage.createMessage({ conversationId: req.params.id, ...req.body });
+        // Increment messagesUsed
+        await storage.updateTenant(req.tenant!.id, {
+          messagesUsed: (req.tenant!.messagesUsed ?? 0) + 1,
+        } as any);
+        res.json(msg);
+      } catch (e: any) {
+        res.status(400).json({ error: e.message });
+      }
+    }
+  );
+
+  // ── WhatsApp Session ──────────────────────────────────────────────────────
+
+  app.get("/api/session", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      const session = await storage.getSession(DEMO_TENANT_ID);
-      res.json(session ?? null);
+      res.json(await storage.getSession(req.tenant!.id) ?? null);
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
-  app.post("/api/session/connect", async (req, res) => {
+
+  app.post("/api/session/connect", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      const session = await storage.upsertSession(DEMO_TENANT_ID, { connected: false, stateData: { qrPending: true } });
+      const tenantId = req.tenant!.id;
+      const session = await storage.upsertSession(tenantId, { connected: false, stateData: { qrPending: true } });
       setTimeout(async () => {
-        await storage.upsertSession(DEMO_TENANT_ID, { connected: true, phone: "+1 (555) 234-5678", stateData: {} });
+        await storage.upsertSession(tenantId, { connected: true, phone: "+1 (555) 234-5678", stateData: {} });
       }, 6000);
       res.json(session);
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.post("/api/session/disconnect", async (req, res) => {
-    try {
-      const session = await storage.upsertSession(DEMO_TENANT_ID, { connected: false, phone: null as any, stateData: {} });
-      res.json(session);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
 
-  // Campaigns
-  app.get("/api/campaigns", async (req, res) => {
+  app.post("/api/session/disconnect", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      res.json(await storage.getCampaigns(DEMO_TENANT_ID));
+      const session = await storage.upsertSession(req.tenant!.id, { connected: false, phone: undefined, stateData: {} });
+      res.json(session);
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
-  app.post("/api/campaigns", async (req, res) => {
+
+  // ── Campaigns ─────────────────────────────────────────────────────────────
+
+  app.get("/api/campaigns", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
-      const data = await storage.createCampaign({ ...req.body, tenantId: DEMO_TENANT_ID, status: "PENDING" });
-      res.json(data);
+      res.json(await storage.getCampaigns(req.tenant!.id));
     } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
-  app.patch("/api/campaigns/:id", async (req, res) => {
+
+  app.post("/api/campaigns", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
+    try {
+      res.json(await storage.createCampaign({ ...req.body, tenantId: req.tenant!.id, status: "PENDING" }));
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.patch("/api/campaigns/:id", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
       res.json(await storage.updateCampaign(req.params.id, req.body));
     } catch (e: any) {
-      res.status(400).json({ message: e.message });
+      res.status(400).json({ error: e.message });
     }
   });
-  app.delete("/api/campaigns/:id", async (req, res) => {
+
+  app.delete("/api/campaigns/:id", tenantMiddleware(), async (req: AuthRequest, res: Response) => {
     try {
       await storage.deleteCampaign(req.params.id);
       res.json({ success: true });
     } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
-  });
-  app.post("/api/campaigns/:id/run", async (req, res) => {
-    try {
-      const camp = await storage.getCampaign(req.params.id);
-      if (!camp) return res.status(404).json({ message: "Not found" });
-      const customers = await storage.getCustomers(DEMO_TENANT_ID);
-      const tasks = customers.length;
-      const updated = await storage.updateCampaign(req.params.id, { status: "RUNNING", tasks });
-      setTimeout(async () => {
-        await storage.updateCampaign(req.params.id, { status: "COMPLETED", completed: tasks });
-      }, 5000);
-      res.json(updated);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
+      res.status(500).json({ error: e.message });
     }
   });
 
+  app.post(
+    "/api/campaigns/:id/run",
+    tenantMiddleware({ checkLimit: true }),
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const tenantId = req.tenant!.id;
+        const camp = await storage.getCampaign(req.params.id);
+        if (!camp) return res.status(404).json({ error: "Not found" });
+
+        const customers = await storage.getCustomers(tenantId);
+        const tasks = customers.length;
+        const updated = await storage.updateCampaign(req.params.id, { status: "RUNNING", tasks });
+
+        setTimeout(async () => {
+          await storage.updateCampaign(req.params.id, { status: "COMPLETED", completed: tasks });
+          await storage.updateTenant(tenantId, {
+            messagesUsed: (req.tenant!.messagesUsed ?? 0) + tasks,
+          } as any);
+        }, 5000);
+
+        res.json(updated);
+      } catch (e: any) {
+        res.status(500).json({ error: e.message });
+      }
+    }
+  );
+
   return httpServer;
+}
+
+function sanitizeTenant(tenant: any) {
+  const { passwordHash, ...safe } = tenant;
+  return safe;
 }

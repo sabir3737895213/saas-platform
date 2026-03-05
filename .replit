@@ -37,3 +37,8 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[userenv]
+
+[userenv.shared]
+JWT_SECRET = "608a8029247f3de09888dc85a990f2dccf59bd9a9189f8d9b57db6c9c87ce5f9811242a6743c95eba3a6fa20c1200c77e42658413994d65cc5abf03e1ca337f6"
