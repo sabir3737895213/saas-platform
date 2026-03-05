@@ -5,6 +5,7 @@ import authRouter from "./routes/auth.js";
 import tenantRouter from "./routes/tenant.js";
 import adminRouter from "./routes/admin.js";
 import webhookRouter from "./routes/webhooks.js";
+import workerRouter from "./routes/worker.js";
 import { tenantMiddleware, jwtOnly, type AuthRequest } from "./middleware/tenant.js";
 import { storage } from "@whatsdash/database";
 import { startCampaignWorker } from "@whatsdash/campaign";
@@ -49,6 +50,9 @@ app.use("/api/tenant", tenantMiddleware(), tenantRouter);
 
 // ── Admin routes ───────────────────────────────────────────────────────────────
 app.use("/api/admin", adminRouter);
+
+// ── WhatsApp Worker webhook (no tenantMiddleware — uses x-worker-secret) ───────
+app.use("/api/worker", workerRouter);
 
 // ── Health check ───────────────────────────────────────────────────────────────
 app.get("/api/health", (_req, res) => res.json({ status: "ok", ts: new Date().toISOString() }));

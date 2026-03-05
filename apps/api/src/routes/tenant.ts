@@ -1,7 +1,6 @@
 import { Router, type Response } from "express";
 import axios from "axios";
 import { storage } from "@whatsdash/database";
-import { getSocketManager, getOrCreateSession, rawQrCodes } from "@whatsdash/whatsapp";
 import { handleIncomingMessage } from "@whatsdash/ai";
 import { enqueueCampaign } from "@whatsdash/campaign";
 import type { AuthRequest } from "../middleware/tenant.js";
@@ -107,98 +106,79 @@ router.post("/conversations/:id/messages", async (req: AuthRequest, res: Respons
   } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 
-// ── WhatsApp Session ──────────────────────────────────────────────────────────
-router.get("/session", async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.tenant!.id;
-    const dbSession = await storage.getSession(tenantId);
-    const liveState = getSocketManager(tenantId).connectionState;
-    res.json({
-      ...dbSession,
-      connected: liveState.connected,
-      phone: liveState.phone ?? null,
-      qrCode: liveState.qrCode ?? null,
-    });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
-});
+// ── WhatsApp Worker proxy helpers ──────────────────────────────────────────────
+const WORKER_BASE_URL = (process.env.WORKER_BASE_URL ?? "").replace(/\/$/, "");
+const WORKER_SECRET = process.env.WORKER_SECRET ?? "";
+const WORKER_TIMEOUT = 8_000;
 
-router.post("/session/connect", async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.tenant!.id;
-    const manager = getSocketManager(tenantId);
+function workerHeaders() {
+  return { "x-worker-secret": WORKER_SECRET, "Content-Type": "application/json" };
+}
 
-    manager.removeAllListeners("qr");
-    manager.removeAllListeners("connected");
-    manager.removeAllListeners("disconnected");
-    manager.removeAllListeners("message");
+async function workerGet(path: string): Promise<any> {
+  if (!WORKER_BASE_URL) return null;
+  const resp = await axios.get(`${WORKER_BASE_URL}${path}`, {
+    headers: workerHeaders(),
+    timeout: WORKER_TIMEOUT,
+  });
+  return resp.data;
+}
 
-    manager.once("connected", async () => {
-      await storage.upsertSession(tenantId, { stateData: {} });
-    });
-    manager.on("message", async (msg) => {
-      const existing = await storage.getCustomers(tenantId);
-      let customer = existing.find((c) => c.phone === msg.from);
-      if (!customer) {
-        customer = await storage.createCustomer({ tenantId, phone: msg.from });
-      }
-      const convs = await storage.getConversations(tenantId);
-      let conv = convs.find((c) => c.customerId === customer!.id);
-      if (!conv) {
-        conv = await storage.createConversation({ tenantId, customerId: customer.id });
-      }
-      await storage.createMessage({ conversationId: conv.id, sender: "USER", content: msg.body });
+async function workerPost(path: string, body: Record<string, unknown> = {}): Promise<any> {
+  if (!WORKER_BASE_URL) return null;
+  const resp = await axios.post(`${WORKER_BASE_URL}${path}`, body, {
+    headers: workerHeaders(),
+    timeout: WORKER_TIMEOUT,
+  });
+  return resp.data;
+}
 
-      // Auto-reply via AI
-      handleIncomingMessage(tenantId, msg.body)
-        .then(async (reply) => {
-          await storage.createMessage({ conversationId: conv!.id, sender: "BOT", content: reply });
-          await manager.sendMessage(msg.from, reply);
-        })
-        .catch((err: any) => console.warn("[AI Auto-Reply]", err.message));
-    });
-
-    manager.connect();
-    res.json({ connecting: true });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
-});
-
-router.post("/session/disconnect", async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.tenant!.id;
-    await getSocketManager(tenantId).disconnect();
-    res.json({ connected: false });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
-});
-
-// ── Dedicated WhatsApp status + QR endpoints ────────────────────────────────
-// GET /whatsapp/status — lightweight read from in-memory state, no socket spawning
+// ── WhatsApp Session — all routes proxy to the standalone Worker ──────────────
+// GET /whatsapp/status → Worker GET /session/status/:tenantId
 router.get("/whatsapp/status", async (req: AuthRequest, res: Response) => {
+  const tenantId = req.tenant!.id;
   try {
-    const tenantId = req.tenant!.id;
-    const manager = getSocketManager(tenantId);
-    const status = manager.getStatus();
-    res.json({ status, phone: manager.connectionState.phone ?? null });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+    const data = await workerGet(`/session/status/${tenantId}`);
+    if (!data) return res.json({ status: "DISCONNECTED", phone: null });
+    res.json({ status: data.status, phone: data.phone ?? null, updatedAt: data.updatedAt });
+  } catch {
+    res.json({ status: "DISCONNECTED", phone: null });
+  }
 });
 
-// GET /whatsapp/qr — triggers getOrCreateSession (no-op if already active), returns QR
+// GET /whatsapp/qr → Worker POST /session/start/:tenantId (starts if not active; idempotent)
 router.get("/whatsapp/qr", async (req: AuthRequest, res: Response) => {
+  const tenantId = req.tenant!.id;
   try {
-    const tenantId = req.tenant!.id;
-    const manager = getOrCreateSession(tenantId);
-    const state = manager.connectionState;
+    const data = await workerPost(`/session/start/${tenantId}`);
+    if (!data) return res.json({ status: "DISCONNECTED", qrDataUrl: null });
+    res.json({ status: data.status, qrDataUrl: data.qrDataUrl ?? null, updatedAt: data.updatedAt });
+  } catch {
+    res.json({ status: "DISCONNECTED", qrDataUrl: null });
+  }
+});
 
-    if (state.connected) {
-      return res.json({ status: "CONNECTED", qr: null, qrDataUrl: null, phone: state.phone });
-    }
+// POST /session/connect → Worker POST /session/start/:tenantId (button trigger)
+router.post("/session/connect", async (req: AuthRequest, res: Response) => {
+  const tenantId = req.tenant!.id;
+  try {
+    const data = await workerPost(`/session/start/${tenantId}`);
+    if (!data) return res.json({ connecting: true, workerConfigured: false });
+    res.json({ connecting: true, status: data.status, workerConfigured: true });
+  } catch {
+    res.json({ connecting: false, error: "Worker unavailable" });
+  }
+});
 
-    const rawQr = rawQrCodes.get(tenantId) ?? null;
-    res.json({
-      status: rawQr ? "WAITING_FOR_SCAN" : "DISCONNECTED",
-      qr: rawQr,
-      qrDataUrl: state.qrCode ?? null,
-    });
-  } catch (e: any) { res.status(500).json({ error: e.message }); }
+// POST /session/disconnect → Worker POST /session/stop/:tenantId
+router.post("/session/disconnect", async (req: AuthRequest, res: Response) => {
+  const tenantId = req.tenant!.id;
+  try {
+    const data = await workerPost(`/session/stop/${tenantId}`);
+    res.json({ connected: false, status: data?.status ?? "DISCONNECTED" });
+  } catch {
+    res.json({ connected: false });
+  }
 });
 
 // ── Campaigns ─────────────────────────────────────────────────────────────────
