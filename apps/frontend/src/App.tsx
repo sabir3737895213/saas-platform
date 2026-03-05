@@ -36,7 +36,8 @@ import AuditLogs from "@/pages/admin/audit-logs";
 import NotFound from "@/pages/not-found";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, user } = useAuthStore((s) => ({ isAuthenticated: s.isAuthenticated(), user: s.user }));
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated());
+  const user = useAuthStore((s) => s.user);
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (user && user.paymentVerified === false) return <Navigate to="/checkout" replace />;
   return <>{children}</>;
