@@ -1,0 +1,77 @@
+Here is the exact Replit Agent prompt you need. Copy and paste this directly into the Replit Agent interface.
+
+---
+
+### 📋 Copy and Paste This Into Replit Agent
+
+> **System Prompt: Act as a Senior Full-Stack Engineer specialized in Replit Turborepo, Express, React, and Drizzle ORM.**
+> You are adding an "AI Test Endpoint" and a frontend test page to an existing Multi-Tenant WhatsApp AI SaaS.
+> **CRITICAL ARCHITECTURAL RULES:**
+> 1. **NO PRISMA:** The runtime uses Drizzle ORM exclusively. Do not import or add `PrismaClient`.
+> 2. **EXISTING SCHEMA & STORAGE:** >    * The schema is in `shared/schema.ts`.
+> * The credit balance field on the `tenants` table is exactly `tokensUsed` (integer). Treat `tokensUsed` as the user's remaining credit balance.
+> * The storage abstraction uses a `storage` instance (likely `DrizzleStorage`) containing `deductTokensAndLog({ tenantId, model, promptTokens, completionTokens, totalTokens, requestId })`.
+> 
+> 
+> 3. **NO SECRETS IN CODE:** Use `process.env.OPENROUTER_API_KEY` and `process.env.MIN_TOKENS_THRESHOLD`.
+> 
+> 
+> Execute the following implementation strictly step-by-step:
+> ### STEP 1: Backend API - AI Test Endpoint
+> 
+> 
+> Locate the tenant router file (e.g., `apps/api/src/routes/tenant.routes.ts`) where routes are protected by `tenantMiddleware` (which already enforces the `paymentVerified` gate).
+> Add a new route: `POST /ai/test` (resulting in `/api/tenant/ai/test`).
+> **Implementation logic for the endpoint:**
+> 1. Extract `message` from `req.body`. Validate it is a non-empty string with a max length of 2000 characters. Return 400 if invalid.
+> 2. Retrieve the `default_model` from the `admin_settings` table (where `id = 1`). Fall back to `'openai/gpt-4o-mini'` if not found.
+> 3. **Threshold Check:** Compare `req.tenant.tokensUsed` against `process.env.MIN_TOKENS_THRESHOLD` (default to 500). If `req.tenant.tokensUsed < threshold`, return a `402 Payment Required` or `403 Forbidden` with `{ error: "Insufficient AI credits. Please top up to continue." }`. DO NOT call OpenRouter.
+> 4. **Call OpenRouter:** Use `axios` or native `fetch` to call `https://openrouter.ai/api/v1/chat/completions`.
+> * Headers: `Authorization: Bearer ${process.env.OPENROUTER_API_KEY}`, `Content-Type: application/json`
+> * Body: `{ model: default_model, messages: [{ role: "user", content: message }] }`
+> 
+> 
+> 5. **Process Response:** Read `reply = response.data.choices[0].message.content` and `usage = response.data.usage`.
+> 6. **Deduct Tokens:** Call the existing storage method:
+> `await storage.deductTokensAndLog({ tenantId: req.tenant.id, model: default_model, promptTokens: usage.prompt_tokens, completionTokens: usage.completion_tokens, totalTokens: usage.total_tokens, requestId: response.data.id })`
+> 7. **Return Response:** Return `{ reply, model: default_model, usage, remainingTokens: req.tenant.tokensUsed - usage.total_tokens }`. Safely stringify any BigInts if they exist.
+> 
+> 
+> ### STEP 2: Frontend - AI Test Page (`apps/frontend/`)
+> 
+> 
+> Create a new page `apps/frontend/src/pages/tenant/AITest.tsx`.
+> **UI Requirements (Dark SaaS Theme - Tailwind/shadcn):**
+> * A clean header: "Test AI Assistant".
+> * A `<textarea>` for the user to type their message (disabled while loading).
+> * A "Send Test" button.
+> * A results section displaying the AI's reply, the model used, the tokens consumed (`total_tokens`), and the new remaining balance.
+> * Handle errors gracefully (e.g., displaying the "Insufficient credits" error).
+> 
+> 
+> **Integration:**
+> * Wire this page into your React Router (e.g., `App.tsx` or `routes.tsx`) inside the `<ProtectedRoute>` wrapper so only verified tenants can access `/ai-test`.
+> * Add an "AI Test" link to the Sidebar component for easy navigation.
+> 
+> 
+> ### STEP 3: Output Generation
+> 
+> 
+> Output the exact file modifications made, keeping diffs minimal and adapting to the existing `storage` signatures you detect.
+> Provide the terminal command to restart the dev server:
+> ```bash
+> npm run dev
+> 
+> ```
+> 
+> 
+> Provide a `curl` example to test the new endpoint directly:
+> ```bash
+> curl -X POST http://localhost:3000/api/tenant/ai/test \
+>   -H "Authorization: Bearer YOUR_TENANT_JWT" \
+>   -H "Content-Type: application/json" \
+>   -d '{"message": "Hello, this is a test!"}'
+> 
+> ```
+> 
+>

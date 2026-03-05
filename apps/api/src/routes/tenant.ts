@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import axios from "axios";
 import { storage } from "@whatsdash/database";
 import { getSocketManager } from "@whatsdash/whatsapp";
 import { handleIncomingMessage } from "@whatsdash/ai";
@@ -206,6 +207,67 @@ router.post("/campaigns/:id/run", async (req: AuthRequest, res: Response) => {
 
     res.json(updated);
   } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── AI Test Endpoint ────────────────────────────────────────────────────────────
+router.post("/ai/test", async (req: AuthRequest, res: Response) => {
+  try {
+    const { message } = req.body;
+    if (!message || typeof message !== "string" || message.trim().length === 0 || message.length > 2000) {
+      return res.status(400).json({ error: "message must be a non-empty string (max 2000 chars)" });
+    }
+
+    const tenant = req.tenant!;
+    const threshold = parseInt(process.env.MIN_TOKENS_THRESHOLD ?? "500", 10);
+    const planLimits: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
+    const planLimit = planLimits[tenant.plan ?? "FREE"] ?? planLimits.FREE;
+    const remaining = planLimit - (tenant.tokensUsed ?? 0);
+
+    if (remaining < threshold) {
+      return res.status(402).json({
+        error: "Insufficient AI credits. Please top up to continue.",
+        remaining,
+      });
+    }
+
+    const settings = await storage.getAdminSettings();
+    const model = settings?.defaultModel ?? "openai/gpt-4o-mini";
+
+    const response = await axios.post(
+      "https://openrouter.ai/api/v1/chat/completions",
+      { model, messages: [{ role: "user", content: message.trim() }] },
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": process.env.OPENROUTER_SITE_URL ?? "https://localhost",
+          "X-Title": "WhatsDash AI Test",
+        },
+      }
+    );
+
+    const reply: string = response.data.choices[0].message.content;
+    const usage = response.data.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+
+    await storage.deductTokensAndLog(tenant.id, {
+      model,
+      promptTokens: usage.prompt_tokens ?? 0,
+      completionTokens: usage.completion_tokens ?? 0,
+      totalTokens: usage.total_tokens ?? 0,
+      requestId: response.data.id,
+    });
+
+    res.json({
+      reply,
+      model,
+      usage,
+      remainingTokens: remaining - (usage.total_tokens ?? 0),
+    });
+  } catch (e: any) {
+    console.error("[AI Test] Error:", e.message);
+    const status = e.response?.status ?? 500;
+    res.status(status).json({ error: e.response?.data?.error?.message ?? e.message });
+  }
 });
 
 export default router;

@@ -8,7 +8,7 @@ import {
 import {
   LayoutDashboard, ShoppingCart, Smartphone, GitBranch,
   Megaphone, Bot, Package, Users, Plug, Image, AppWindow,
-  CreditCard, Settings, Zap, ShieldCheck,
+  CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -33,6 +33,7 @@ const NAV_GROUPS = [
       { key: "flow-builder", url: "/flow-builder", icon: GitBranch },
       { key: "campaigns",    url: "/campaigns",     icon: Megaphone },
       { key: "ai-agent",     url: "/ai-agent",      icon: Bot },
+      { key: "ai-test",      url: "/ai-test",       icon: FlaskConical },
     ],
   },
   {
@@ -66,6 +67,7 @@ const NAV_LABELS: Record<string, string> = {
   "flow-builder": "nav.flowBuilder",
   campaigns:    "nav.campaigns",
   "ai-agent":   "nav.aiAgent",
+  "ai-test":    "AI Test",
   products:     "nav.products",
   customers:    "nav.customers",
   integrations: "nav.integrations",

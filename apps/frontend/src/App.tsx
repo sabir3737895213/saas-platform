@@ -19,6 +19,7 @@ import Customers from "@/pages/tenant/customers";
 import Catalog from "@/pages/tenant/catalog";
 import Campaigns from "@/pages/tenant/campaigns";
 import AiAgent from "@/pages/tenant/ai-agent";
+import AiTest from "@/pages/tenant/ai-test";
 import WhatsAppConnect from "@/pages/tenant/whatsapp-connect";
 import Onboarding from "@/pages/tenant/onboarding";
 import Orders from "@/pages/tenant/orders";
@@ -74,6 +75,7 @@ function TenantLayout() {
               <Route path="/products"     element={<ProtectedRoute><Catalog /></ProtectedRoute>} />
               <Route path="/campaigns"    element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
               <Route path="/ai-agent"     element={<ProtectedRoute><AiAgent /></ProtectedRoute>} />
+              <Route path="/ai-test"      element={<ProtectedRoute><AiTest /></ProtectedRoute>} />
               <Route path="/flow-builder" element={<ProtectedRoute><FlowBuilder /></ProtectedRoute>} />
               <Route path="/whatsapp"     element={<ProtectedRoute><WhatsAppConnect /></ProtectedRoute>} />
               <Route path="/integrations" element={<ProtectedRoute><Integrations /></ProtectedRoute>} />

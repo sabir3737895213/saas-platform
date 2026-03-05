@@ -2,7 +2,7 @@ import { db, eq, desc, sql } from "./client.js";
 import {
   admins, tenants, businessProfiles, products, customers,
   conversations, messages, whatsappSessions, campaigns,
-  usageLogs, adminAuditLogs,
+  usageLogs, adminAuditLogs, adminSettings,
 } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
@@ -94,6 +94,7 @@ export interface IStorage {
   }): Promise<void>;
 
   getAuditLogs(limit?: number): Promise<any[]>;
+  getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string } | undefined>;
 }
 
 function firstOrUndef<T>(rows: T[]): T | undefined {
@@ -418,6 +419,11 @@ export class DrizzleStorage implements IStorage {
       .from(adminAuditLogs)
       .orderBy(desc(adminAuditLogs.createdAt))
       .limit(limit);
+  }
+
+  async getAdminSettings() {
+    const rows = await db.select().from(adminSettings).where(eq(adminSettings.id, 1));
+    return rows[0] as { id: number; defaultModel: string; adminEmail: string } | undefined;
   }
 }
 
