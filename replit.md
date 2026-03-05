@@ -10,6 +10,23 @@ A full-stack SaaS dashboard for managing a WhatsApp-powered business: conversati
 - **Styling**: Tailwind CSS + shadcn/ui + dark mode via `.dark` CSS class
 - **Database**: PostgreSQL (Replit built-in)
 
+## Stripe Integration (NOT YET CONNECTED)
+The Stripe Replit integration was dismissed by the user. Two options to enable real payments:
+
+**Option A — Replit integration (recommended):** User re-opens the integration panel and connects their Stripe account.
+
+**Option B — Manual secrets:** User provides these values to store as environment secrets:
+- `STRIPE_SECRET_KEY` — from https://dashboard.stripe.com/apikeys (sk_live_... or sk_test_...)
+- `STRIPE_WEBHOOK_SECRET` — from https://dashboard.stripe.com/webhooks (whsec_...)
+
+The webhook handler at `server/routes/webhooks.ts` is fully implemented. It handles:
+- `checkout.session.completed` → activates tenant (requires `tenantId` + `planType` in Stripe session metadata)
+- `customer.subscription.deleted` → suspends tenant
+- `invoice.paid` → keeps tenant active on renewal
+- `invoice.payment_failed` → logs a warning
+
+The checkout page (`/checkout`) currently uses the simulated `POST /api/auth/activate` flow. To wire up real Stripe Checkout, the frontend needs to create a Stripe Checkout Session on the backend and redirect to Stripe's hosted page.
+
 ## Authentication
 - JWT-based auth with 7-day expiration
 - Token stored in localStorage under `whatsdash_token`
