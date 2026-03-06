@@ -476,15 +476,15 @@ export class DrizzleStorage implements IStorage {
   }
 
   async updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string }) {
+    const current = await db.select().from(adminSettings).where(eq(adminSettings.id, 1)).then((r) => r[0]);
     const updates: Record<string, any> = {};
     if (data.defaultModel !== undefined) updates.defaultModel = data.defaultModel;
     if (data.providerTokenCostPer1M !== undefined) updates.providerTokenCostPer1M = data.providerTokenCostPer1M;
-    if (data.markupPct !== undefined) {
-      updates.markupPct = data.markupPct;
-      const cost = parseFloat(data.providerTokenCostPer1M ?? "0");
-      const markup = parseFloat(data.markupPct);
-      const sell = cost > 0 ? (cost * (1 + markup / 100)).toFixed(4) : updates.sellTokenPricePer1M;
-      if (sell) updates.sellTokenPricePer1M = sell;
+    if (data.markupPct !== undefined || data.providerTokenCostPer1M !== undefined) {
+      const cost = parseFloat(data.providerTokenCostPer1M ?? current?.providerTokenCostPer1M ?? "0");
+      const markup = parseFloat(data.markupPct ?? current?.markupPct ?? "0");
+      if (data.markupPct !== undefined) updates.markupPct = data.markupPct;
+      if (cost > 0) updates.sellTokenPricePer1M = (cost * (1 + markup / 100)).toFixed(4);
     }
     if (data.sellTokenPricePer1M !== undefined) updates.sellTokenPricePer1M = data.sellTokenPricePer1M;
     if (data.currency !== undefined) updates.currency = data.currency;
@@ -643,15 +643,18 @@ export class DrizzleStorage implements IStorage {
   async allocateEstimateNumber(tenantId: string): Promise<string> {
     const year = new Date().getFullYear();
     const prefix = `DEV-${year}-`;
-    const result = await db.execute(sql`
-      SELECT COALESCE(
-        MAX(CAST(SPLIT_PART(estimate_number, '-', 3) AS INTEGER)), 0
-      ) + 1 AS next_seq
-      FROM devis
-      WHERE tenant_id = ${tenantId}
-        AND estimate_number LIKE ${prefix + "%"}
-    `);
-    const nextSeq = Number((result.rows[0] as any)?.next_seq ?? 1);
+    const rows = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${tenantId})::bigint)`);
+      return tx.execute(sql`
+        SELECT COALESCE(
+          MAX(CAST(SPLIT_PART(estimate_number, '-', 3) AS INTEGER)), 0
+        ) + 1 AS next_seq
+        FROM devis
+        WHERE tenant_id = ${tenantId}
+          AND estimate_number LIKE ${prefix + "%"}
+      `);
+    });
+    const nextSeq = Number((rows.rows[0] as any)?.next_seq ?? 1);
     return `${prefix}${String(nextSeq).padStart(4, "0")}`;
   }
 

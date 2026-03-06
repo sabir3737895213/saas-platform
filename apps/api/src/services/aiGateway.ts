@@ -41,16 +41,14 @@ export async function callOpenRouterForTenant(params: {
   const usage = response.data.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
 
   if (usage.total_tokens > 0) {
-    await storage
-      .deductTokensAndLog(tenant.id, {
-        model,
-        promptTokens: usage.prompt_tokens ?? 0,
-        completionTokens: usage.completion_tokens ?? 0,
-        totalTokens: usage.total_tokens,
-        requestId: response.data.id,
-        purpose,
-      })
-      .catch((err: any) => console.warn(`[aiGateway:${purpose}] Usage tracking failed:`, err.message));
+    await storage.deductTokensAndLog(tenant.id, {
+      model,
+      promptTokens: usage.prompt_tokens ?? 0,
+      completionTokens: usage.completion_tokens ?? 0,
+      totalTokens: usage.total_tokens,
+      requestId: response.data.id,
+      purpose,
+    });
   }
 
   const remainingTokens = getRemainingTokens(tenant) - (usage.total_tokens ?? 0);
