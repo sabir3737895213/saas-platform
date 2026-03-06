@@ -4,7 +4,7 @@ import { parse } from "csv-parse";
 import { Readable } from "stream";
 import { storage } from "@whatsdash/database";
 import { enqueueEmailCampaign } from "../lib/emailQueue.js";
-import { EMAIL_LIMITS } from "../workers/email.worker.js";
+import { EMAIL_LIMITS, getResend } from "../workers/email.worker.js";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -195,6 +195,62 @@ router.get("/campaigns/:id/logs", async (req: Request, res: Response) => {
   }
   const logs = await storage.getEmailLogs(req.params.id);
   res.json(logs);
+});
+
+// ── Health Check ──────────────────────────────────────────────────────────────
+
+router.get("/health", async (_req: Request, res: Response) => {
+  const fromEmailRaw = process.env.RESEND_FROM_EMAIL ?? "";
+  const emailMatch = fromEmailRaw.match(/<([^>]+)>|([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/);
+  const emailPart = emailMatch ? (emailMatch[1] ?? emailMatch[2]) : null;
+
+  let fromEmailMasked: string | null = null;
+  if (emailPart) {
+    const [user, domain] = emailPart.split("@");
+    if (user.length <= 2) {
+      fromEmailMasked = `${user}@${domain}`;
+    } else {
+      fromEmailMasked = `${user[0]}${"*".repeat(user.length - 2)}${user[user.length - 1]}@${domain}`;
+    }
+  }
+
+  res.json({
+    resendConfigured: !!(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+    fromEmailMasked,
+    redisConfigured: !!process.env.REDIS_URL,
+  });
+});
+
+// ── Test Send ─────────────────────────────────────────────────────────────────
+
+router.post("/test-send", async (req: Request, res: Response) => {
+  const tenant = (req as any).tenant;
+  const toEmail: string = tenant.email;
+
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    return res.status(400).json({ error: "RESEND_API_KEY and RESEND_FROM_EMAIL must be configured before sending a test email" });
+  }
+
+  try {
+    const resend = getResend();
+    const { data, error } = await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL,
+      to: toEmail,
+      subject: "WhatsDash — Email Configuration Test",
+      html: `<div style="font-family:sans-serif;max-width:500px;margin:0 auto;padding:24px">
+<h2 style="color:#14b8a6">✅ Your email configuration works!</h2>
+<p>This test email was sent from your <strong>WhatsDash</strong> account to confirm that Resend is correctly configured.</p>
+<p style="color:#888;font-size:13px">You can now send email marketing campaigns to your contacts.</p>
+<hr style="border:none;border-top:1px solid #333;margin:20px 0"/>
+<p style="font-size:12px;color:#888;text-align:center">
+  <a href="{{UNSUBSCRIBE_URL}}" style="color:#888;text-decoration:underline">Unsubscribe</a>
+</p></div>`,
+    });
+    if (error) return res.status(502).json({ error: error.message });
+    res.json({ ok: true, resendId: data?.id, sentTo: toEmail });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ── Stats ─────────────────────────────────────────────────────────────────────

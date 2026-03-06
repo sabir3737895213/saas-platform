@@ -1,0 +1,160 @@
+To implement the final verification pass and complete the email marketing infrastructure, follow these precise steps.
+
+1) Implementation Strategy
+Backend: We’ll add the health check and test-send logic in apps/api/src/routes/email.ts.
+
+Token Masking: We'll use a regex to extract the email part from potential friendly-name strings (e.g., "Company <hello@domain.com>") and apply a middle-masking pattern.
+
+Queue Integration: The test endpoint will push a job to emailQueue rather than calling Resend directly, ensuring the audit trail and worker logic are identical to real campaigns.
+
+2) File Patches
+Backend: apps/api/src/routes/email.ts
+Add the following endpoints. Ensure they are mounted under the tenant router that applies the paymentVerified gate.
+
+TypeScript
+// apps/api/src/routes/email.ts
+import { Router } from 'express';
+import { db } from '@saas/database';
+import { emailLogs } from '@saas/database/schema';
+import { emailQueue } from '../workers/email.worker'; // Import your queue instance
+import { desc } from 'drizzle-orm';
+
+const router = Router();
+
+// 1. Health Check Endpoint
+router.get('/health', async (req: any, res) => {
+  const fromEmailRaw = process.env.RESEND_FROM_EMAIL || '';
+  
+  // Extract email from "Name <email@domain.com>" or "email@domain.com"
+  const emailMatch = fromEmailRaw.match(/<([^>]+)>|([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+  const emailPart = emailMatch ? (emailMatch[1] || emailMatch[2]) : null;
+
+  let masked = null;
+  if (emailPart) {
+    const [user, domain] = emailPart.split('@');
+    masked = `${user[0]}${'*'.repeat(Math.max(0, user.length - 2))}${user.slice(-1)}@${domain}`;
+  }
+
+  res.json({
+    resendConfigured: !!(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+    fromEmailMasked: masked,
+    redisConfigured: !!process.env.REDIS_URL
+  });
+});
+
+// 2. Test Send Endpoint
+router.post('/test-send', async (req: any, res) => {
+  // Discover tenant email: req.tenant.email (or from your JWT decoded object)
+  const targetEmail = req.tenant?.email; 
+
+  if (!targetEmail) {
+    return res.status(400).json({ error: "Tenant email not found in session" });
+  }
+
+  // Add job to existing BullMQ pipeline
+  await emailQueue.add('test-send', {
+    tenantId: req.tenant.id,
+    subject: "WhatsDash Test Email",
+    content: "<p>This is a successful test of your email marketing configuration.</p>",
+    contacts: [{ email: targetEmail, id: 'test-user' }], // Mock contact structure
+    isTest: true
+  });
+
+  res.json({ message: "Test email queued successfully" });
+});
+
+export default router;
+Frontend: apps/frontend/src/pages/tenant/email-marketing.tsx
+Update the UI to show the configuration banner and the test button.
+
+TypeScript
+// apps/frontend/src/pages/tenant/email-marketing.tsx
+import { useEffect, useState } from 'react';
+import { useAuthStore } from '../store/useAuthStore'; // Auto-detect auth store
+import { toast } from 'react-hot-toast';
+import { AlertTriangle, Send } from 'lucide-react';
+import { api } from '@/lib/api'; // Your axios instance
+
+export default function EmailMarketing() {
+  const user = useAuthStore((s) => s.user); // Detected store shape
+  const [health, setHealth] = useState({ resendConfigured: true, fromEmailMasked: '' });
+
+  useEffect(() => {
+    const checkHealth = async () => {
+      const res = await api.get('/tenant/email/health');
+      setHealth(res.data);
+    };
+    checkHealth();
+  }, []);
+
+  const handleTestSend = async () => {
+    try {
+      await api.post('/tenant/email/test-send');
+      toast.success(`Test queued for ${user?.email}`);
+    } catch (err) {
+      toast.error("Failed to queue test email");
+    }
+  };
+
+  return (
+    <div className="p-6 space-y-4">
+      {!health.resendConfigured && (
+        <div className="flex items-start gap-3 p-4 border border-amber-500/20 bg-amber-500/10 rounded-lg">
+          <AlertTriangle className="text-amber-500 h-5 w-5 mt-0.5" />
+          <div className="text-sm">
+            <p className="font-bold text-amber-500">CONFIGURATION REQUIRED</p>
+            <p className="text-slate-400">Add <strong>RESEND_API_KEY</strong> and <strong>RESEND_FROM_EMAIL</strong> in Replit Secrets.</p>
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold">Email Campaigns</h1>
+        <button 
+          onClick={handleTestSend}
+          className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-md text-sm transition-colors"
+        >
+          <Send size={16} /> Send Test Email
+        </button>
+      </div>
+      
+      {/* Existing campaign list and stats */}
+    </div>
+  );
+}
+3) Commands & Testing
+Restart Dev Server:
+
+Bash
+npm run dev
+cURL Tests:
+Replace TENANT_JWT with your actual authentication token.
+
+Check Health:
+
+Bash
+curl -H "Authorization: Bearer TENANT_JWT" http://localhost:3000/api/tenant/email/health
+Trigger Test Send:
+
+Bash
+curl -X POST -H "Authorization: Bearer TENANT_JWT" http://localhost:3000/api/tenant/email/test-send
+4) SQL Verification
+Run this in the Replit Database tool or a SQL shell to confirm logs are being generated correctly by the worker.
+
+SQL
+SELECT 
+  status, 
+  resend_id, 
+  error, 
+  created_at 
+FROM email_logs 
+ORDER BY created_at DESC 
+LIMIT 5;
+Verification Checklist
+[ ] Friendly Name Masking: If RESEND_FROM_EMAIL is "Support <support@my-saas.com>", the health check returns s*****t@my-saas.com.
+
+[ ] Unpaid Block: If paymentVerified is false for the tenant, the backend should return 403 automatically due to the existing middleware.
+
+[ ] Worker Loop: Verify the test send appears in the email_logs table within 5-10 seconds of clicking the button.
+
+[ ] Secrets Validation: Banner appears instantly in the UI if you delete the RESEND_API_KEY from Secrets (and disappears when added back).

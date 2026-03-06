@@ -12,9 +12,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Mail, Upload, Plus, Send, Trash2, BarChart2, Users, FileText, Calendar, CheckCircle, XCircle, Clock,
+  Mail, Upload, Plus, Send, Trash2, BarChart2, Users, FileText, Calendar, CheckCircle, XCircle, Clock, AlertTriangle, FlaskConical,
 } from "lucide-react";
 import type { Tenant } from "@shared/schema";
+
+interface EmailHealth { resendConfigured: boolean; fromEmailMasked: string | null; redisConfigured: boolean }
 
 interface Contact { id: string; email: string; firstName: string | null; lastName: string | null; unsubscribedAt: string | null; createdAt: string | null }
 interface Campaign { id: string; name: string; subject: string; content: string; status: string; scheduledAt: string | null; sentCount: number | null; failedCount: number | null; createdAt: string | null }
@@ -46,6 +48,21 @@ export default function EmailMarketing() {
 
   const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
   const paymentVerified = tenant?.paymentVerified;
+
+  const { data: health } = useQuery<EmailHealth>({
+    queryKey: ["/api/tenant/email/health"],
+    enabled: !!paymentVerified,
+    refetchInterval: 30_000,
+  });
+
+  const testSendMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/tenant/email/test-send"),
+    onSuccess: async (res) => {
+      const d = await res.json();
+      toast({ title: "Test email sent", description: `Delivered to ${d.sentTo} (ID: ${d.resendId})` });
+    },
+    onError: (e: any) => toast({ title: "Test send failed", description: e.message, variant: "destructive" }),
+  });
 
   const { data: stats, isLoading: statsLoading } = useQuery<EmailStats>({
     queryKey: ["/api/tenant/email/stats"],
@@ -131,10 +148,51 @@ export default function EmailMarketing() {
 
   return (
     <div className="p-6 space-y-6 overflow-auto h-full">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Email Marketing</h1>
-        <p className="text-muted-foreground text-sm mt-1">Send targeted email campaigns to your contacts</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Email Marketing</h1>
+          <p className="text-muted-foreground text-sm mt-1">Send targeted email campaigns to your contacts</p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => testSendMutation.mutate()}
+          disabled={testSendMutation.isPending || !health?.resendConfigured}
+          className="shrink-0"
+          data-testid="button-test-send"
+        >
+          <FlaskConical className="w-4 h-4 mr-2" />
+          {testSendMutation.isPending ? "Sending…" : "Send Test Email"}
+        </Button>
       </div>
+
+      {/* Resend config banner */}
+      {health && !health.resendConfigured && (
+        <div
+          className="flex items-start gap-3 p-4 border border-amber-500/20 bg-amber-500/10 rounded-lg"
+          data-testid="banner-resend-unconfigured"
+        >
+          <AlertTriangle className="text-amber-400 h-5 w-5 mt-0.5 shrink-0" />
+          <div className="text-sm">
+            <p className="font-semibold text-amber-400">Email sending is not configured</p>
+            <p className="text-muted-foreground mt-0.5">
+              Add <code className="bg-amber-500/10 px-1 rounded text-amber-300">RESEND_API_KEY</code> and{" "}
+              <code className="bg-amber-500/10 px-1 rounded text-amber-300">RESEND_FROM_EMAIL</code> in your Secrets to enable email delivery.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {health?.resendConfigured && health.fromEmailMasked && (
+        <div
+          className="flex items-center gap-2 px-3 py-2 border border-green-500/20 bg-green-500/10 rounded-lg text-sm text-green-400"
+          data-testid="banner-resend-configured"
+        >
+          <CheckCircle className="w-4 h-4 shrink-0" />
+          Resend configured — sending from <code className="ml-1 font-mono">{health.fromEmailMasked}</code>
+          {health.redisConfigured && <span className="ml-2 text-xs text-muted-foreground">(BullMQ enabled)</span>}
+        </div>
+      )}
 
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
