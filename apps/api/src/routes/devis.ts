@@ -1,9 +1,10 @@
 import { Router, type Request, type Response } from "express";
 import PDFDocument from "pdfkit";
-import { storage } from "@whatsdash/database";
+import { storage, db } from "@whatsdash/database";
 import type { DevisItem } from "@whatsdash/database";
+import { sql as rawSql } from "drizzle-orm";
 import { callOpenRouterForTenant } from "../services/aiGateway.js";
-import { COUNTRY_PROFILES } from "../lib/countryProfiles.js";
+import { COUNTRY_PROFILES } from "../config/countryProfiles.js";
 import { buildAdjustedMatrix, getCityMultiplier, TRADE_BASE_RATES } from "../config/pricingMatrix.js";
 import type { AuthRequest } from "../middleware/tenant.js";
 
@@ -265,7 +266,7 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
 
     const { subtotal, vatAmount, total } = computeTotals(items, vatRate, marginPct);
 
-    const estimateNumber = `EST-${Date.now().toString(36).toUpperCase()}`;
+    const estimateNumber = await storage.allocateEstimateNumber(tenant.id);
 
     const saved = await storage.createDevis({
       tenantId: tenant.id,
@@ -290,6 +291,27 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       tradeTypes: selectedTrades,
       estimateNumber,
     });
+
+    // Populate normalized estimate_items (non-blocking — JSONB items remain authoritative)
+    if (items.length > 0) {
+      const insertValues = items.map((item) => ({
+        devisId: saved.id,
+        title: item.title,
+        description: item.description ?? null,
+        category: item.category,
+        unit: item.unit,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice ?? null,
+        lineTotal: item.unitPrice != null ? +(item.quantity * item.unitPrice).toFixed(2) : null,
+        assumption: item.assumption ?? null,
+      }));
+      db.execute(rawSql`
+        INSERT INTO estimate_items (id, devis_id, title, description, category, unit, quantity, unit_price, line_total, assumption)
+        SELECT gen_random_uuid(), v.devis_id, v.title, v.description, v.category, v.unit, v.quantity, v.unit_price, v.line_total, v.assumption
+        FROM jsonb_to_recordset(${JSON.stringify(insertValues)}::jsonb)
+          AS v(devis_id text, title text, description text, category text, unit text, quantity float, unit_price float, line_total float, assumption text)
+      `).catch((err: any) => console.warn("[estimate_items insert]", err.message));
+    }
 
     res.json(saved);
   } catch (e: any) {

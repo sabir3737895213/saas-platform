@@ -133,6 +133,7 @@ export interface IStorage {
   getAdminEmailStats(): Promise<Array<{ tenantId: string; tenantName: string; sentCount: number }>>;
 
   // ── Devis AI ─────────────────────────────────────────────────────────────────
+  allocateEstimateNumber(tenantId: string): Promise<string>;
   getDevisSettings(tenantId: string): Promise<DevisSettings | undefined>;
   upsertDevisSettings(data: InsertDevisSettings): Promise<DevisSettings>;
   getDevisList(tenantId: string): Promise<Devis[]>;
@@ -618,6 +619,21 @@ export class DrizzleStorage implements IStorage {
   }
 
   // ── Devis AI ─────────────────────────────────────────────────────────────────
+
+  async allocateEstimateNumber(tenantId: string): Promise<string> {
+    const year = new Date().getFullYear();
+    const prefix = `DEV-${year}-`;
+    const result = await db.execute(sql`
+      SELECT COALESCE(
+        MAX(CAST(SPLIT_PART(estimate_number, '-', 3) AS INTEGER)), 0
+      ) + 1 AS next_seq
+      FROM devis
+      WHERE tenant_id = ${tenantId}
+        AND estimate_number LIKE ${prefix + "%"}
+    `);
+    const nextSeq = Number((result.rows[0] as any)?.next_seq ?? 1);
+    return `${prefix}${String(nextSeq).padStart(4, "0")}`;
+  }
 
   async getDevisSettings(tenantId: string) {
     const rows = await db.select().from(devisSettingsTable).where(eq(devisSettingsTable.tenantId, tenantId));
