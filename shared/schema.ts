@@ -24,6 +24,8 @@ export const tenants = pgTable("tenants", {
   paymentVerified: boolean("payment_verified").notNull().default(false),
   tokensUsed: integer("tokens_used").default(0),
   messagesUsed: integer("messages_used").default(0),
+  preferredLocale: text("preferred_locale"),
+  preferredLanguage: text("preferred_language"),
 });
 
 export const businessProfiles = pgTable("business_profiles", {
@@ -87,6 +89,10 @@ export const adminSettings = pgTable("admin_settings", {
   adminEmail: text("admin_email").notNull().unique(),
   defaultModel: text("default_model").notNull().default("openai/gpt-4o-mini"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  providerTokenCostPer1M: text("provider_token_cost_per_1m").default("0.5"),
+  markupPct: text("markup_pct").default("50"),
+  sellTokenPricePer1M: text("sell_token_price_per_1m").default("0.75"),
+  currency: text("currency").default("EUR"),
 });
 
 export const actionTypeEnum = pgEnum("action_type", [

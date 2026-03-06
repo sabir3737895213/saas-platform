@@ -198,3 +198,31 @@ Total     = Subtotal + VAT
 ### AI Usage Tracking
 `usage_logs.purpose` column tracks which feature consumed tokens (`devis_generate`, `whatsapp_reply`, etc.)
 All AI calls route exclusively through `apps/api/src/services/aiGateway.ts` (verified by grep).
+
+## Global i18n
+
+### Languages
+- en (English), fr (Français), es (Español), ar (العربية — RTL)
+- Any locale is accepted via the server; non-listed locales fall back to `en`
+
+### Architecture
+- `apps/frontend/src/lib/i18n.ts` — i18next + react-i18next + LanguageDetector; order: localStorage → navigator
+- `apps/frontend/src/hooks/useLanguage.ts` — RTL handling, `changeLanguage()` wrapper (lightweight, no API calls)
+- `apps/frontend/src/components/layout/header.tsx` — language dropdown calls `PATCH /api/tenant/settings/locale` on change; `useEffect` syncs DB preference on tenant load
+- `tenants.preferredLocale` / `tenants.preferredLanguage` — additive columns storing user's persisted choice
+- Backend: `PATCH /api/tenant/settings/locale { locale: "fr-FR" }` → derives `preferredLanguage = "fr"`, saves both
+
+### RTL
+Setting Arabic (`ar`) triggers `document.documentElement.setAttribute("dir", "rtl")` — affects the whole layout via Tailwind `rtl:` variants and `ms-/me-/ps-/pe-` logical properties.
+
+## Token Pricing / Reselling
+
+### Admin Settings
+- `admin_settings` table extended: `providerTokenCostPer1M`, `markupPct`, `sellTokenPricePer1M`, `currency`
+- `GET /api/admin/settings` — returns platform settings (no adminEmail)
+- `PATCH /api/admin/settings` — updates model, costs, markup, currency; auto-derives sell price; writes `UPDATE_SETTINGS` audit log
+- Admin UI: `/admin/settings` page with live derived sell-price preview
+
+### Tenant Billing Summary
+- `GET /api/tenant/billing/usage-summary` — read-only endpoint computing `estimatedCost = tokensUsed × (sellTokenPricePer1M / 1_000_000)`; does NOT modify ledger
+- Tenant UI: `/billing` page shows AI Token Usage card with progress bar, remaining tokens, estimated cost

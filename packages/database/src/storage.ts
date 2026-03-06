@@ -103,7 +103,8 @@ export interface IStorage {
   }): Promise<void>;
 
   getAuditLogs(limit?: number): Promise<any[]>;
-  getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string } | undefined>;
+  getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string; providerTokenCostPer1M: string | null; markupPct: string | null; sellTokenPricePer1M: string | null; currency: string | null } | undefined>;
+  updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string }): Promise<void>;
 
   getTenantContext(tenantId: string): Promise<{
     tenant: Tenant | undefined;
@@ -471,7 +472,26 @@ export class DrizzleStorage implements IStorage {
 
   async getAdminSettings() {
     const rows = await db.select().from(adminSettings).where(eq(adminSettings.id, 1));
-    return rows[0] as { id: number; defaultModel: string; adminEmail: string } | undefined;
+    return rows[0] as { id: number; defaultModel: string; adminEmail: string; providerTokenCostPer1M: string | null; markupPct: string | null; sellTokenPricePer1M: string | null; currency: string | null } | undefined;
+  }
+
+  async updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string }) {
+    const updates: Record<string, any> = {};
+    if (data.defaultModel !== undefined) updates.defaultModel = data.defaultModel;
+    if (data.providerTokenCostPer1M !== undefined) updates.providerTokenCostPer1M = data.providerTokenCostPer1M;
+    if (data.markupPct !== undefined) {
+      updates.markupPct = data.markupPct;
+      const cost = parseFloat(data.providerTokenCostPer1M ?? "0");
+      const markup = parseFloat(data.markupPct);
+      const sell = cost > 0 ? (cost * (1 + markup / 100)).toFixed(4) : updates.sellTokenPricePer1M;
+      if (sell) updates.sellTokenPricePer1M = sell;
+    }
+    if (data.sellTokenPricePer1M !== undefined) updates.sellTokenPricePer1M = data.sellTokenPricePer1M;
+    if (data.currency !== undefined) updates.currency = data.currency;
+    if (Object.keys(updates).length > 0) {
+      updates.updatedAt = new Date();
+      await db.update(adminSettings).set(updates).where(eq(adminSettings.id, 1));
+    }
   }
 
   async getTenantContext(tenantId: string) {

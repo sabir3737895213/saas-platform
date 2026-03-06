@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
 import { Globe, LogOut, User, ChevronDown, Bell, Zap, Building2, CreditCard, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,7 +10,7 @@ import {
 import { useLanguage } from "@/hooks/useLanguage";
 import { useAuthStore } from "@/store/auth";
 import { useQuery } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { adminApiClient } from "@/services/api-client";
 import type { Tenant } from "@shared/schema";
 
@@ -36,6 +37,26 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
     queryFn: () => adminApiClient.get("/api/admin/me").then((r) => r.json()),
     enabled: adminMode && store.isAdmin(),
   });
+
+  // Sync server-persisted locale to i18n on first tenant load
+  useEffect(() => {
+    if (adminMode || !tenant) return;
+    const serverLang = (tenant.preferredLanguage ?? tenant.preferredLocale?.split("-")[0]) as string | undefined | null;
+    if (!serverLang) return;
+    const localLang = localStorage.getItem("whatsdash-lang");
+    if (localLang !== serverLang) {
+      changeLanguage(serverLang);
+    }
+  }, [tenant?.preferredLocale, tenant?.preferredLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleChangeLanguage = (lang: string) => {
+    changeLanguage(lang);
+    if (!adminMode && tenant) {
+      apiRequest("PATCH", "/api/tenant/settings/locale", { locale: lang })
+        .then(() => queryClient.invalidateQueries({ queryKey: ["/api/tenant"] }))
+        .catch(() => {});
+    }
+  };
 
   const displayName = adminMode ? "Admin" : (tenant?.name ?? store.user?.name ?? "User");
   const initials = displayName.charAt(0).toUpperCase();
@@ -136,7 +157,7 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
           {languages.map((lang) => (
             <DropdownMenuItem
               key={lang.code}
-              onClick={() => changeLanguage(lang.code)}
+              onClick={() => handleChangeLanguage(lang.code)}
               className={`gap-2 cursor-pointer ${language === lang.code ? "font-semibold text-primary" : ""}`}
               data-testid={`lang-option-${lang.code}`}
             >

@@ -3,9 +3,21 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CreditCard, Zap, CheckCircle, ArrowRight } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { CreditCard, Zap, CheckCircle, ArrowRight, BarChart3, Info } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { Tenant } from "@shared/schema";
+
+interface UsageSummary {
+  plan: string;
+  tokensUsed: number;
+  planLimit: number;
+  remainingTokens: number;
+  estimatedCost: number;
+  currency: string;
+  sellTokenPricePer1M: number;
+  note: string;
+}
 
 const PLANS = [
   {
@@ -30,14 +42,76 @@ const PLANS = [
 export default function Billing() {
   const navigate = useNavigate();
   const { data: tenant, isLoading } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
+  const { data: usage, isLoading: usageLoading } = useQuery<UsageSummary>({
+    queryKey: ["/api/tenant/billing/usage-summary"],
+  });
   const currentPlan = tenant?.plan ?? "PRO";
+  const usagePct = usage ? Math.min(100, Math.round((usage.tokensUsed / usage.planLimit) * 100)) : 0;
 
   return (
     <div className="p-6 space-y-6 overflow-auto h-full max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Billing</h1>
-        <p className="text-muted-foreground text-sm mt-1">Manage your subscription and payment details</p>
+        <h1 className="text-2xl font-bold tracking-tight">Billing & Usage</h1>
+        <p className="text-muted-foreground text-sm mt-1">Manage your subscription and monitor AI token consumption</p>
       </div>
+
+      {/* AI Token Usage Summary */}
+      <Card className="rounded-xl border-border/60" data-testid="card-usage-summary">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-primary" /> AI Token Usage
+          </CardTitle>
+          <CardDescription className="text-xs">Current billing period consumption</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {usageLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-2 w-full" />
+            </div>
+          ) : usage ? (
+            <>
+              <div className="flex items-end justify-between">
+                <div>
+                  <span className="text-2xl font-bold" data-testid="text-tokens-used">
+                    {usage.tokensUsed.toLocaleString()}
+                  </span>
+                  <span className="text-muted-foreground text-sm ms-1.5">
+                    / {usage.planLimit.toLocaleString()} tokens
+                  </span>
+                </div>
+                <Badge
+                  className={`text-xs ${usagePct >= 90 ? "bg-destructive/15 text-destructive border-destructive/20" : "bg-primary/15 text-primary border-primary/20"}`}
+                  data-testid="badge-usage-pct"
+                >
+                  {usagePct}% used
+                </Badge>
+              </div>
+              <Progress value={usagePct} className="h-2" data-testid="progress-tokens" />
+              <div className="grid grid-cols-2 gap-4 pt-1">
+                <div className="rounded-lg bg-muted/30 border border-border/40 p-3">
+                  <p className="text-xs text-muted-foreground">Remaining Tokens</p>
+                  <p className="text-lg font-semibold mt-0.5" data-testid="text-tokens-remaining">
+                    {usage.remainingTokens.toLocaleString()}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-muted/30 border border-border/40 p-3">
+                  <p className="text-xs text-muted-foreground">Estimated Cost</p>
+                  <p className="text-lg font-semibold mt-0.5" data-testid="text-estimated-cost">
+                    {usage.estimatedCost.toFixed(4)} {usage.currency}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-1.5 text-xs text-muted-foreground pt-1">
+                <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                <span>{usage.note}</span>
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">Usage data unavailable.</p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Current plan */}
       <Card className="rounded-xl border-border/60">

@@ -1,8 +1,10 @@
 import { Router, type Response } from "express";
 import axios from "axios";
+import { z } from "zod";
 import { storage } from "@whatsdash/database";
 import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGateway.js";
 import { getRemainingTokens } from "../services/limits.js";
+import { PLAN_LIMITS } from "../config/limits.js";
 import { enqueueCampaign } from "@whatsdash/campaign";
 import type { AuthRequest } from "../middleware/tenant.js";
 
@@ -251,6 +253,55 @@ router.post("/ai/test", async (req: AuthRequest, res: Response) => {
     console.error("[AI Test] Error:", e.message);
     const status = e.response?.status ?? 500;
     res.status(status).json({ error: e.response?.data?.error?.message ?? e.message });
+  }
+});
+
+// ── Locale / i18n preference ────────────────────────────────────────────────
+router.patch("/settings/locale", async (req: AuthRequest, res: Response) => {
+  try {
+    const { locale } = z.object({
+      locale: z.string().min(2).max(10),
+    }).parse(req.body);
+
+    const lang = locale.split("-")[0].toLowerCase();
+    await storage.updateTenant(req.tenant!.id, {
+      preferredLocale: locale,
+      preferredLanguage: lang,
+    } as any);
+
+    res.json({ ok: true, preferredLocale: locale, preferredLanguage: lang });
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// ── Token usage billing summary ─────────────────────────────────────────────
+router.get("/billing/usage-summary", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenant = req.tenant!;
+    const adminSettings = await storage.getAdminSettings();
+    const plan = tenant.plan ?? "FREE";
+    const tokensUsed = tenant.tokensUsed ?? 0;
+    const planLimit = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS] ?? PLAN_LIMITS.FREE;
+    const remainingTokens = Math.max(0, planLimit - tokensUsed);
+
+    const sellPricePer1M = parseFloat(adminSettings?.sellTokenPricePer1M ?? "0.75");
+    const currency = adminSettings?.currency ?? "EUR";
+    const estimatedCost = +(tokensUsed * (sellPricePer1M / 1_000_000)).toFixed(4);
+
+    res.json({
+      plan,
+      tokensUsed,
+      planLimit,
+      remainingTokens,
+      estimatedCost,
+      currency,
+      sellTokenPricePer1M: sellPricePer1M,
+      note: "Indicative cost. Final invoice will be issued separately.",
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
   }
 });
 

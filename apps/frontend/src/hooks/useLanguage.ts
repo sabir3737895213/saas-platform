@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useEffect } from "react";
+import { useEffect, useCallback } from "react";
 
 const RTL_LANGS = ["ar"];
 
@@ -12,10 +12,10 @@ export function useLanguage() {
     document.documentElement.setAttribute("lang", i18n.language);
   }, [i18n.language]);
 
-  const changeLanguage = (lang: string) => {
+  const changeLanguage = useCallback((lang: string) => {
     i18n.changeLanguage(lang);
     localStorage.setItem("whatsdash-lang", lang);
-  };
+  }, [i18n]);
 
   return {
     language: i18n.language,

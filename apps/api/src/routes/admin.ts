@@ -152,4 +152,41 @@ router.get("/email/stats", adminMiddleware(), async (_req: AdminRequest, res: Re
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// ── Admin Platform Settings ─────────────────────────────────────────────────
+router.get("/settings", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try {
+    const s = await storage.getAdminSettings();
+    if (!s) return res.status(404).json({ error: "No admin settings found" });
+    const { adminEmail: _ae, ...safe } = s as any;
+    res.json(safe);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/settings", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const body = z.object({
+      defaultModel: z.string().min(1).optional(),
+      providerTokenCostPer1M: z.string().optional(),
+      markupPct: z.string().optional(),
+      sellTokenPricePer1M: z.string().optional(),
+      currency: z.string().length(3).optional(),
+    }).parse(req.body);
+
+    await storage.updateAdminSettings(body);
+
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: "UPDATE_SETTINGS",
+      note: `Platform settings updated: ${Object.keys(body).join(", ")}`,
+    });
+
+    const updated = await storage.getAdminSettings();
+    const { adminEmail: _ae, ...safe } = updated as any;
+    res.json(safe);
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
 export default router;

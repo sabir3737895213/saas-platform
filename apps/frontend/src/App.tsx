@@ -34,6 +34,7 @@ import AdminDashboard from "@/pages/admin/admin-dashboard";
 import TenantsList from "@/pages/admin/tenants-list";
 import GlobalCampaigns from "@/pages/admin/global-campaigns";
 import AuditLogs from "@/pages/admin/audit-logs";
+import AdminSettingsPage from "@/pages/admin/admin-settings";
 import EmailMarketing from "@/pages/tenant/email-marketing";
 import DevisAI from "@/pages/tenant/devis";
 import DevisBuilder from "@/pages/tenant/devis-builder";
@@ -116,6 +117,7 @@ function AdminLayout() {
               <Route path="tenants"    element={<AdminRoute><TenantsList /></AdminRoute>} />
               <Route path="campaigns"  element={<AdminRoute><GlobalCampaigns /></AdminRoute>} />
               <Route path="audit-logs" element={<AdminRoute><AuditLogs /></AdminRoute>} />
+              <Route path="settings"   element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
               <Route path="*"          element={<NotFound />} />
             </Routes>
           </main>

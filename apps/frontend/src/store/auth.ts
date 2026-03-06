@@ -9,6 +9,8 @@ export interface AuthUser {
   paymentVerified: boolean;
   messagesUsed: number;
   tokensUsed: number;
+  preferredLocale?: string | null;
+  preferredLanguage?: string | null;
 }
 
 interface AuthState {
