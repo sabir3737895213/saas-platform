@@ -147,4 +147,9 @@ router.get("/campaigns", adminMiddleware(), async (_req: AdminRequest, res: Resp
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+router.get("/email/stats", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try { res.json(await storage.getAdminEmailStats()); }
+  catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 export default router;

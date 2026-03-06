@@ -1,0 +1,150 @@
+As a Senior SaaS Architect, I have designed the integration of the Email Marketing MVP into your existing Turborepo structure. By leveraging Resend for delivery and BullMQ for reliable, asynchronous processing, we ensure the platform remains performant even during large bulk sends.
+
+1) What I Detected (Architectural Assumptions)
+Schema Location: shared/schema.ts (Drizzle source of truth).
+
+Auth Store: Zustand in apps/frontend/src/store/useAuthStore.ts (using user.id as tenantId).
+
+Tenant Gating: Middleware checks paymentVerified === true before allowing access to /api/tenant/email/*.
+
+Queue Management: Redis connection details in process.env.REDIS_URL.
+
+2) The Replit Agent Prompt
+Copy and paste the following block into your Replit Agent:
+
+Act as a Senior Full-Stack Engineer. Implement a Multi-Tenant Email Marketing MVP (Phase 1) using Drizzle ORM, BullMQ, and Resend.
+
+CRITICAL: NO PRISMA. Use Drizzle exclusively. paymentVerified must remain a boolean.
+
+STEP 1: Schema Updates
+Update shared/schema.ts (or your detected Drizzle schema file) to add:
+
+contacts table: id, tenantId, email (unique per tenant), firstName, lastName, createdAt.
+
+email_campaigns table: id, tenantId, name, subject, content (HTML/Text), status (DRAFT, QUEUED, SENT, SCHEDULED), scheduledAt, createdAt.
+
+email_logs table: id, tenantId, campaignId, contactId, status (SENT, FAILED), resendId, error, createdAt.
+
+Run npx drizzle-kit push to apply changes non-interactively.
+
+STEP 2: BullMQ Worker (apps/api/src/workers/email.worker.ts)
+Create a BullMQ worker to process email jobs:
+
+Use Resend (API Key from process.env.RESEND_API_KEY).
+
+Process jobs from emailQueue.
+
+For each recipient: Send email via Resend, then log the result in email_logs.
+
+Implement a 1-second delay between sends per tenant to avoid provider rate limits.
+
+STEP 3: Tenant API Endpoints (apps/api/src/routes/tenant/email.routes.ts)
+Protect all routes with tenantMiddleware + paymentVerified check.
+
+POST /contacts/import: Handle CSV upload (multipart), parse emails, deduplicate against existing contacts for that tenantId.
+
+POST /campaigns: Create a campaign.
+
+POST /campaigns/:id/send:
+
+Fetch all contacts for tenant.
+
+Add a "bulk send" job to BullMQ containing the campaign details and recipient list.
+
+Update campaign status to QUEUED.
+
+GET /campaigns/:id/logs: Return the email_logs for a specific campaign.
+
+STEP 4: Frontend UI (apps/frontend/src/pages/tenant/EmailMarketing/)
+Use shadcn/ui and Lucide icons in dark mode:
+
+Contacts View: A table showing imported contacts and a "Upload CSV" button/modal.
+
+Campaign Builder: A clean form for Subject and a Rich Text/HTML textarea.
+
+Campaign List: Show status (Sent/Draft) and a "Send Now" button.
+
+Analytics View: A simple list of logs showing who received the email and any failures.
+
+STEP 5: Admin Overview (apps/api/src/routes/admin/email.routes.ts)
+GET /api/admin/email/stats: Aggregate totals (Total emails sent globally, per tenant breakdown).
+
+Secrets to use: RESEND_API_KEY, RESEND_FROM_EMAIL, REDIS_URL.
+
+3) File Implementation Details (Backend Logic)
+The BullMQ Logic (apps/api/src/lib/queue.ts):
+
+TypeScript
+import { Queue, Worker } from 'bullmq';
+import { Resend } from 'resend';
+import { db } from '@saas/database';
+import { emailLogs, emailCampaigns } from '@saas/database/schema';
+import { eq } from 'drizzle-orm';
+
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+export const emailQueue = new Queue('emailQueue', {
+  connection: { url: process.env.REDIS_URL }
+});
+
+export const emailWorker = new Worker('emailQueue', async (job) => {
+  const { tenantId, campaignId, contacts, subject, content } = job.data;
+
+  for (const contact of contacts) {
+    try {
+      const { data, error } = await resend.emails.send({
+        from: process.env.RESEND_FROM_EMAIL!,
+        to: contact.email,
+        subject: subject,
+        html: content,
+      });
+
+      await db.insert(emailLogs).values({
+        tenantId,
+        campaignId,
+        contactId: contact.id,
+        status: error ? 'FAILED' : 'SENT',
+        resendId: data?.id,
+        error: error?.message,
+      });
+    } catch (err: any) {
+      await db.insert(emailLogs).values({
+        tenantId,
+        campaignId,
+        contactId: contact.id,
+        status: 'FAILED',
+        error: err.message,
+      });
+    }
+  }
+  
+  await db.update(emailCampaigns)
+    .set({ status: 'SENT' })
+    .where(eq(emailCampaigns.id, campaignId));
+}, { connection: { url: process.env.REDIS_URL } });
+4) Verification & QA Checklist
+1. Manual Test Steps:
+
+[ ] Register a tenant and verify paymentVerified is false. Attempt to hit /api/tenant/email/campaigns. Expected: 403.
+
+[ ] Set paymentVerified = true in DB.
+
+[ ] Upload a CSV with 3 contacts. Check contacts table.
+
+[ ] Create a Campaign and click "Send".
+
+[ ] Check BullMQ dashboard (if installed) or email_logs table.
+
+2. cURL for CSV Import:
+
+Bash
+curl -X POST http://localhost:3000/api/tenant/email/contacts/import \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -F "file=@contacts.csv"
+3. SQL Verification (Check Delivery):
+
+SQL
+SELECT tenant_id, status, count(*) 
+FROM email_logs 
+GROUP BY tenant_id, status 
+ORDER BY count(*) DESC;

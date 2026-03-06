@@ -27,12 +27,16 @@ A full-stack SaaS dashboard for managing a WhatsApp-powered business: conversati
 | `JWT_SECRET` | Yes | Already configured in `.replit` userenv |
 | `OPENROUTER_API_KEY` | Optional | Enables AI auto-replies; falls back to placeholder |
 | `OPENROUTER_MODEL` | Optional | Default: `openai/gpt-4o-mini` |
-| `REDIS_URL` | Optional | Enables BullMQ campaigns; falls back to in-process |
+| `REDIS_URL` | Optional | Enables BullMQ campaigns/emails; falls back to in-process |
 | `API_PORT` | Optional | Default: `3000` |
 | `STRIPE_SECRET_KEY` | Optional | Real Stripe payments |
 | `STRIPE_WEBHOOK_SECRET` | Optional | Stripe webhook signature verification |
 | `ADMIN_EMAIL` | Optional | Default: `admin@whatsdash.com` |
 | `ADMIN_PASSWORD` | Optional | Default: `admin1234` |
+| `RESEND_API_KEY` | Required for emails | Resend.com API key — obtain at resend.com/api-keys |
+| `RESEND_FROM_EMAIL` | Required for emails | Verified sender address (e.g. `noreply@yourdomain.com`) |
+| `WORKER_SECRET` | Yes | 64-char hex shared secret between SaaS and WhatsApp worker |
+| `WORKER_BASE_URL` | Optional | VPS URL of the WhatsApp worker (e.g. `http://1.2.3.4:4000`) |
 
 ## Authentication
 - **Tenant JWT**: `{ tenantId }` — 7-day expiry, stored in `localStorage["whatsdash_token"]`
@@ -93,8 +97,14 @@ To enable: provide `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` as environmen
 - `conversations` — WhatsApp threads (tenant + customer, createdAt)
 - `messages` — Individual messages (sender: BOT/USER, createdAt)
 - `whatsapp_sessions` — Baileys auth state per tenant; multiple sessions allowed (stateData JSON only — no connected/phone columns)
-- `campaigns` — Broadcast campaigns (name, status: PENDING/RUNNING/COMPLETED, tasks, completed — no message/timestamp columns)
+- `campaigns` — WhatsApp broadcast campaigns (name, status: PENDING/RUNNING/COMPLETED, tasks, completed)
 - `admins` — Admin accounts
+- `contacts` — Email marketing contacts (tenantId, email unique per tenant, firstName, lastName, unsubscribedAt)
+- `email_campaigns` — Email campaigns (tenantId, name, subject, content HTML, status: DRAFT/QUEUED/SENT/SCHEDULED/FAILED, scheduledAt, sentCount, failedCount)
+- `email_logs` — Per-recipient delivery logs (tenantId, campaignId, contactId, email, status: SENT/FAILED, resendId, error)
+- `usage_logs` — AI token usage per tenant
+- `admin_audit_logs` — Admin action log
+- `admin_settings` — Global defaults (defaultModel, adminEmail)
 
 ## Auth/Access Gate
 - Dashboard access gated by `paymentVerified = true` (replaces former `PENDING_PAYMENT` status)

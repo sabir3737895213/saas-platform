@@ -75,6 +75,45 @@ export interface Admin {
   role: "SUPERADMIN" | null;
 }
 
+export interface Contact {
+  id: string;
+  tenantId: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  unsubscribedAt: Date | null;
+  createdAt: Date | null;
+}
+
+export interface EmailCampaign {
+  id: string;
+  tenantId: string;
+  name: string;
+  subject: string;
+  content: string;
+  status: string;
+  scheduledAt: Date | null;
+  sentCount: number | null;
+  failedCount: number | null;
+  createdAt: Date | null;
+}
+
+export interface EmailLog {
+  id: string;
+  tenantId: string;
+  campaignId: string;
+  contactId: string | null;
+  email: string;
+  status: string;
+  resendId: string | null;
+  error: string | null;
+  createdAt: Date | null;
+}
+
+export type InsertContact = Omit<Contact, "id" | "createdAt">;
+export type InsertEmailCampaign = Omit<EmailCampaign, "id" | "createdAt" | "sentCount" | "failedCount">;
+export type InsertEmailLog = Omit<EmailLog, "id" | "createdAt">;
+
 // Insert types
 export type InsertTenant = Omit<Tenant, "id">;
 export type InsertBusinessProfile = Omit<BusinessProfile, "id">;

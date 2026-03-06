@@ -1,8 +1,9 @@
-import { db, eq, desc, sql } from "./client.js";
+import { db, eq, desc, sql, and, gte, isNull, or, isNotNull } from "./client.js";
 import {
   admins, tenants, businessProfiles, products, customers,
   conversations, messages, whatsappSessions, campaigns,
   usageLogs, adminAuditLogs, adminSettings,
+  contacts, emailCampaigns, emailLogs,
 } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
@@ -13,6 +14,9 @@ import type {
   Conversation, InsertConversation,
   Message, InsertMessage,
   WhatsAppSession, Campaign, InsertCampaign,
+  Contact, InsertContact,
+  EmailCampaign, InsertEmailCampaign,
+  EmailLog, InsertEmailLog,
 } from "./types.js";
 
 export interface IStorage {
@@ -95,6 +99,26 @@ export interface IStorage {
 
   getAuditLogs(limit?: number): Promise<any[]>;
   getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string } | undefined>;
+
+  // ── Email Marketing ──────────────────────────────────────────────────────────
+  getContacts(tenantId: string): Promise<Contact[]>;
+  getContact(id: string): Promise<Contact | undefined>;
+  upsertContacts(tenantId: string, rows: Array<{ email: string; firstName?: string; lastName?: string }>): Promise<{ imported: number; skipped: number }>;
+  deleteContact(id: string): Promise<void>;
+
+  getEmailCampaigns(tenantId: string): Promise<EmailCampaign[]>;
+  getEmailCampaign(id: string): Promise<EmailCampaign | undefined>;
+  createEmailCampaign(data: InsertEmailCampaign): Promise<EmailCampaign>;
+  updateEmailCampaign(id: string, data: Partial<EmailCampaign>): Promise<EmailCampaign>;
+  deleteEmailCampaign(id: string): Promise<void>;
+
+  createEmailLog(data: InsertEmailLog): Promise<EmailLog>;
+  getEmailLogs(campaignId: string): Promise<EmailLog[]>;
+
+  getEmailStats(tenantId: string): Promise<{ totalContacts: number; emailsSentThisMonth: number; campaignCount: number }>;
+  getPendingScheduledCampaigns(): Promise<EmailCampaign[]>;
+
+  getAdminEmailStats(): Promise<Array<{ tenantId: string; tenantName: string; sentCount: number }>>;
 }
 
 function firstOrUndef<T>(rows: T[]): T | undefined {
@@ -424,6 +448,141 @@ export class DrizzleStorage implements IStorage {
   async getAdminSettings() {
     const rows = await db.select().from(adminSettings).where(eq(adminSettings.id, 1));
     return rows[0] as { id: number; defaultModel: string; adminEmail: string } | undefined;
+  }
+
+  // ── Email Marketing ──────────────────────────────────────────────────────────
+
+  async getContacts(tenantId: string) {
+    return db.select().from(contacts).where(eq(contacts.tenantId, tenantId)).orderBy(desc(contacts.createdAt)) as Promise<Contact[]>;
+  }
+
+  async getContact(id: string) {
+    const rows = await db.select().from(contacts).where(eq(contacts.id, id));
+    return firstOrUndef(rows) as Contact | undefined;
+  }
+
+  async upsertContacts(tenantId: string, rows: Array<{ email: string; firstName?: string; lastName?: string }>) {
+    const existing = await db.select({ email: contacts.email }).from(contacts).where(eq(contacts.tenantId, tenantId));
+    const existingEmails = new Set(existing.map((r) => r.email.toLowerCase()));
+    const seen = new Set<string>();
+    const toInsert: Array<{ email: string; firstName?: string; lastName?: string }> = [];
+    for (const r of rows) {
+      const e = r.email.toLowerCase();
+      if (!existingEmails.has(e) && !seen.has(e)) {
+        seen.add(e);
+        toInsert.push(r);
+      }
+    }
+    if (toInsert.length > 0) {
+      await db.insert(contacts).values(
+        toInsert.map((r) => ({
+          tenantId,
+          email: r.email.toLowerCase(),
+          firstName: r.firstName ?? null,
+          lastName: r.lastName ?? null,
+        }))
+      );
+    }
+    return { imported: toInsert.length, skipped: rows.length - toInsert.length };
+  }
+
+  async deleteContact(id: string) {
+    await db.delete(contacts).where(eq(contacts.id, id));
+  }
+
+  async getEmailCampaigns(tenantId: string) {
+    return db.select().from(emailCampaigns).where(eq(emailCampaigns.tenantId, tenantId)).orderBy(desc(emailCampaigns.createdAt)) as Promise<EmailCampaign[]>;
+  }
+
+  async getEmailCampaign(id: string) {
+    const rows = await db.select().from(emailCampaigns).where(eq(emailCampaigns.id, id));
+    return firstOrUndef(rows) as EmailCampaign | undefined;
+  }
+
+  async createEmailCampaign(data: InsertEmailCampaign) {
+    const rows = await db.insert(emailCampaigns).values(data as any).returning();
+    return rows[0] as EmailCampaign;
+  }
+
+  async updateEmailCampaign(id: string, data: Partial<EmailCampaign>) {
+    const rows = await db.update(emailCampaigns).set(data as any).where(eq(emailCampaigns.id, id)).returning();
+    return rows[0] as EmailCampaign;
+  }
+
+  async deleteEmailCampaign(id: string) {
+    await db.delete(emailCampaigns).where(eq(emailCampaigns.id, id));
+  }
+
+  async createEmailLog(data: InsertEmailLog) {
+    const rows = await db.insert(emailLogs).values(data as any).returning();
+    return rows[0] as EmailLog;
+  }
+
+  async getEmailLogs(campaignId: string) {
+    return db.select().from(emailLogs).where(eq(emailLogs.campaignId, campaignId)).orderBy(desc(emailLogs.createdAt)) as Promise<EmailLog[]>;
+  }
+
+  async getEmailStats(tenantId: string) {
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
+    const [contactCount] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(contacts)
+      .where(and(eq(contacts.tenantId, tenantId), isNull(contacts.unsubscribedAt)));
+
+    const [sentCount] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(emailLogs)
+      .where(
+        and(
+          eq(emailLogs.tenantId, tenantId),
+          eq(emailLogs.status, "SENT"),
+          gte(emailLogs.createdAt, startOfMonth)
+        )
+      );
+
+    const [campCount] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(emailCampaigns)
+      .where(eq(emailCampaigns.tenantId, tenantId));
+
+    return {
+      totalContacts: contactCount?.count ?? 0,
+      emailsSentThisMonth: sentCount?.count ?? 0,
+      campaignCount: campCount?.count ?? 0,
+    };
+  }
+
+  async getPendingScheduledCampaigns() {
+    return db
+      .select()
+      .from(emailCampaigns)
+      .where(
+        and(
+          eq(emailCampaigns.status, "SCHEDULED"),
+          sql`scheduled_at <= NOW()`
+        )
+      ) as Promise<EmailCampaign[]>;
+  }
+
+  async getAdminEmailStats() {
+    const rows = await db
+      .select({
+        tenantId: emailLogs.tenantId,
+        tenantName: tenants.name,
+        sentCount: sql<number>`count(*)::int`,
+      })
+      .from(emailLogs)
+      .leftJoin(tenants, eq(emailLogs.tenantId, tenants.id))
+      .where(eq(emailLogs.status, "SENT"))
+      .groupBy(emailLogs.tenantId, tenants.name);
+    return rows.map((r) => ({
+      tenantId: r.tenantId,
+      tenantName: r.tenantName ?? "Unknown",
+      sentCount: r.sentCount,
+    }));
   }
 }
 

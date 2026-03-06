@@ -6,9 +6,12 @@ import tenantRouter from "./routes/tenant.js";
 import adminRouter from "./routes/admin.js";
 import webhookRouter from "./routes/webhooks.js";
 import workerRouter from "./routes/worker.js";
+import emailRouter from "./routes/email.js";
 import { tenantMiddleware, jwtOnly, type AuthRequest } from "./middleware/tenant.js";
 import { storage } from "@whatsdash/database";
 import { startCampaignWorker } from "@whatsdash/campaign";
+import { startEmailWorker } from "./workers/email.worker.js";
+import { enqueueEmailCampaign } from "./lib/emailQueue.js";
 
 const app = express();
 const httpServer = createServer(app);
@@ -51,6 +54,9 @@ app.use("/api/tenant", tenantMiddleware(), tenantRouter);
 // ── Admin routes ───────────────────────────────────────────────────────────────
 app.use("/api/admin", adminRouter);
 
+// ── Email Marketing (tenant-gated) ────────────────────────────────────────────
+app.use("/api/tenant/email", tenantMiddleware(), emailRouter);
+
 // ── WhatsApp Worker webhook (no tenantMiddleware — uses x-worker-secret) ───────
 app.use("/api/worker", workerRouter);
 
@@ -68,7 +74,34 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 httpServer.listen({ port: API_PORT, host: "0.0.0.0" }, async () => {
   console.log(`🚀 API running on port ${API_PORT}`);
   console.log(`🔒 Multi-Tenant Environment Active`);
-  await startCampaignWorker(); // no-op if REDIS_URL not set
+  await startCampaignWorker();
+  await startEmailWorker();
+
+  // ── Scheduled email campaign fallback (runs every 60s for no-Redis envs) ───
+  setInterval(async () => {
+    try {
+      const pending = await storage.getPendingScheduledCampaigns();
+      for (const campaign of pending) {
+        const contacts = await storage.getContacts(campaign.tenantId);
+        const active = contacts.filter((c) => !c.unsubscribedAt);
+        if (!active.length) {
+          await storage.updateEmailCampaign(campaign.id, { status: "FAILED" });
+          continue;
+        }
+        await storage.updateEmailCampaign(campaign.id, { status: "QUEUED" });
+        await enqueueEmailCampaign({
+          tenantId: campaign.tenantId,
+          campaignId: campaign.id,
+          contacts: active.map((c) => ({ id: c.id, email: c.email, firstName: c.firstName, lastName: c.lastName })),
+          subject: campaign.subject,
+          content: campaign.content,
+          fromEmail: process.env.RESEND_FROM_EMAIL ?? "noreply@whatsdash.app",
+        });
+      }
+    } catch (err: any) {
+      console.error("[Scheduler] Error checking scheduled campaigns:", err.message);
+    }
+  }, 60_000);
 });
 
 export default app;
