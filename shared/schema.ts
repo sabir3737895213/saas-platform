@@ -188,6 +188,33 @@ export type InsertEmailCampaign = z.infer<typeof insertEmailCampaignSchema>;
 export type EmailLog = typeof emailLogs.$inferSelect;
 export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
 
+// ── Devis AI (Construction Estimates) ─────────────────────────────────────────
+export const devis = pgTable("devis", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  countryCode: varchar("country_code", { length: 4 }).notNull().default("FR"),
+  currency: varchar("currency", { length: 3 }).notNull().default("EUR"),
+  language: varchar("language", { length: 5 }).notNull().default("FR"),
+  vatRate: real("vat_rate").notNull().default(20),
+  items: jsonb("items").notNull().default([]),
+  globalAssumptions: jsonb("global_assumptions").notNull().default([]),
+  clientQuestions: jsonb("client_questions").notNull().default([]),
+  exclusions: jsonb("exclusions").notNull().default([]),
+  pricingNotes: text("pricing_notes"),
+  subtotal: real("subtotal"),
+  vatAmount: real("vat_amount"),
+  total: real("total"),
+  userRequest: jsonb("user_request"),
+  status: text("status").notNull().default("DRAFT"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertDevisSchema = createInsertSchema(devis).omit({ id: true, createdAt: true, updatedAt: true });
+export type Devis = typeof devis.$inferSelect;
+export type InsertDevis = z.infer<typeof insertDevisSchema>;
+
 // Legacy compat
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

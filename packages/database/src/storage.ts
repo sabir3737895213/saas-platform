@@ -4,6 +4,7 @@ import {
   conversations, messages, whatsappSessions, campaigns,
   usageLogs, adminAuditLogs, adminSettings,
   contacts, emailCampaigns, emailLogs,
+  devis as devisTable,
 } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
@@ -17,6 +18,7 @@ import type {
   Contact, InsertContact,
   EmailCampaign, InsertEmailCampaign,
   EmailLog, InsertEmailLog,
+  Devis, InsertDevis,
 } from "./types.js";
 
 export interface IStorage {
@@ -126,6 +128,13 @@ export interface IStorage {
   getPendingScheduledCampaigns(): Promise<EmailCampaign[]>;
 
   getAdminEmailStats(): Promise<Array<{ tenantId: string; tenantName: string; sentCount: number }>>;
+
+  // ── Devis AI ─────────────────────────────────────────────────────────────────
+  getDevisList(tenantId: string): Promise<Devis[]>;
+  getDevis(id: string): Promise<Devis | undefined>;
+  createDevis(data: InsertDevis): Promise<Devis>;
+  updateDevis(id: string, data: Partial<InsertDevis>): Promise<Devis>;
+  deleteDevis(id: string): Promise<void>;
 }
 
 function firstOrUndef<T>(rows: T[]): T | undefined {
@@ -599,6 +608,40 @@ export class DrizzleStorage implements IStorage {
       tenantName: r.tenantName ?? "Unknown",
       sentCount: r.sentCount,
     }));
+  }
+
+  // ── Devis AI ─────────────────────────────────────────────────────────────────
+
+  async getDevisList(tenantId: string) {
+    const rows = await db
+      .select()
+      .from(devisTable)
+      .where(eq(devisTable.tenantId, tenantId))
+      .orderBy(desc(devisTable.createdAt));
+    return rows as Devis[];
+  }
+
+  async getDevis(id: string) {
+    const rows = await db.select().from(devisTable).where(eq(devisTable.id, id));
+    return firstOrUndef(rows) as Devis | undefined;
+  }
+
+  async createDevis(data: InsertDevis) {
+    const rows = await db.insert(devisTable).values(data as any).returning();
+    return rows[0] as Devis;
+  }
+
+  async updateDevis(id: string, data: Partial<InsertDevis>) {
+    const rows = await db
+      .update(devisTable)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(devisTable.id, id))
+      .returning();
+    return rows[0] as Devis;
+  }
+
+  async deleteDevis(id: string) {
+    await db.delete(devisTable).where(eq(devisTable.id, id));
   }
 }
 

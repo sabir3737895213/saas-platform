@@ -35,6 +35,7 @@ import TenantsList from "@/pages/admin/tenants-list";
 import GlobalCampaigns from "@/pages/admin/global-campaigns";
 import AuditLogs from "@/pages/admin/audit-logs";
 import EmailMarketing from "@/pages/tenant/email-marketing";
+import DevisAI from "@/pages/tenant/devis";
 import NotFound from "@/pages/not-found";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -85,6 +86,7 @@ function TenantLayout() {
               <Route path="/billing"      element={<ProtectedRoute><Billing /></ProtectedRoute>} />
               <Route path="/settings"     element={<ProtectedRoute><Settings /></ProtectedRoute>} />
               <Route path="/email"        element={<ProtectedRoute><EmailMarketing /></ProtectedRoute>} />
+              <Route path="/devis"        element={<ProtectedRoute><DevisAI /></ProtectedRoute>} />
               <Route path="*"             element={<NotFound />} />
             </Routes>
           </main>

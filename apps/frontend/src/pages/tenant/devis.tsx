@@ -1,0 +1,484 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import {
+  HardHat, Plus, Trash2, Download, ChevronDown, ChevronUp,
+  Globe, Loader2, AlertTriangle, CheckCircle, FileText,
+} from "lucide-react";
+
+interface CountryOption { code: string; name: string; currency: string; vatRate: number; languages: string[] }
+interface DevisItem { title: string; description: string; category: string; unit: string; quantity: number; unitPrice: number | null; assumption: string | null }
+interface Devis {
+  id: string; title: string; countryCode: string; currency: string; language: string; vatRate: number;
+  items: DevisItem[]; globalAssumptions: string[]; clientQuestions: string[]; exclusions: string[];
+  pricingNotes: string | null; subtotal: number | null; vatAmount: number | null; total: number | null;
+  status: string; createdAt: string; userRequest: any;
+}
+
+const generateSchema = z.object({
+  countryCode: z.string().min(2, "Select a country"),
+  language: z.string().min(2, "Select a language"),
+  qualityLevel: z.enum(["standard", "premium"]),
+  projectDescription: z.string().min(20, "Describe the project (min. 20 chars)").max(2000),
+  measurements: z.string().max(1000).optional(),
+  timeline: z.string().max(200).optional(),
+});
+type GenerateFormValues = z.infer<typeof generateSchema>;
+
+const CATEGORY_COLORS: Record<string, string> = {
+  materials: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  labor: "bg-green-500/10 text-green-400 border-green-500/20",
+  other: "bg-slate-500/10 text-slate-400 border-slate-500/20",
+};
+
+function fmt(n: number | null | undefined, cur: string) {
+  if (n == null) return "TBD";
+  return `${cur} ${n.toLocaleString("fr-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function hasTBD(items: DevisItem[]) {
+  return items.some((i) => i.unitPrice == null);
+}
+
+export default function DevisAI() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [showGenerate, setShowGenerate] = useState(false);
+  const [selectedDevis, setSelectedDevis] = useState<Devis | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+
+  const { data: countries = [], isLoading: countriesLoading } = useQuery<CountryOption[]>({
+    queryKey: ["/api/tenant/devis/countries"],
+  });
+
+  const { data: list = [], isLoading: listLoading } = useQuery<Devis[]>({
+    queryKey: ["/api/tenant/devis"],
+  });
+
+  const form = useForm<GenerateFormValues>({
+    resolver: zodResolver(generateSchema),
+    defaultValues: { countryCode: "", language: "", qualityLevel: "standard", projectDescription: "", measurements: "", timeline: "" },
+  });
+
+  const selectedCountry = form.watch("countryCode");
+  const availableLanguages = countries.find((c) => c.code === selectedCountry)?.languages ?? [];
+
+  const generateMutation = useMutation({
+    mutationFn: (data: GenerateFormValues) =>
+      apiRequest("POST", "/api/tenant/devis/generate", data).then((r) => r.json()),
+    onSuccess: (result: Devis) => {
+      qc.invalidateQueries({ queryKey: ["/api/tenant/devis"] });
+      setShowGenerate(false);
+      form.reset();
+      setSelectedDevis(result);
+      toast({ title: "Estimate generated", description: result.title });
+    },
+    onError: (e: any) =>
+      toast({ variant: "destructive", title: "Generation failed", description: e.message ?? "AI error" }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/tenant/devis/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/tenant/devis"] });
+      setSelectedDevis(null);
+      toast({ title: "Estimate deleted" });
+    },
+  });
+
+  const onGenerate = (values: GenerateFormValues) => generateMutation.mutate(values);
+
+  const toggleSection = (key: string) =>
+    setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const totalValue = list.reduce((s, d) => s + (d.total ?? 0), 0);
+  const hasTBDCount = list.filter((d) => hasTBD(d.items)).length;
+  const countryLabel = (code: string) => countries.find((c) => c.code === code)?.name ?? code;
+
+  return (
+    <div className="p-6 space-y-6 overflow-auto h-full">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+            <HardHat className="w-6 h-6 text-primary" />
+            Devis AI
+          </h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            Generate professional construction estimates powered by AI — adapted to local country pricing
+          </p>
+        </div>
+        <Button onClick={() => setShowGenerate(true)} data-testid="button-new-devis" className="shrink-0">
+          <Plus className="w-4 h-4 mr-2" />
+          New Estimate
+        </Button>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          { label: "Total Estimates", value: String(list.length), icon: FileText },
+          { label: "Combined Value", value: list.length > 0 ? `${list[0]?.currency ?? "EUR"} ${totalValue.toLocaleString("fr-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—", icon: Globe },
+          { label: "Pending Prices", value: String(hasTBDCount), icon: AlertTriangle },
+        ].map(({ label, value, icon: Icon }) => (
+          <div key={label} className="border border-border rounded-xl p-4 bg-card">
+            <div className="flex items-center gap-2 text-muted-foreground mb-1">
+              <Icon className="w-4 h-4" />
+              <span className="text-xs">{label}</span>
+            </div>
+            <p className="text-xl font-semibold" data-testid={`stat-${label.replace(/\s+/g, "-").toLowerCase()}`}>{value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* List */}
+      {listLoading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
+        </div>
+      ) : list.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-xl">
+          <HardHat className="w-10 h-10 text-muted-foreground/40 mb-3" />
+          <p className="text-muted-foreground font-medium">No estimates yet</p>
+          <p className="text-muted-foreground/60 text-sm mt-1">Click "New Estimate" to generate your first AI-powered devis</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {list.map((d) => (
+            <div
+              key={d.id}
+              onClick={() => setSelectedDevis(d)}
+              className="border border-border rounded-xl p-4 bg-card hover:border-primary/30 hover:bg-primary/5 cursor-pointer transition-all"
+              data-testid={`card-devis-${d.id}`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-sm truncate">{d.title}</span>
+                    <Badge variant="outline" className="text-xs">{d.countryCode} · {d.language}</Badge>
+                    {hasTBD(d.items) && (
+                      <Badge className="text-xs bg-amber-500/10 text-amber-400 border-amber-500/20">
+                        <AlertTriangle className="w-3 h-3 mr-1" />TBD prices
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {d.items.length} items · VAT {d.vatRate}% ·{" "}
+                    {new Date(d.createdAt).toLocaleDateString("fr-FR")}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="font-bold text-sm">{fmt(d.total, d.currency)}</p>
+                  <p className="text-xs text-muted-foreground">incl. VAT</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Generate Dialog */}
+      <Dialog open={showGenerate} onOpenChange={setShowGenerate}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <HardHat className="w-5 h-5 text-primary" />
+              Generate New Estimate
+            </DialogTitle>
+          </DialogHeader>
+
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onGenerate)} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <FormField control={form.control} name="countryCode" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Country</FormLabel>
+                    <Select value={field.value} onValueChange={(v) => { field.onChange(v); form.setValue("language", ""); }}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-country">
+                          <SelectValue placeholder={countriesLoading ? "Loading…" : "Select country"} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {countries.map((c) => (
+                          <SelectItem key={c.code} value={c.code} data-testid={`option-country-${c.code}`}>
+                            {c.name} ({c.currency} · VAT {c.vatRate}%)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+
+                <FormField control={form.control} name="language" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Language</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange} disabled={!selectedCountry}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-language">
+                          <SelectValue placeholder="Select language" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {availableLanguages.map((lang) => (
+                          <SelectItem key={lang} value={lang} data-testid={`option-lang-${lang}`}>{lang}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              </div>
+
+              <FormField control={form.control} name="qualityLevel" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Quality Level</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-quality">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="standard">Standard — base materials & labor rates</SelectItem>
+                      <SelectItem value="premium">Premium — high-end materials, increased rates</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+
+              <FormField control={form.control} name="projectDescription" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Project Description</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      placeholder="e.g. Renovation of a 65m² apartment: full kitchen replacement, bathroom tiling (12m²), repainting all walls, replacing 3 electrical panels…"
+                      className="h-28 resize-none"
+                      data-testid="textarea-project-description"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+
+              <FormField control={form.control} name="measurements" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Measurements & Quantities <span className="text-muted-foreground">(optional)</span></FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      placeholder="e.g. Floor area: 65m², Kitchen: 12m², Bathroom: 6m², Ceiling height: 2.6m, 3 windows…"
+                      className="h-20 resize-none"
+                      data-testid="textarea-measurements"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+
+              <FormField control={form.control} name="timeline" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Timeline / Urgency <span className="text-muted-foreground">(optional)</span></FormLabel>
+                  <FormControl>
+                    <Input {...field} placeholder="e.g. 6 weeks, start in March 2026" data-testid="input-timeline" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+
+              <Button type="submit" className="w-full" disabled={generateMutation.isPending} data-testid="button-generate-submit">
+                {generateMutation.isPending ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Generating estimate…</>
+                ) : (
+                  <><HardHat className="w-4 h-4 mr-2" />Generate with AI</>
+                )}
+              </Button>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Estimate Detail Dialog */}
+      {selectedDevis && (
+        <Dialog open={!!selectedDevis} onOpenChange={(o) => !o && setSelectedDevis(null)}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <DialogTitle className="text-lg">{selectedDevis.title}</DialogTitle>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {countryLabel(selectedDevis.countryCode)} ({selectedDevis.countryCode}) ·{" "}
+                    {selectedDevis.currency} · VAT {selectedDevis.vatRate}% · {selectedDevis.language}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={`/api/tenant/devis/${selectedDevis.id}/pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="button-download-pdf"
+                  >
+                    <Button variant="outline" size="sm">
+                      <Download className="w-4 h-4 mr-2" />PDF
+                    </Button>
+                  </a>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-destructive hover:bg-destructive/10"
+                    onClick={() => deleteMutation.mutate(selectedDevis.id)}
+                    disabled={deleteMutation.isPending}
+                    data-testid="button-delete-devis"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            </DialogHeader>
+
+            {/* Pricing Notes */}
+            {selectedDevis.pricingNotes && (
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-300">
+                <p className="font-medium mb-1">Pricing Notes</p>
+                <p className="text-amber-200/80">{selectedDevis.pricingNotes}</p>
+              </div>
+            )}
+
+            {hasTBD(selectedDevis.items) && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-amber-500/20 bg-amber-500/5 text-sm text-amber-400">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                Some unit prices are TBD — totals reflect priced items only
+              </div>
+            )}
+
+            {/* Items Table */}
+            <div>
+              <h3 className="text-sm font-semibold mb-3">Line Items</h3>
+              <div className="rounded-lg border border-border overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-muted/60 text-muted-foreground">
+                      <th className="text-left px-3 py-2 w-8">#</th>
+                      <th className="text-left px-3 py-2">Description</th>
+                      <th className="text-left px-2 py-2 w-20">Category</th>
+                      <th className="text-center px-2 py-2 w-14">Unit</th>
+                      <th className="text-right px-2 py-2 w-12">Qty</th>
+                      <th className="text-right px-3 py-2 w-24">Unit Price</th>
+                      <th className="text-right px-3 py-2 w-24">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedDevis.items.map((item, i) => {
+                      const lineTotal = item.unitPrice != null ? item.quantity * item.unitPrice : null;
+                      return (
+                        <tr key={i} className={`border-t border-border ${i % 2 === 0 ? "bg-muted/20" : ""}`} data-testid={`row-item-${i}`}>
+                          <td className="px-3 py-2 text-muted-foreground">{i + 1}</td>
+                          <td className="px-3 py-2">
+                            <p className="font-medium text-foreground">{item.title}</p>
+                            {item.description && <p className="text-muted-foreground/80 mt-0.5">{item.description}</p>}
+                            {item.assumption && (
+                              <p className="text-amber-400/80 mt-0.5 text-[10px]">→ {item.assumption}</p>
+                            )}
+                          </td>
+                          <td className="px-2 py-2">
+                            <Badge variant="outline" className={`text-[10px] ${CATEGORY_COLORS[item.category] ?? ""}`}>
+                              {item.category}
+                            </Badge>
+                          </td>
+                          <td className="px-2 py-2 text-center text-muted-foreground">{item.unit}</td>
+                          <td className="px-2 py-2 text-right">{item.quantity}</td>
+                          <td className="px-3 py-2 text-right font-mono">
+                            {item.unitPrice != null
+                              ? `${selectedDevis.currency} ${item.unitPrice.toFixed(2)}`
+                              : <span className="text-amber-400">TBD</span>
+                            }
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono">
+                            {lineTotal != null
+                              ? `${selectedDevis.currency} ${lineTotal.toFixed(2)}`
+                              : <span className="text-muted-foreground">—</span>
+                            }
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Totals */}
+            <div className="flex justify-end">
+              <div className="w-64 space-y-1 text-sm">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Subtotal (excl. VAT)</span>
+                  <span className="font-mono">{fmt(selectedDevis.subtotal, selectedDevis.currency)}</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>VAT ({selectedDevis.vatRate}%)</span>
+                  <span className="font-mono">{fmt(selectedDevis.vatAmount, selectedDevis.currency)}</span>
+                </div>
+                <Separator />
+                <div className="flex justify-between font-bold text-base">
+                  <span>TOTAL</span>
+                  <span className="font-mono text-primary" data-testid="text-total">{fmt(selectedDevis.total, selectedDevis.currency)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Collapsible sections */}
+            {[
+              { key: "assumptions", label: "Global Assumptions", data: selectedDevis.globalAssumptions },
+              { key: "questions", label: "Client Questions", data: selectedDevis.clientQuestions },
+              { key: "exclusions", label: "Exclusions", data: selectedDevis.exclusions },
+            ].filter((s) => s.data?.length > 0).map(({ key, label, data }) => (
+              <div key={key} className="border border-border rounded-lg overflow-hidden">
+                <button
+                  onClick={() => toggleSection(key)}
+                  className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium hover:bg-muted/40 transition-colors"
+                  data-testid={`toggle-${key}`}
+                >
+                  <span>{label} <span className="text-muted-foreground font-normal">({data.length})</span></span>
+                  {expandedSections[key]
+                    ? <ChevronUp className="w-4 h-4 text-muted-foreground" />
+                    : <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                  }
+                </button>
+                {expandedSections[key] && (
+                  <ul className="px-4 pb-3 space-y-1.5 border-t border-border bg-muted/10">
+                    {(data as string[]).map((item, i) => (
+                      <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <span className="text-primary mt-0.5">•</span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+
+            <p className="text-xs text-muted-foreground text-center pt-2">
+              Generated {new Date(selectedDevis.createdAt).toLocaleString("fr-FR")} · Devis AI — WhatsDash
+            </p>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

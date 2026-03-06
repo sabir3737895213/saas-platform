@@ -114,6 +114,41 @@ export type InsertContact = Omit<Contact, "id" | "createdAt">;
 export type InsertEmailCampaign = Omit<EmailCampaign, "id" | "createdAt" | "sentCount" | "failedCount">;
 export type InsertEmailLog = Omit<EmailLog, "id" | "createdAt">;
 
+// ── Devis AI ──────────────────────────────────────────────────────────────────
+export interface DevisItem {
+  title: string;
+  description: string;
+  category: "materials" | "labor" | "other";
+  unit: string;
+  quantity: number;
+  unitPrice: number | null;
+  assumption: string | null;
+}
+
+export interface Devis {
+  id: string;
+  tenantId: string;
+  title: string;
+  countryCode: string;
+  currency: string;
+  language: string;
+  vatRate: number;
+  items: DevisItem[];
+  globalAssumptions: string[];
+  clientQuestions: string[];
+  exclusions: string[];
+  pricingNotes: string | null;
+  subtotal: number | null;
+  vatAmount: number | null;
+  total: number | null;
+  userRequest: Record<string, any> | null;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type InsertDevis = Omit<Devis, "id" | "createdAt" | "updatedAt">;
+
 // Insert types
 export type InsertTenant = Omit<Tenant, "id">;
 export type InsertBusinessProfile = Omit<BusinessProfile, "id">;
