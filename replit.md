@@ -169,3 +169,32 @@ apps/frontend/src/
 - Never use `<SelectItem value="">` — use sentinel like `"__all__"` (Radix bug)
 - All interactive elements have `data-testid` attributes
 - Chat messages: `message-bot-{i}` / `message-user-{i}` for testability
+
+## Devis AI (Construction Estimator)
+
+### Pages
+- **`/devis-builder`** — 4-step multi-step form: 1) Location (country, city, language, quality, VAT override), 2) Trades selection (12 trades, live rate preview table), 3) Project details (description, measurements, timeline, margin %), 4) Generation loading → success
+- **`/devis`** — Estimates list with stats cards, per-estimate detail dialog, PDF download
+- **`/devis-settings`** — Tenant-level defaults: country, city, VAT rate, default margin, labor/material index overrides, payment terms text
+
+### Backend Files
+- `apps/api/src/config/pricingMatrix.ts` — 12 trade base rates (EUR/France baseline) + CITY_MULTIPLIERS for 30+ cities (Paris 1.35, Zurich 1.30, etc.) + `buildAdjustedMatrix()` + `getCityMultiplier()`
+- `apps/api/src/lib/countryProfiles.ts` — 12 country profiles: CH, FR, ES, BE, DE, PT, IT, NL, MA, AT, PL, LU
+- `apps/api/src/routes/devis.ts` — CRUD + `POST /generate` (enhanced with pricing matrix + city + margin) + `GET /trades` + `GET /countries` + `GET /:id/pdf` (pdfkit streaming)
+- `apps/api/src/routes/devisSettings.ts` — `GET /` + `PUT /` + `GET /preview-rates?country&city&quality&trades`
+
+### Database Tables
+- `devis` — estimates: id, tenantId, title, countryCode, city, currency, language, vatRate, items (JSONB), subtotal, vatAmount, total, marginPct, tradeTypes, estimateNumber, description, status, globalAssumptions/clientQuestions/exclusions
+- `devis_settings` — tenant settings: tenantId (PK), country, city, vatRateDefault, defaultMarginPct, laborIndexOverride, materialIndexOverride, paymentTermsText
+
+### Pricing Formula
+```
+LineTotal = Quantity × UnitPrice (adjusted from matrix)
+Subtotal  = Σ(LineTotals) × (1 + marginPct/100)
+VAT       = Subtotal × (vatRate/100)
+Total     = Subtotal + VAT
+```
+
+### AI Usage Tracking
+`usage_logs.purpose` column tracks which feature consumed tokens (`devis_generate`, `whatsapp_reply`, etc.)
+All AI calls route exclusively through `apps/api/src/services/aiGateway.ts` (verified by grep).

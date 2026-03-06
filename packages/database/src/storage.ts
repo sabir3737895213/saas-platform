@@ -5,6 +5,7 @@ import {
   usageLogs, adminAuditLogs, adminSettings,
   contacts, emailCampaigns, emailLogs,
   devis as devisTable,
+  devisSettings as devisSettingsTable,
 } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
@@ -19,6 +20,7 @@ import type {
   EmailCampaign, InsertEmailCampaign,
   EmailLog, InsertEmailLog,
   Devis, InsertDevis,
+  DevisSettings, InsertDevisSettings,
 } from "./types.js";
 
 export interface IStorage {
@@ -89,6 +91,7 @@ export interface IStorage {
     completionTokens: number;
     totalTokens: number;
     requestId?: string;
+    purpose?: string;
   }): Promise<void>;
 
   createAuditLog(entry: {
@@ -130,6 +133,8 @@ export interface IStorage {
   getAdminEmailStats(): Promise<Array<{ tenantId: string; tenantName: string; sentCount: number }>>;
 
   // ── Devis AI ─────────────────────────────────────────────────────────────────
+  getDevisSettings(tenantId: string): Promise<DevisSettings | undefined>;
+  upsertDevisSettings(data: InsertDevisSettings): Promise<DevisSettings>;
   getDevisList(tenantId: string): Promise<Devis[]>;
   getDevis(id: string): Promise<Devis | undefined>;
   createDevis(data: InsertDevis): Promise<Devis>;
@@ -411,6 +416,7 @@ export class DrizzleStorage implements IStorage {
     completionTokens: number;
     totalTokens: number;
     requestId?: string;
+    purpose?: string;
   }) {
     if (usage.totalTokens <= 0) return;
     await db.transaction(async (tx) => {
@@ -433,6 +439,7 @@ export class DrizzleStorage implements IStorage {
         completionTokens: usage.completionTokens,
         totalTokens: usage.totalTokens,
         requestId: usage.requestId ?? null,
+        purpose: usage.purpose ?? null,
       });
     });
   }
@@ -611,6 +618,23 @@ export class DrizzleStorage implements IStorage {
   }
 
   // ── Devis AI ─────────────────────────────────────────────────────────────────
+
+  async getDevisSettings(tenantId: string) {
+    const rows = await db.select().from(devisSettingsTable).where(eq(devisSettingsTable.tenantId, tenantId));
+    return firstOrUndef(rows) as DevisSettings | undefined;
+  }
+
+  async upsertDevisSettings(data: InsertDevisSettings) {
+    const rows = await db
+      .insert(devisSettingsTable)
+      .values({ ...data, updatedAt: new Date() } as any)
+      .onConflictDoUpdate({
+        target: devisSettingsTable.tenantId,
+        set: { ...data, updatedAt: new Date() } as any,
+      })
+      .returning();
+    return rows[0] as DevisSettings;
+  }
 
   async getDevisList(tenantId: string) {
     const rows = await db

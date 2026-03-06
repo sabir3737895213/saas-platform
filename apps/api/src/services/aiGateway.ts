@@ -48,6 +48,7 @@ export async function callOpenRouterForTenant(params: {
         completionTokens: usage.completion_tokens ?? 0,
         totalTokens: usage.total_tokens,
         requestId: response.data.id,
+        purpose,
       })
       .catch((err: any) => console.warn(`[aiGateway:${purpose}] Usage tracking failed:`, err.message));
   }

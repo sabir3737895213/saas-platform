@@ -111,6 +111,7 @@ export const usageLogs = pgTable("usage_logs", {
   completionTokens: integer("completion_tokens").default(0).notNull(),
   totalTokens: integer("total_tokens").default(0).notNull(),
   requestId: text("request_id"),
+  purpose: text("purpose"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -189,6 +190,21 @@ export type EmailLog = typeof emailLogs.$inferSelect;
 export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
 
 // ── Devis AI (Construction Estimates) ─────────────────────────────────────────
+export const devisSettings = pgTable("devis_settings", {
+  tenantId: varchar("tenant_id").primaryKey().references(() => tenants.id, { onDelete: "cascade" }),
+  country: varchar("country", { length: 4 }).notNull().default("FR"),
+  currency: varchar("currency", { length: 3 }).notNull().default("EUR"),
+  locale: varchar("locale", { length: 10 }).notNull().default("fr-FR"),
+  vatRateDefault: real("vat_rate_default").notNull().default(20),
+  defaultMarginPct: real("default_margin_pct").notNull().default(10),
+  laborIndexOverride: real("labor_index_override"),
+  materialIndexOverride: real("material_index_override"),
+  region: text("region"),
+  city: text("city"),
+  paymentTermsText: text("payment_terms_text"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export const devis = pgTable("devis", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
@@ -207,11 +223,19 @@ export const devis = pgTable("devis", {
   total: real("total"),
   userRequest: jsonb("user_request"),
   status: text("status").notNull().default("DRAFT"),
+  city: text("city"),
+  marginPct: real("margin_pct").default(0),
+  tradeTypes: jsonb("trade_types").default([]),
+  estimateNumber: text("estimate_number"),
+  description: text("description"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const insertDevisSettingsSchema = createInsertSchema(devisSettings).omit({ updatedAt: true });
 export const insertDevisSchema = createInsertSchema(devis).omit({ id: true, createdAt: true, updatedAt: true });
+export type DevisSettings = typeof devisSettings.$inferSelect;
+export type InsertDevisSettings = z.infer<typeof insertDevisSettingsSchema>;
 export type Devis = typeof devis.$inferSelect;
 export type InsertDevis = z.infer<typeof insertDevisSchema>;
 

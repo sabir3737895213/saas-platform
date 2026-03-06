@@ -1,0 +1,100 @@
+This final upgrade ensures the **Devis Builder MVP** is not just functional, but architecturally sound and production-ready on Replit. By centralizing limits, securing file downloads, and enforcing atomic numbering, we eliminate the most common "Day 2" SaaS bugs.
+
+### The Final Replit Agent Prompt
+
+**Copy and paste the following into the Replit Agent:**
+
+```text
+Act as a Senior Full-Stack Engineer + SaaS Architect. Implement the "Devis Builder (AI Estimator) MVP" into the current Turborepo monorepo with these strict architectural requirements.
+
+CRITICAL ARCHITECTURAL RULES:
+1. NO PRISMA. Use Drizzle ORM exclusively (shared/schema.ts).
+2. NO-BYPASS: Replace ALL direct OpenRouter/openrouter.ai calls with apps/api/src/services/aiGateway.ts.
+3. LIMITS SOURCE: Create 'apps/api/src/config/limits.ts'. Centralize all PLAN_LIMITS and EMAIL_LIMITS here. Do NOT import from 'packages/ai'.
+4. ESTIMATE NUMBERING: Implement atomic per-tenant numbering (DEV-YYYY-XXXX).
+5. PDF SECURITY: Create a protected download endpoint checking tenantId ownership.
+6. DRIZZLE PUSH: If drizzle-kit push blocks, use direct SQL ALTER/CREATE for the new tables.
+
+STEP 1: DATABASE & SCHEMA UPDATES
+- Inspect shared/schema.ts. 
+- Add 'adminEmail' to 'admin_settings' if missing.
+- Add 'devis_settings' (tenantId PK, country, currency, locale, vatRate, laborIndex, materialIndex, region, city).
+- Add 'estimates' (id, tenantId, estimateNumber, projectTitle, subtotal, vatRate, total, assumptions JSON).
+- Add 'estimate_items' (id, estimateId, title, category, unit, quantity, unitPrice, lineTotal).
+- SQL CHECK: If 'usage_logs' lacks a 'purpose' column, apply: ALTER TABLE usage_logs ADD COLUMN IF NOT EXISTS purpose TEXT;
+
+STEP 2: CENTRALIZED CONFIG & GATEWAY
+- Create 'apps/api/src/config/limits.ts' with the authoritative PLAN_LIMITS map.
+- Create 'apps/api/src/config/countryProfiles.ts' with ISO2 data for 27 EU members + CH + MA. 
+  * Include: FR (20% VAT, EUR, fr-FR), CH (8.1% VAT, CHF, de-CH, index: 1.8), MA (20% VAT, MAD, ar-MA, index: 0.6). 
+  * Add city multipliers for Paris, Zurich, Madrid, Casablanca.
+- Refactor apps/api/src/services/aiGateway.ts:
+  * MUST be the ONLY file calling OpenRouter. 
+  * MUST import limits from apps/api/src/config/limits.ts.
+  * MUST call storage.deductTokensAndLog(tenantId, { ..., purpose: 'devis_generate' }).
+
+STEP 3: DEVIS ROUTES & ATOMIC NUMBERING
+- Create 'apps/api/src/routes/devis.routes.ts' mounted at '/api/tenant/devis'.
+- POST /generate: 
+  * Use a Drizzle transaction to find max estimateNumber for the current year + tenantId, incrementing it (DEV-2026-0001).
+  * Build system prompt using CountryProfile + PriceIndices.
+  * Call aiGateway. Validate JSON output strictly.
+  * Recompute all math (Subtotal/VAT/Total) server-side.
+- GET /download/:id: 
+  * Validate req.tenant.id === estimate.tenantId before using fs.createReadStream to serve PDF.
+
+STEP 4: PDF & FRONTEND
+- Implement 'apps/api/src/services/pdf.ts' using PDFKit to generate the estimate.
+- Add '/devis-builder' to frontend: multi-step form (Country/City, Trade, Description, Margin).
+- Use discrete Zustand selectors for state (no object literals) to prevent rerender loops.
+- Add 'Devis Builder' to Sidebar with Shield/File icon.
+
+STEP 5: VERIFICATION
+- Provide grep command for openrouter.ai (must be 0 outside gateway).
+- Provide curl for POST /api/tenant/devis/generate.
+- Provide SQL to verify 'estimates' numbering and 'usage_logs' purpose.
+
+```
+
+### Verification Checklist & Commands
+
+**1. "No-Bypass" Audit**
+Run this in the terminal. If it returns anything other than `aiGateway.ts`, the migration is incomplete:
+
+```bash
+grep -r "openrouter.ai" . --exclude-dir=node_modules --exclude=apps/api/src/services/aiGateway.ts
+
+```
+
+**2. Database Integrity Check**
+Run these in the SQL console to confirm the schema patch and atomic numbering:
+
+```sql
+-- Verify 'purpose' column existence
+SELECT column_name FROM information_schema.columns WHERE table_name = 'usage_logs' AND column_name = 'purpose';
+
+-- Verify Tenant Isolation and numbering
+SELECT tenant_id, estimate_number, project_title, total 
+FROM estimates 
+ORDER BY created_at DESC LIMIT 5;
+
+-- Verify Usage Attribution
+SELECT purpose, total_tokens, created_at FROM usage_logs WHERE purpose = 'devis_generate';
+
+```
+
+**3. API Gating Test**
+
+```bash
+# Test 1: Unpaid tenant (Should return 403)
+curl -X POST http://localhost:3000/api/tenant/devis/generate \
+  -H "Authorization: Bearer <UNPAID_JWT>" \
+  -d '{"description": "Renovation"}'
+
+# Test 2: Status check
+curl -X GET http://localhost:3000/api/tenant/devis/settings \
+  -H "Authorization: Bearer <PAID_JWT>"
+
+```
+
+**Next Step:** Once this is applied, I can help you build the **Tenant Materials Catalog**, which allows tenants to upload their specific price lists so the AI uses *their* real costs instead of generic indices. Would you like to proceed with that?

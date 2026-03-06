@@ -125,6 +125,23 @@ export interface DevisItem {
   assumption: string | null;
 }
 
+export interface DevisSettings {
+  tenantId: string;
+  country: string;
+  currency: string;
+  locale: string;
+  vatRateDefault: number;
+  defaultMarginPct: number;
+  laborIndexOverride: number | null;
+  materialIndexOverride: number | null;
+  region: string | null;
+  city: string | null;
+  paymentTermsText: string | null;
+  updatedAt: Date;
+}
+
+export type InsertDevisSettings = Omit<DevisSettings, "updatedAt">;
+
 export interface Devis {
   id: string;
   tenantId: string;
@@ -143,6 +160,11 @@ export interface Devis {
   total: number | null;
   userRequest: Record<string, any> | null;
   status: string;
+  city: string | null;
+  marginPct: number | null;
+  tradeTypes: string[] | null;
+  estimateNumber: string | null;
+  description: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -1,0 +1,85 @@
+import { Router, type Response } from "express";
+import { storage } from "@whatsdash/database";
+import { COUNTRY_PROFILES } from "../lib/countryProfiles.js";
+import { buildAdjustedMatrix, getCityMultiplier } from "../config/pricingMatrix.js";
+import type { AuthRequest } from "../middleware/tenant.js";
+
+const router = Router();
+
+// GET /settings
+router.get("/", async (req: AuthRequest, res: Response) => {
+  try {
+    const settings = await storage.getDevisSettings(req.tenant!.id);
+    res.json(settings ?? null);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PUT /settings — upsert
+router.put("/", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenantId = req.tenant!.id;
+    const {
+      country, currency, locale, vatRateDefault, defaultMarginPct,
+      laborIndexOverride, materialIndexOverride, region, city, paymentTermsText,
+    } = req.body;
+
+    const profile = country ? COUNTRY_PROFILES[country.toUpperCase()] : null;
+
+    const saved = await storage.upsertDevisSettings({
+      tenantId,
+      country: country?.toUpperCase() ?? "FR",
+      currency: currency ?? profile?.currency ?? "EUR",
+      locale: locale ?? "fr-FR",
+      vatRateDefault: vatRateDefault !== undefined ? Number(vatRateDefault) : (profile?.vatRate ?? 20),
+      defaultMarginPct: defaultMarginPct !== undefined ? Number(defaultMarginPct) : 10,
+      laborIndexOverride: laborIndexOverride !== undefined ? Number(laborIndexOverride) : null,
+      materialIndexOverride: materialIndexOverride !== undefined ? Number(materialIndexOverride) : null,
+      region: region ?? null,
+      city: city ?? null,
+      paymentTermsText: paymentTermsText ?? null,
+    });
+
+    res.json(saved);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// GET /preview-rates — preview adjusted pricing for country+city+quality+trades
+router.get("/preview-rates", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenantId = req.tenant!.id;
+    const { country, city, quality = "standard", trades } = req.query as Record<string, string>;
+
+    if (!country) return res.status(400).json({ error: "country is required" });
+
+    const profile = COUNTRY_PROFILES[country.toUpperCase()];
+    if (!profile) return res.status(400).json({ error: `Unknown country: ${country}` });
+
+    const settings = await storage.getDevisSettings(tenantId);
+    const laborMult = (settings?.laborIndexOverride ?? 1.0) * profile.laborMultiplier;
+    const matMult = (settings?.materialIndexOverride ?? 1.0) *
+      (quality === "premium" ? profile.materialsMultiplierPremium : profile.materialsMultiplierStandard);
+    const cityMult = getCityMultiplier(city);
+
+    const selectedTrades = trades ? trades.split(",").map((t) => t.trim()) : [];
+    const matrix = buildAdjustedMatrix(selectedTrades, laborMult, matMult, cityMult);
+
+    res.json({
+      country: country.toUpperCase(),
+      city: city ?? null,
+      cityMultiplier: cityMult,
+      laborMultiplier: laborMult,
+      materialMultiplier: matMult,
+      currency: profile.currency,
+      vatRate: settings?.vatRateDefault ?? profile.vatRate,
+      rates: matrix,
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+export default router;

@@ -4,48 +4,54 @@ import { storage } from "@whatsdash/database";
 import type { DevisItem } from "@whatsdash/database";
 import { callOpenRouterForTenant } from "../services/aiGateway.js";
 import { COUNTRY_PROFILES } from "../lib/countryProfiles.js";
+import { buildAdjustedMatrix, getCityMultiplier, TRADE_BASE_RATES } from "../config/pricingMatrix.js";
 import type { AuthRequest } from "../middleware/tenant.js";
 
 const router = Router();
 
-const DEVIS_SYSTEM_PROMPT = `You are "Devis AI", a professional construction estimator for European markets.
+function buildSystemPrompt(
+  language: string,
+  countryPriceProfileJson: string,
+  tradePricingMatrixJson: string,
+  tenantCatalogJson: string,
+  tenantGuidelinesText: string,
+  userRequestJson: string
+) {
+  return `You are "Devis Builder", a professional construction estimator for European and Moroccan markets.
 You MUST return ONLY valid JSON. No markdown. No commentary. No extra keys.
-If you cannot comply, return a JSON error object: {"error":"..."}.
+If you cannot comply, return: {"error":"reason"}.
 
 GOAL:
-Generate a detailed, realistic estimate (devis) for a contractor based on the user inputs.
-The estimate must reflect the pricing context of the tenant's country (labor + materials differ by country).
+Generate a detailed, realistic construction estimate for a contractor based on the user inputs.
+Pricing must reflect the specific country, city, and quality level provided.
 
 STRICT RULES:
-1) OUTPUT FORMAT: JSON only, must match the exact schema below.
-2) NO HALLUCINATED PRICES: Use ONLY the provided CountryPriceProfile and TenantCatalog (if provided).
-   - If a unit price is unknown, set unitPrice to null and add a clear assumption.
-3) COUNTRY PRICING: Adjust pricing using CountryPriceProfile multipliers.
-4) VAT: Use vatRate from CountryPriceProfile unless user explicitly says VAT excluded.
-5) CLARITY: Include assumptions per line item if there is uncertainty.
-6) ITEMIZATION: Always separate labor vs materials where possible.
-7) UNITS: Prefer local common units:
-   - Flooring/tiles/paint: m2
-   - Plasterboard: m2
-   - Electrical points: unit
-   - Plumbing: unit or hour
-   - Demolition: m2 or m3
-8) SAFETY: Never include illegal advice. Keep professional.
-9) LANGUAGE: Produce text fields in {LANGUAGE}.
+1) OUTPUT FORMAT: JSON only, matching the exact schema below — no deviations.
+2) AUTHORITATIVE PRICES: Use ONLY the TradePricingMatrix rates provided below. These are already adjusted for country and city. Do NOT deviate from them by more than 15% without an explicit written assumption.
+3) NO HALLUCINATED PRICES: If a unit price is genuinely unknown (trade not in matrix), set unitPrice to null and add a clear written assumption explaining why.
+4) MARGIN: The margin percentage is already applied to the adjusted rates in the TradePricingMatrix — do NOT double-apply it.
+5) VAT: Use vatRate from CountryPriceProfile unless the user explicitly requests VAT-excluded pricing.
+6) SEPARATION: Always separate labor and materials into distinct line items where the matrix provides both.
+7) UNITS: Use local common units — m2 for flooring/tiling/paint, unit for electrical points, hour for plumbing/carpentry.
+8) LANGUAGE: All text fields must be written in {LANGUAGE}.
+9) SAFETY: Professional, legal, ethical advice only.
 
-COUNTRY PRICE PROFILE (authoritative):
+COUNTRY PRICE PROFILE:
 {COUNTRY_PRICE_PROFILE_JSON}
 
-TENANT CATALOG (if present; authoritative if present):
+TRADE PRICING MATRIX (adjusted for country + city + margin — authoritative):
+{TRADE_PRICING_MATRIX_JSON}
+
+TENANT PRODUCT CATALOG (authoritative if provided):
 {TENANT_CATALOG_JSON}
 
-TENANT GUIDELINES (authoritative):
+TENANT GUIDELINES:
 {TENANT_GUIDELINES_TEXT}
 
 USER REQUEST:
 {USER_REQUEST_JSON}
 
-JSON SCHEMA YOU MUST OUTPUT (no additional keys):
+JSON SCHEMA TO OUTPUT (no additional keys):
 {
   "projectTitle": "string",
   "country": "string",
@@ -58,6 +64,7 @@ JSON SCHEMA YOU MUST OUTPUT (no additional keys):
       "title": "string",
       "description": "string",
       "category": "materials|labor|other",
+      "trade": "string",
       "unit": "m2|m|hour|unit|day|m3",
       "quantity": number,
       "unitPrice": number|null,
@@ -69,16 +76,23 @@ JSON SCHEMA YOU MUST OUTPUT (no additional keys):
   "exclusions": ["string"]
 }
 
-IMPORTANT: Do NOT compute totals. Backend computes subtotal, vatAmount, total.
-Return ONLY the JSON.`;
+IMPORTANT: Do NOT compute subtotal/vatAmount/total — the backend recalculates all totals server-side.
+Return ONLY the JSON object.`
+    .replace("{LANGUAGE}", language)
+    .replace("{COUNTRY_PRICE_PROFILE_JSON}", countryPriceProfileJson)
+    .replace("{TRADE_PRICING_MATRIX_JSON}", tradePricingMatrixJson)
+    .replace("{TENANT_CATALOG_JSON}", tenantCatalogJson)
+    .replace("{TENANT_GUIDELINES_TEXT}", tenantGuidelinesText)
+    .replace("{USER_REQUEST_JSON}", userRequestJson);
+}
 
-function computeTotals(items: DevisItem[], vatRate: number) {
-  const itemsWithPrices = items.filter((i) => i.unitPrice !== null && i.unitPrice !== undefined);
-  const subtotal = itemsWithPrices.reduce((sum, i) => sum + (i.quantity ?? 0) * (i.unitPrice ?? 0), 0);
-  const vatAmount = subtotal * (vatRate / 100);
-  const total = subtotal + vatAmount;
-  const isComplete = items.every((i) => i.unitPrice !== null && i.unitPrice !== undefined);
-  return { subtotal: +subtotal.toFixed(2), vatAmount: +vatAmount.toFixed(2), total: +total.toFixed(2), isComplete };
+function computeTotals(items: DevisItem[], vatRate: number, marginPct: number = 0) {
+  const priced = items.filter((i) => i.unitPrice !== null && i.unitPrice !== undefined);
+  const subtotalBase = priced.reduce((sum, i) => sum + (i.quantity ?? 0) * (i.unitPrice ?? 0), 0);
+  const subtotal = +(subtotalBase * (1 + marginPct / 100)).toFixed(2);
+  const vatAmount = +(subtotal * (vatRate / 100)).toFixed(2);
+  const total = +(subtotal + vatAmount).toFixed(2);
+  return { subtotal, vatAmount, total };
 }
 
 // GET /countries
@@ -91,6 +105,18 @@ router.get("/countries", (_req: Request, res: Response) => {
     languages: p.languages,
   }));
   res.json(countries);
+});
+
+// GET /trades — list of supported trades with base rates
+router.get("/trades", (_req: Request, res: Response) => {
+  const trades = Object.entries(TRADE_BASE_RATES).map(([key, t]) => ({
+    key,
+    label: t.label,
+    unit: t.unit,
+    description: t.description,
+    baseTotal: +(t.laborRate + t.materialRate).toFixed(2),
+  }));
+  res.json(trades);
 });
 
 // GET / — list
@@ -106,30 +132,73 @@ router.get("/", async (req: AuthRequest, res: Response) => {
 // POST /generate
 router.post("/generate", async (req: AuthRequest, res: Response) => {
   try {
-    const { countryCode, language, qualityLevel = "standard", projectDescription, measurements, timeline, address } = req.body;
+    const {
+      countryCode,
+      city,
+      language,
+      qualityLevel = "standard",
+      projectTitle,
+      projectDescription,
+      description,
+      measurements,
+      timeline,
+      marginPct: rawMarginPct,
+      tradeTypes,
+      vatRateOverride,
+    } = req.body;
 
-    if (!countryCode || !projectDescription) {
+    const projectDesc = projectDescription ?? description;
+
+    if (!countryCode || !projectDesc) {
       return res.status(400).json({ error: "countryCode and projectDescription are required" });
     }
 
     const profile = COUNTRY_PROFILES[countryCode.toUpperCase()];
     if (!profile) {
-      return res.status(400).json({ error: `Unknown country code: ${countryCode}. Valid: ${Object.keys(COUNTRY_PROFILES).join(", ")}` });
+      return res.status(400).json({
+        error: `Unknown country code: ${countryCode}. Valid: ${Object.keys(COUNTRY_PROFILES).join(", ")}`,
+      });
     }
 
-    const resolvedLanguage = language ?? profile.languages[0];
     const tenant = req.tenant!;
-    const ctx = await storage.getTenantContext(tenant.id);
+    const [ctx, settings] = await Promise.all([
+      storage.getTenantContext(tenant.id),
+      storage.getDevisSettings(tenant.id),
+    ]);
+
+    const resolvedLanguage = language ?? settings?.country === countryCode.toUpperCase()
+      ? (settings?.locale?.split("-")[0]?.toUpperCase() ?? profile.languages[0])
+      : profile.languages[0];
+
+    const marginPct = rawMarginPct !== undefined ? Number(rawMarginPct) : (settings?.defaultMarginPct ?? 0);
+    const vatRate = vatRateOverride !== undefined ? Number(vatRateOverride) : (settings?.vatRateDefault ?? profile.vatRate);
+    const resolvedCity = city ?? settings?.city ?? undefined;
+
+    const laborMultiplier = (settings?.laborIndexOverride ?? 1.0) * profile.laborMultiplier;
+    const materialMultiplier = (settings?.materialIndexOverride ?? 1.0) *
+      (qualityLevel === "premium" ? profile.materialsMultiplierPremium : profile.materialsMultiplierStandard);
+    const cityMult = getCityMultiplier(resolvedCity);
+
+    const selectedTrades: string[] = Array.isArray(tradeTypes) && tradeTypes.length > 0 ? tradeTypes : [];
+    const adjustedMatrix = buildAdjustedMatrix(selectedTrades, laborMultiplier, materialMultiplier, cityMult);
 
     const countryPriceProfileJson = JSON.stringify({
       country: countryCode.toUpperCase(),
       name: profile.name,
       currency: profile.currency,
-      vatRate: profile.vatRate,
-      laborMultiplier: profile.laborMultiplier,
-      materialsMultiplierStandard: profile.materialsMultiplierStandard,
-      materialsMultiplierPremium: profile.materialsMultiplierPremium,
+      vatRate,
+      city: resolvedCity ?? "not specified",
+      cityMultiplier: cityMult,
+      laborMultiplier,
+      materialMultiplier,
       notes: profile.notes,
+    }, null, 2);
+
+    const tradePricingMatrixJson = JSON.stringify({
+      baseCurrency: profile.currency,
+      marginPctApplied: marginPct,
+      note: "Rates are already adjusted for country + city + quality. Do not deviate >15% without a written assumption.",
+      rates: adjustedMatrix,
     }, null, 2);
 
     const tenantCatalogJson = ctx.products.length > 0
@@ -144,24 +213,31 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
 
     const userRequestJson = JSON.stringify({
       countryCode: countryCode.toUpperCase(),
+      city: resolvedCity ?? "Not specified",
       language: resolvedLanguage,
       qualityLevel,
-      projectDescription,
+      tradesRequested: selectedTrades.length > 0 ? selectedTrades : "all applicable",
+      projectDescription: projectDesc,
       measurements: measurements ?? "Not provided",
       timeline: timeline ?? "Not specified",
-      address: address ?? "Not provided",
+      marginPctApplied: marginPct,
     }, null, 2);
 
-    const systemPromptFilled = DEVIS_SYSTEM_PROMPT
-      .replace("{LANGUAGE}", resolvedLanguage)
-      .replace("{COUNTRY_PRICE_PROFILE_JSON}", countryPriceProfileJson)
-      .replace("{TENANT_CATALOG_JSON}", tenantCatalogJson)
-      .replace("{TENANT_GUIDELINES_TEXT}", tenantGuidelinesText)
-      .replace("{USER_REQUEST_JSON}", userRequestJson);
+    const systemPrompt = buildSystemPrompt(
+      resolvedLanguage,
+      countryPriceProfileJson,
+      tradePricingMatrixJson,
+      tenantCatalogJson,
+      tenantGuidelinesText,
+      userRequestJson
+    );
 
     const { replyText } = await callOpenRouterForTenant({
       tenant,
-      messages: [{ role: "system", content: systemPromptFilled }, { role: "user", content: "Generate the estimate now." }],
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: "Generate the construction estimate now." },
+      ],
       purpose: "devis_generate",
     });
 
@@ -187,15 +263,18 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       assumption: item.assumption ? String(item.assumption) : null,
     }));
 
-    const { subtotal, vatAmount, total } = computeTotals(items, parsed.vatRate ?? profile.vatRate);
+    const { subtotal, vatAmount, total } = computeTotals(items, vatRate, marginPct);
+
+    const estimateNumber = `EST-${Date.now().toString(36).toUpperCase()}`;
 
     const saved = await storage.createDevis({
       tenantId: tenant.id,
-      title: parsed.projectTitle ?? `Devis ${new Date().toLocaleDateString("fr-FR")}`,
+      title: projectTitle ?? parsed.projectTitle ?? `Devis ${new Date().toLocaleDateString("fr-FR")}`,
+      description: projectDesc,
       countryCode: countryCode.toUpperCase(),
       currency: profile.currency,
       language: resolvedLanguage,
-      vatRate: parsed.vatRate ?? profile.vatRate,
+      vatRate,
       items,
       globalAssumptions: parsed.globalAssumptions ?? [],
       clientQuestions: parsed.clientQuestions ?? [],
@@ -206,6 +285,10 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       total,
       userRequest: req.body,
       status: "DRAFT",
+      city: resolvedCity ?? null,
+      marginPct,
+      tradeTypes: selectedTrades,
+      estimateNumber,
     });
 
     res.json(saved);
@@ -227,20 +310,22 @@ router.get("/:id", async (req: AuthRequest, res: Response) => {
   }
 });
 
-// PUT /:id — update items/status
+// PUT /:id — update items/status/title/marginPct
 router.put("/:id", async (req: AuthRequest, res: Response) => {
   try {
     const d = await storage.getDevis(req.params.id);
     if (!d || d.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Not found" });
 
-    const { items, status, title } = req.body;
+    const { items, status, title, marginPct } = req.body;
     const updatedItems: DevisItem[] = items ?? d.items;
-    const { subtotal, vatAmount, total } = computeTotals(updatedItems, d.vatRate);
+    const updatedMarginPct = marginPct !== undefined ? Number(marginPct) : (d.marginPct ?? 0);
+    const { subtotal, vatAmount, total } = computeTotals(updatedItems, d.vatRate, updatedMarginPct);
 
     const updated = await storage.updateDevis(req.params.id, {
       ...(items ? { items: updatedItems } : {}),
       ...(status ? { status } : {}),
       ...(title ? { title } : {}),
+      ...(marginPct !== undefined ? { marginPct: updatedMarginPct } : {}),
       subtotal,
       vatAmount,
       total,
@@ -275,32 +360,36 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       n == null ? "TBD" : `${cur} ${n.toLocaleString("fr-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="devis-${d.id.slice(0, 8)}.pdf"`);
+    res.setHeader("Content-Disposition", `attachment; filename="devis-${d.estimateNumber ?? d.id.slice(0, 8)}.pdf"`);
 
     const doc = new PDFDocument({ margin: 50, size: "A4" });
     doc.pipe(res);
 
-    // ── Header ─────────────────────────────────────────────────────────────────
     doc.fontSize(22).font("Helvetica-Bold").text("DEVIS / ESTIMATE", { align: "left" });
     doc.fontSize(10).font("Helvetica").fillColor("#666666")
-      .text(`Ref: ${d.id.slice(0, 8).toUpperCase()}  |  Date: ${new Date(d.createdAt).toLocaleDateString("fr-FR")}  |  ${countryProfile.name} (${d.countryCode}) — ${d.language}`, { align: "left" });
+      .text(
+        `Ref: ${d.estimateNumber ?? d.id.slice(0, 8).toUpperCase()}  |  Date: ${new Date(d.createdAt).toLocaleDateString("fr-FR")}  |  ${countryProfile.name} (${d.countryCode})${d.city ? " — " + d.city : ""}  |  ${d.language}`,
+        { align: "left" }
+      );
     doc.moveDown(0.5);
     doc.fontSize(16).font("Helvetica-Bold").fillColor("#000000").text(d.title);
+    if (d.description) {
+      doc.moveDown(0.2);
+      doc.fontSize(9).font("Helvetica").fillColor("#555555").text(d.description, { width: 495 });
+    }
     doc.moveDown(0.3);
     doc.fontSize(9).font("Helvetica").fillColor("#666666")
-      .text(`Currency: ${d.currency}  |  VAT Rate: ${d.vatRate}%  |  Status: ${d.status}`);
+      .text(`Currency: ${d.currency}  |  VAT: ${d.vatRate}%${d.marginPct ? "  |  Margin: " + d.marginPct + "%" : ""}  |  Status: ${d.status}`);
     doc.moveDown(1);
     doc.moveTo(50, doc.y).lineTo(545, doc.y).strokeColor("#e2e8f0").stroke();
     doc.moveDown(0.5);
 
-    // ── Pricing Notes ──────────────────────────────────────────────────────────
     if (d.pricingNotes) {
       doc.fontSize(10).font("Helvetica-Bold").fillColor("#000000").text("Pricing Notes");
       doc.fontSize(9).font("Helvetica").fillColor("#444444").text(d.pricingNotes, { width: 495 });
       doc.moveDown(1);
     }
 
-    // ── Items Table ────────────────────────────────────────────────────────────
     doc.fontSize(11).font("Helvetica-Bold").fillColor("#000000").text("Line Items");
     doc.moveDown(0.4);
 
@@ -344,17 +433,12 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       doc.text(itemTotal != null ? `${d.currency} ${itemTotal.toFixed(2)}` : "—", cols.total, rowY, { width: 66, align: "right" });
 
       rowY += rowH;
-
-      if (rowY > 740) {
-        doc.addPage();
-        rowY = 50;
-      }
+      if (rowY > 740) { doc.addPage(); rowY = 50; }
     }
 
     doc.moveTo(50, rowY + 4).lineTo(545, rowY + 4).strokeColor("#e2e8f0").stroke();
     rowY += 14;
 
-    // ── Totals ─────────────────────────────────────────────────────────────────
     const totalsX = 380;
     doc.fontSize(9).font("Helvetica").fillColor("#000000");
     doc.text("Subtotal (excl. VAT):", totalsX, rowY, { width: 100 });
@@ -374,18 +458,18 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
     if (needsReview) {
       doc.moveDown(0.5);
       doc.fontSize(8).font("Helvetica").fillColor("#b45309")
-        .text("⚠ Some unit prices are marked TBD. Total above reflects only priced items.", 50, rowY, { width: 495 });
+        .text("⚠ Some unit prices are TBD. Total reflects only priced items.", 50, rowY, { width: 495 });
       rowY += 16;
     }
 
     rowY += 8;
 
-    const section = (label: string, items: string[]) => {
-      if (!items || items.length === 0) return;
+    const section = (label: string, sectionItems: string[]) => {
+      if (!sectionItems || sectionItems.length === 0) return;
       if (rowY > 700) { doc.addPage(); rowY = 50; }
       doc.fontSize(10).font("Helvetica-Bold").fillColor("#000000").text(label, 50, rowY);
       rowY += 14;
-      for (const item of items) {
+      for (const item of sectionItems) {
         if (rowY > 740) { doc.addPage(); rowY = 50; }
         doc.fontSize(9).font("Helvetica").fillColor("#444444").text(`• ${item}`, 58, rowY, { width: 487 });
         rowY += doc.heightOfString(item, { width: 487 }) + 4;
@@ -393,13 +477,20 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       rowY += 6;
     };
 
+    if (d.marginPct && d.marginPct > 0) {
+      if (rowY > 700) { doc.addPage(); rowY = 50; }
+      doc.fontSize(8).font("Helvetica").fillColor("#64748b")
+        .text(`Margin applied: ${d.marginPct}% (included in subtotal)`, 50, rowY);
+      rowY += 14;
+    }
+
     section("Global Assumptions", d.globalAssumptions as string[]);
     section("Client Questions", d.clientQuestions as string[]);
     section("Exclusions", d.exclusions as string[]);
 
     doc.moveDown(2);
     doc.fontSize(7).fillColor("#94a3b8")
-      .text("Generated by Devis AI — WhatsDash. This is an estimate only. Final price may vary based on site conditions.", 50, doc.y, { align: "center", width: 495 });
+      .text("Generated by Devis Builder — WhatsDash. This is an estimate only. Final price may vary based on site conditions.", 50, doc.y, { align: "center", width: 495 });
 
     doc.end();
   } catch (e: any) {

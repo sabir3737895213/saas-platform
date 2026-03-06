@@ -1,0 +1,577 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card, CardContent, CardDescription, CardHeader, CardTitle,
+} from "@/components/ui/card";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Separator } from "@/components/ui/separator";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import {
+  Hammer, ChevronRight, ChevronLeft, Check, Loader2,
+  MapPin, Wrench, FileText, Sparkles, ArrowRight, Settings,
+} from "lucide-react";
+
+interface Country { code: string; name: string; currency: string; vatRate: number; languages: string[] }
+interface Trade { key: string; label: string; unit: string; description: string; baseTotal: number }
+interface DevisSettings { country: string; city: string | null; defaultMarginPct: number; vatRateDefault: number; locale: string }
+interface RatePreview {
+  country: string; city: string | null; currency: string; vatRate: number;
+  cityMultiplier: number; laborMultiplier: number; materialMultiplier: number;
+  rates: Record<string, { label: string; unit: string; laborRate: number; materialRate: number; totalRate: number }>;
+}
+
+const STEPS = [
+  { id: 1, title: "Location", icon: MapPin },
+  { id: 2, title: "Trades",   icon: Wrench },
+  { id: 3, title: "Project",  icon: FileText },
+  { id: 4, title: "Generate", icon: Sparkles },
+];
+
+export default function DevisBuilderPage() {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [step, setStep] = useState(1);
+
+  const [country, setCountry] = useState("FR");
+  const [city, setCity] = useState("");
+  const [language, setLanguage] = useState("FR");
+  const [quality, setQuality] = useState<"standard" | "premium">("standard");
+  const [vatOverride, setVatOverride] = useState<string>("");
+
+  const [selectedTrades, setSelectedTrades] = useState<string[]>([]);
+
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectDescription, setProjectDescription] = useState("");
+  const [measurements, setMeasurements] = useState("");
+  const [timeline, setTimeline] = useState("");
+  const [marginPct, setMarginPct] = useState<string>("10");
+
+  const [generatedId, setGeneratedId] = useState<string | null>(null);
+
+  const { data: countries = [] } = useQuery<Country[]>({ queryKey: ["/api/tenant/devis/countries"] });
+  const { data: allTrades = [] } = useQuery<Trade[]>({ queryKey: ["/api/tenant/devis/trades"] });
+  const { data: settings } = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
+
+  useEffect(() => {
+    if (settings) {
+      if (settings.country) setCountry(settings.country);
+      if (settings.city) setCity(settings.city);
+      if (settings.defaultMarginPct) setMarginPct(String(settings.defaultMarginPct));
+    }
+  }, [settings]);
+
+  const selectedCountryProfile = countries.find((c) => c.code === country);
+
+  useEffect(() => {
+    if (selectedCountryProfile) {
+      setLanguage(selectedCountryProfile.languages[0] ?? "FR");
+      setVatOverride(String(selectedCountryProfile.vatRate));
+    }
+  }, [country, selectedCountryProfile]);
+
+  const ratePreviewEnabled = step === 2 && country.length === 2;
+  const { data: ratePreview, isLoading: ratesLoading } = useQuery<RatePreview>({
+    queryKey: ["/api/tenant/devis-settings/preview-rates", country, city, quality, selectedTrades.join(",")],
+    queryFn: async () => {
+      const params = new URLSearchParams({ country, quality });
+      if (city.trim()) params.set("city", city.trim());
+      if (selectedTrades.length > 0) params.set("trades", selectedTrades.join(","));
+      const res = await fetch(`/api/tenant/devis-settings/preview-rates?${params}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("auth_token")}` },
+      });
+      if (!res.ok) throw new Error("Failed to load rates");
+      return res.json();
+    },
+    enabled: ratePreviewEnabled,
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: () =>
+      apiRequest("POST", "/api/tenant/devis/generate", {
+        countryCode: country,
+        city: city.trim() || undefined,
+        language,
+        qualityLevel: quality,
+        projectTitle: projectTitle.trim() || undefined,
+        projectDescription,
+        measurements: measurements.trim() || undefined,
+        timeline: timeline.trim() || undefined,
+        marginPct: Number(marginPct),
+        tradeTypes: selectedTrades,
+        vatRateOverride: vatOverride ? Number(vatOverride) : undefined,
+      }),
+    onSuccess: async (res) => {
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/devis"] });
+      setGeneratedId(data.id);
+    },
+    onError: (e: any) => {
+      toast({ title: "Generation failed", description: e.message, variant: "destructive" });
+      setStep(3);
+    },
+  });
+
+  const toggleTrade = (key: string) => {
+    setSelectedTrades((prev) =>
+      prev.includes(key) ? prev.filter((t) => t !== key) : [...prev, key]
+    );
+  };
+
+  const canNext1 = country.length === 2 && !!language;
+  const canNext3 = projectDescription.trim().length >= 20;
+
+  const stepDetails = [
+    { label: "Country", value: selectedCountryProfile?.name ?? country },
+    { label: "City", value: city || "Not specified" },
+    { label: "Language", value: language },
+    { label: "Quality", value: quality },
+    { label: "VAT", value: vatOverride ? vatOverride + "%" : "Country default" },
+    { label: "Trades", value: selectedTrades.length === 0 ? "All applicable" : selectedTrades.length + " selected" },
+    { label: "Margin", value: marginPct + "%" },
+  ];
+
+  return (
+    <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-teal-500/10">
+            <Hammer className="h-5 w-5 text-teal-400" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold">Devis Builder</h1>
+            <p className="text-sm text-muted-foreground">AI-powered construction estimator</p>
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate("/devis-settings")}
+          data-testid="button-builder-settings"
+        >
+          <Settings className="h-4 w-4 mr-1" />
+          Settings
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-0">
+        {STEPS.map((s, i) => {
+          const Icon = s.icon;
+          const isActive = step === s.id;
+          const isDone = step > s.id || generatedId !== null;
+          return (
+            <div key={s.id} className="flex items-center flex-1">
+              <div className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
+                isActive ? "bg-teal-500/20 text-teal-400" :
+                isDone ? "text-teal-500/60" : "text-muted-foreground"
+              }`}>
+                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                  isDone ? "bg-teal-500 text-white" : isActive ? "bg-teal-500/30 text-teal-300" : "bg-muted text-muted-foreground"
+                }`}>
+                  {isDone ? <Check className="h-3 w-3" /> : s.id}
+                </div>
+                <span className="text-sm font-medium hidden sm:block">{s.title}</span>
+              </div>
+              {i < STEPS.length - 1 && <ChevronRight className="h-4 w-4 text-muted-foreground/40 flex-shrink-0" />}
+            </div>
+          );
+        })}
+      </div>
+
+      {step === 1 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-teal-400" />
+              Location & Standards
+            </CardTitle>
+            <CardDescription>Set the country and city to calibrate pricing</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Country *</Label>
+                <Select value={country} onValueChange={setCountry}>
+                  <SelectTrigger data-testid="select-builder-country">
+                    <SelectValue placeholder="Select country" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {countries.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.name} ({c.code}) — {c.currency} · VAT {c.vatRate}%
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>City <span className="text-muted-foreground text-xs">(optional — enables city multiplier)</span></Label>
+                <Input
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  data-testid="input-builder-city"
+                  placeholder="e.g. Paris, Zurich, Madrid…"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Language *</Label>
+                <Select value={language} onValueChange={setLanguage}>
+                  <SelectTrigger data-testid="select-builder-language">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(selectedCountryProfile?.languages ?? ["FR"]).map((l) => (
+                      <SelectItem key={l} value={l}>{l}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Quality Level *</Label>
+                <Select value={quality} onValueChange={(v: any) => setQuality(v)}>
+                  <SelectTrigger data-testid="select-builder-quality">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="standard">Standard</SelectItem>
+                    <SelectItem value="premium">Premium (+20–50% materials)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>VAT Rate Override <span className="text-muted-foreground text-xs">(optional)</span></Label>
+                <Input
+                  value={vatOverride}
+                  onChange={(e) => setVatOverride(e.target.value)}
+                  data-testid="input-builder-vat"
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  placeholder={selectedCountryProfile ? String(selectedCountryProfile.vatRate) : "20"}
+                />
+                <p className="text-xs text-muted-foreground">Leave as country default or enter reduced rate for renovation</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Button
+                onClick={() => setStep(2)}
+                disabled={!canNext1}
+                data-testid="button-step1-next"
+              >
+                Next: Select Trades
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {step === 2 && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Wrench className="h-4 w-4 text-teal-400" />
+                Select Trades
+              </CardTitle>
+              <CardDescription>
+                Choose the trades involved. Leave all unchecked to let the AI determine them from your description.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {allTrades.map((trade) => {
+                  const checked = selectedTrades.includes(trade.key);
+                  return (
+                    <div
+                      key={trade.key}
+                      className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                        checked
+                          ? "border-teal-500/50 bg-teal-500/5"
+                          : "border-border hover:border-teal-500/30"
+                      }`}
+                      onClick={() => toggleTrade(trade.key)}
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={() => toggleTrade(trade.key)}
+                        data-testid={`checkbox-trade-${trade.key}`}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">{trade.label}</p>
+                        <p className="text-xs text-muted-foreground truncate">{trade.description}</p>
+                        <p className="text-xs text-teal-400 mt-0.5">
+                          ~{trade.baseTotal} EUR/{trade.unit} base
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {selectedTrades.length === 0 && (
+                <p className="text-sm text-amber-400 mt-3 flex items-center gap-1">
+                  No trades selected — AI will infer all relevant trades from your project description.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {ratesLoading && (
+            <Card>
+              <CardContent className="py-6 flex items-center justify-center gap-2 text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading adjusted rates…
+              </CardContent>
+            </Card>
+          )}
+
+          {ratePreview && !ratesLoading && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm text-muted-foreground">
+                  Adjusted Rate Preview — {ratePreview.country}{ratePreview.city ? " / " + ratePreview.city : ""} — {quality}
+                  <span className="ml-2 text-xs">
+                    (city ×{ratePreview.cityMultiplier.toFixed(2)}, labor ×{ratePreview.laborMultiplier.toFixed(2)}, mat ×{ratePreview.materialMultiplier.toFixed(2)})
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Trade</TableHead>
+                      <TableHead>Unit</TableHead>
+                      <TableHead className="text-right">Labor ({ratePreview.currency})</TableHead>
+                      <TableHead className="text-right">Materials ({ratePreview.currency})</TableHead>
+                      <TableHead className="text-right">Total ({ratePreview.currency})</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {Object.entries(ratePreview.rates).map(([key, rate]) => (
+                      <TableRow key={key} data-testid={`row-rate-${key}`}>
+                        <TableCell className="font-medium">{rate.label}</TableCell>
+                        <TableCell className="text-muted-foreground">/{rate.unit}</TableCell>
+                        <TableCell className="text-right">{rate.laborRate.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">{rate.materialRate.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-semibold text-teal-400">{rate.totalRate.toFixed(2)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+
+          <div className="flex justify-between">
+            <Button variant="outline" onClick={() => setStep(1)} data-testid="button-step2-back">
+              <ChevronLeft className="h-4 w-4 mr-1" />
+              Back
+            </Button>
+            <Button onClick={() => setStep(3)} data-testid="button-step2-next">
+              Next: Project Details
+              <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {step === 3 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-teal-400" />
+              Project Details
+            </CardTitle>
+            <CardDescription>Describe the project in detail for an accurate estimate</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="space-y-2">
+              <Label>Project Title <span className="text-muted-foreground text-xs">(optional)</span></Label>
+              <Input
+                value={projectTitle}
+                onChange={(e) => setProjectTitle(e.target.value)}
+                data-testid="input-builder-title"
+                placeholder="e.g. Kitchen renovation — Apartment Paris 15e"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Project Description * <span className="text-muted-foreground text-xs">(min 20 chars)</span></Label>
+              <Textarea
+                value={projectDescription}
+                onChange={(e) => setProjectDescription(e.target.value)}
+                data-testid="textarea-builder-description"
+                rows={5}
+                placeholder="Describe all the work to be done in as much detail as possible: surfaces, materials, existing conditions, special requirements…"
+              />
+              <p className="text-xs text-muted-foreground">{projectDescription.length} chars · min 20 required</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Measurements / Quantities <span className="text-muted-foreground text-xs">(optional)</span></Label>
+                <Textarea
+                  value={measurements}
+                  onChange={(e) => setMeasurements(e.target.value)}
+                  data-testid="textarea-builder-measurements"
+                  rows={3}
+                  placeholder="e.g. Total 65m2, living room 25m2, 2 bedrooms 12m2+10m2, ceiling height 2.7m"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Timeline <span className="text-muted-foreground text-xs">(optional)</span></Label>
+                <Textarea
+                  value={timeline}
+                  onChange={(e) => setTimeline(e.target.value)}
+                  data-testid="textarea-builder-timeline"
+                  rows={3}
+                  placeholder="e.g. 6 weeks starting April 2026"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 max-w-xs">
+              <Label>Contractor Margin (%)</Label>
+              <Input
+                value={marginPct}
+                onChange={(e) => setMarginPct(e.target.value)}
+                data-testid="input-builder-margin"
+                type="number"
+                step="0.5"
+                min={0}
+                max={100}
+              />
+              <p className="text-xs text-muted-foreground">Applied on top of adjusted base rates in the final estimate</p>
+            </div>
+
+            <Separator />
+
+            <div className="bg-muted/30 rounded-lg p-4 space-y-2">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Estimate Summary</p>
+              <div className="grid grid-cols-2 gap-x-8 gap-y-1">
+                {stepDetails.map((d) => (
+                  <div key={d.label} className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">{d.label}</span>
+                    <span className="font-medium">{d.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-between">
+              <Button variant="outline" onClick={() => setStep(2)} data-testid="button-step3-back">
+                <ChevronLeft className="h-4 w-4 mr-1" />
+                Back
+              </Button>
+              <Button
+                onClick={() => {
+                  setStep(4);
+                  generateMutation.mutate();
+                }}
+                disabled={!canNext3}
+                data-testid="button-generate-estimate"
+                className="bg-teal-600 hover:bg-teal-700"
+              >
+                <Sparkles className="h-4 w-4 mr-2" />
+                Generate Estimate
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {step === 4 && (
+        <Card>
+          <CardContent className="py-12">
+            {generateMutation.isPending && (
+              <div className="flex flex-col items-center gap-4 text-center">
+                <div className="relative">
+                  <div className="w-16 h-16 rounded-full bg-teal-500/20 flex items-center justify-center">
+                    <Sparkles className="h-8 w-8 text-teal-400" />
+                  </div>
+                  <div className="absolute inset-0 rounded-full border-2 border-teal-500/40 animate-ping" />
+                </div>
+                <div>
+                  <p className="text-lg font-semibold">Generating Your Estimate…</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    AI is analysing your project and applying {country} pricing with {marginPct}% margin.
+                    This takes 15–30 seconds.
+                  </p>
+                </div>
+                <Loader2 className="h-5 w-5 text-teal-400 animate-spin" />
+              </div>
+            )}
+
+            {generatedId && !generateMutation.isPending && (
+              <div className="flex flex-col items-center gap-5 text-center">
+                <div className="w-16 h-16 rounded-full bg-teal-500/20 flex items-center justify-center">
+                  <Check className="h-8 w-8 text-teal-500" />
+                </div>
+                <div>
+                  <p className="text-lg font-semibold">Estimate Generated!</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Your construction estimate is ready to review, edit, and download as PDF.
+                  </p>
+                </div>
+                <div className="flex gap-3">
+                  <Button
+                    onClick={() => navigate("/devis")}
+                    data-testid="button-view-estimates"
+                  >
+                    <ArrowRight className="h-4 w-4 mr-2" />
+                    View All Estimates
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setStep(1);
+                      setProjectTitle("");
+                      setProjectDescription("");
+                      setMeasurements("");
+                      setTimeline("");
+                      setSelectedTrades([]);
+                      setGeneratedId(null);
+                    }}
+                    data-testid="button-new-estimate"
+                  >
+                    New Estimate
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {generateMutation.isError && !generateMutation.isPending && (
+              <div className="flex flex-col items-center gap-4 text-center">
+                <p className="text-destructive font-semibold">Generation failed</p>
+                <Button variant="outline" onClick={() => setStep(3)} data-testid="button-retry">
+                  Go Back & Retry
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

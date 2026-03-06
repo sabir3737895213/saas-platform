@@ -1,0 +1,146 @@
+This technical plan and subsequent prompt are designed to integrate a professional, multi-country construction estimation engine into your existing SaaS without breaking the Drizzle/Turborepo architecture or the centralized billing ledger.
+
+### Part 1: Technical Implementation Plan
+
+1. **Schema Expansion (Drizzle):**
+* Add `devis_settings` for tenant-level localization (VAT, Currency, Locale, Region).
+* Add `estimates` for header-level data (Project info, computed totals, metadata).
+* Add `estimate_items` for granular line items (Labor vs. Materials, trade types).
+
+
+2. **Localization Engine (Backend Service):**
+* Implement a `CountryProfile` registry for EU, CH, and MA.
+* Define a `PricingMatrix` containing base rates for 10+ trades (Placo, Tiling, etc.).
+* Implement a `PriceAdjuster` that applies `laborIndex`, `materialIndex`, and `cityIndex` multipliers before sending context to the AI.
+
+
+3. **AI Gateway Integration (Security & Billing):**
+* Refactor any remaining direct `axios` calls in `packages/ai` or `apps/api` to route through `aiGateway.ts`.
+* Ensure `aiGateway` enforces the `tokensUsed` / `PLAN_LIMITS` logic and calls `storage.deductTokensAndLog`.
+
+
+4. **Structured AI Output (Prompt Engineering):**
+* Use a system prompt that mandates **JSON-only** output.
+* Define a Zod schema to validate the AI response (items, assumptions, exclusions).
+* Implement server-side recalculation of totals to prevent "AI math" errors.
+
+
+5. **PDF Engine:**
+* Implement a `pdfService.ts` using `PDFKit` to generate professional documents on the fly.
+* Configure a secure static file route `/api/files/tenant-:id/*` with tenant ownership verification.
+
+
+6. **Frontend Implementation:**
+* New `DevisBuilder` multi-step form page.
+* New `DevisSettings` page for index overrides and VAT defaults.
+* Zustand store integration using discrete selectors to prevent re-render loops.
+
+
+
+---
+
+### Part 2: The Replit Agent Prompt
+
+**Copy and paste the following into the Replit Agent:**
+
+```text
+Act as a Senior Full-Stack Engineer + SaaS Architect. Implement the "Devis Builder (AI Estimator) MVP" into the current monorepo.
+
+CRITICAL CONSTRAINTS:
+1. NO PRISMA. Use Drizzle ORM exclusively. Schema is in shared/schema.ts.
+2. NO BYPASS: Replace ALL direct OpenRouter/openrouter.ai calls with calls to apps/api/src/services/aiGateway.ts. 
+3. BILLING: Use only 'tokensUsed' and 'PLAN_LIMITS' for credits. remaining = limit - tokensUsed.
+4. AUDIT: Every AI call must result in a row in 'usage_logs' via 'storage.deductTokensAndLog(tenantId, usageObj)'.
+5. PDF: Use PDFKit (not Puppeteer).
+6. FRONTEND: Use Zustand separate selectors (no object literals in selectors) to avoid infinite loops.
+
+STEP 1: DATABASE UPDATES
+Update shared/schema.ts (read it first). Add:
+- 'devis_settings': tenantId (PK/FK), country, currency, locale, vatRateDefault, defaultMarginPct, laborIndexOverride, materialIndexOverride, region, city, paymentTermsText.
+- 'estimates': id (UUID), tenantId, estimateNumber, projectTitle, description, subtotal, vatRate, vatAmount, total, marginPctApplied, assumptions (JSON), exclusions (JSON).
+- 'estimate_items': id, estimateId, title, trade, category (materials/labor/etc), unit (m2/m/hour/day/unit), quantity, unitPrice, lineTotal.
+
+STEP 2: BACKEND LOCALIZATION & AI GATEWAY
+- Create 'apps/api/src/config/countryProfiles.ts' with ISO2 data for ALL EU + CH + MA, including VAT defaults, locales, and multipliers (laborIndex, materialIndex).
+- Create city multipliers for major metros (Paris, Zurich, Madrid, Casablanca, etc.).
+- Refactor apps/api/src/services/aiGateway.ts to be the ONLY file calling OpenRouter. It must handle tenant context loading, credit checks, and atomic token deduction.
+- Create 'apps/api/src/routes/devis.routes.ts'. 
+  - POST /generate: Uses Zod to validate input. Calls aiGateway with a strict system prompt for JSON ONLY. 
+  - SYSTEM PROMPT must include Trade Baselines and Country Multipliers.
+  - Server MUST recalculate all line totals and VAT after AI returns JSON.
+  - GET /:id/pdf: Uses PDFKit to generate a professional estimate PDF saved to 'uploads/tenant-{id}/estimates/'.
+
+STEP 3: FRONTEND UI
+- Add '/devis-builder' page: Multi-step form (Country/City, Trade selection, Description/Measurements, Margin %).
+- Show results in a clean shadcn Table.
+- Add Download PDF button.
+- Add '/devis-settings' page to manage VAT and Index overrides.
+- Update Sidebar to include 'Devis Builder'.
+
+STEP 4: VERIFICATION
+- Provide a grep command to confirm no 'openrouter.ai' exists outside aiGateway.ts.
+- Provide SQL to verify 'usage_logs' and 'estimates' tables are populated.
+- Provide curl for POST /api/tenant/devis/generate.
+
+```
+
+---
+
+### Part 3: Architecture & QA
+
+#### AI Contextual Data Flow
+
+#### trade & pricing logic
+
+* **Trades Supported:** Placo (Drywall), Tiling, Painting, Plumbing, Electricity, Masonry, Flooring, Roofing, Carpentry, Insulation.
+* **Base Pricing Calculation:**
+
+$$LineTotal = (Quantity \times (BaseRate \times LaborIndex \times RegionIndex)) \times (1 + Margin\%)$$
+
+
+* **VAT Handling:** Defaults to country standard (e.g., 20% FR, 7.7% CH, 20% MA) but is overridable in `devis_settings`.
+
+#### Verification Commands
+
+**1. Security Audit (Grepping for shadow AI calls):**
+
+```bash
+grep -r "openrouter.ai" . --exclude-dir=node_modules --exclude=apps/api/src/services/aiGateway.ts
+
+```
+
+*Expected: 0 results.*
+
+**2. SQL Verification:**
+
+```sql
+-- Check if AI usage was logged for the devis generation
+SELECT tenant_id, purpose, total_tokens, created_at 
+FROM usage_logs 
+ORDER BY created_at DESC LIMIT 5;
+
+-- Check if estimate totals match server-side recalculation
+SELECT project_title, subtotal, vat_amount, total 
+FROM estimates 
+ORDER BY created_at DESC LIMIT 5;
+
+```
+
+**3. API Connectivity Test:**
+
+```bash
+curl -X POST http://localhost:3000/api/tenant/devis/generate \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "projectTitle": "Kitchen Renovation",
+    "projectType": "renovation",
+    "trade": ["tiling", "plumbing"],
+    "description": "20m2 tiling and new sink installation",
+    "country": "FR",
+    "city": "Paris"
+  }'
+
+```
+
+Would you like me to generate the **detailed Trade Price Matrix** for the 27 EU countries now, or proceed with the **PDFKit template layout**?
