@@ -1,0 +1,223 @@
+As a Senior SaaS Architect, I am consolidating your platform’s "Backbone." By centralizing AI access into a single Gateway, we eliminate "shadow AI calls" that bypass the billing ledger. This ensures that whether a tenant sends a WhatsApp message or generates a PDF estimate, the tokens are deducted from the same `tokensUsed` bucket.
+
+### 1) Architectural Detection
+
+Based on your repository structure and previous implementations:
+
+* **Schema Path:** `shared/schema.ts` (Drizzle source of truth).
+* **Token Ledger:** `tokensUsed` (integer/bigint) represents the total consumed.
+* **Billing Logic:** `remaining = PLAN_LIMITS[tenant.plan] - tenant.tokensUsed`.
+* **Storage Path:** `apps/api/src/storage.ts` (contains `deductTokensAndLog` and `createAuditLog`).
+* **AI Access:** Direct `axios` calls to OpenRouter currently exist in `packages/ai/src/handler.ts` and `apps/api/src/routes/tenant.routes.ts`.
+
+---
+
+### 2) Implementation Deliverables
+
+#### A. Unified AI Gateway
+
+This is the **exclusive** gatekeeper for all LLM interactions.
+
+**`apps/api/src/services/aiGateway.ts`**
+
+```typescript
+import axios from 'axios';
+import { storage } from '../storage';
+import { PLAN_LIMITS } from '../config/constants'; // Auto-detected constants
+import { assertHasCredits, getRemainingTokens } from './limits';
+
+export async function callOpenRouterForTenant(params: { 
+  tenantId: string; 
+  messages: any[]; 
+  purpose: string; 
+}) {
+  const { tenantId, messages, purpose } = params;
+
+  // 1. Load Unified Context
+  const context = await storage.getTenantContext(tenantId);
+  if (!context.tenant || context.tenant.paymentVerified !== true) {
+    throw new Error("UNAUTHORIZED_ACCESS: Payment required.");
+  }
+
+  // 2. Enforce Credits (Centralized Ledger)
+  const threshold = Number(process.env.MIN_TOKENS_THRESHOLD || 500);
+  assertHasCredits(context.tenant, threshold);
+
+  // 3. Resolve Model from Admin Settings
+  const settings = await storage.getAdminSettings();
+  const modelToUse = settings?.defaultModel || 'openai/gpt-4o-mini';
+
+  // 4. Call OpenRouter
+  const response = await axios.post(
+    'https://openrouter.ai/api/v1/chat/completions',
+    {
+      model: modelToUse,
+      messages: messages,
+      user: tenantId, // Pass tenantId to OpenRouter for their internal logs
+    },
+    {
+      headers: {
+        'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        'Content-Type': 'application/json'
+      }
+    }
+  );
+
+  const replyText = response.data.choices[0].message.content;
+  const usage = response.data.usage;
+
+  // 5. ATOMIC BILLING (The Single Ledger Rule)
+  await storage.deductTokensAndLog(tenantId, {
+    model: modelToUse,
+    promptTokens: usage.prompt_tokens,
+    completionTokens: usage.completion_tokens,
+    totalTokens: usage.total_tokens,
+    requestId: response.data.id
+  });
+
+  const remainingTokens = getRemainingTokens(context.tenant) - usage.total_tokens;
+
+  return { replyText, model: modelToUse, usage, remainingTokens };
+}
+
+```
+
+#### B. Tenant Context Builder
+
+**`apps/api/src/storage.ts`** (Add this method)
+
+```typescript
+async getTenantContext(tenantId: string) {
+  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId));
+  const [profile] = await db.select().from(businessProfiles).where(eq(businessProfiles.tenantId, tenantId));
+  const catalogItems = await db.select().from(catalog).where(eq(catalog.tenantId, tenantId));
+
+  return {
+    tenant, // Base info, plan, tokensUsed, paymentVerified
+    profile, // FAQ, Guidelines, Profession
+    catalog: catalogItems, // Services/Products for AI to reference
+    isConfigured: !!profile
+  };
+}
+
+```
+
+#### C. Limits & Billing Helpers
+
+**`apps/api/src/services/limits.ts`**
+
+```typescript
+import { PLAN_LIMITS, EMAIL_LIMITS } from '../config/constants';
+
+export const getRemainingTokens = (tenant: any) => {
+  const limit = PLAN_LIMITS[tenant.plan] || PLAN_LIMITS.FREE;
+  return Number(limit) - Number(tenant.tokensUsed || 0);
+};
+
+export const assertHasCredits = (tenant: any, threshold: number) => {
+  const remaining = getRemainingTokens(tenant);
+  if (remaining < threshold) {
+    throw new Error("INSUFFICIENT_CREDITS: Please top up to continue using AI features.");
+  }
+};
+
+export const assertPaid = (tenant: any) => {
+  if (!tenant.paymentVerified) {
+    throw new Error("PAYMENT_REQUIRED: This feature is only available for active subscribers.");
+  }
+};
+
+```
+
+#### D. Shared PDF Service (MVP)
+
+**`apps/api/src/services/pdf.ts`**
+
+```typescript
+import puppeteer from 'puppeteer'; // or your existing PDF lib
+import fs from 'fs';
+import path from 'path';
+
+export async function generatePdfFromHtml(params: { html: string; filename: string; tenantId: string }) {
+  const { html, filename, tenantId } = params;
+  const dir = path.join(process.cwd(), 'uploads', `tenant-${tenantId}`);
+  
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+
+  const browser = await puppeteer.launch({ args: ['--no-sandbox'] });
+  const page = await browser.newPage();
+  await page.setContent(html);
+  const filePath = path.join(dir, filename);
+  await page.pdf({ path: filePath, format: 'A4' });
+  await browser.close();
+
+  return `/api/files/tenant-${tenantId}/${filename}`;
+}
+
+```
+
+---
+
+### 3) Global Refactoring (Service Integration)
+
+To enforce the backbone, you must swap direct AI calls with the `aiGateway`:
+
+1. **WhatsApp Worker Webhook (`/api/worker/inbound-message`):**
+* **Old:** Called `axios.post('https://openrouter.ai/...')`.
+* **New:** `const { replyText } = await aiGateway.callOpenRouterForTenant({ tenantId, messages, purpose: 'whatsapp_reply' });`
+
+
+2. **AI Test Endpoint (`/api/tenant/ai/test`):**
+* **Old:** Manually deducted tokens after response.
+* **New:** Call `aiGateway`. Remove manual `deductTokensAndLog` from the route; the Gateway handles it.
+
+
+
+---
+
+### 4) QA & Verification
+
+**Replit Commands:**
+
+```bash
+# 1. Check for shadow AI calls (should return zero results outside of aiGateway.ts)
+grep -r "openrouter.ai" . --exclude="aiGateway.ts"
+
+# 2. Run dev
+npm run dev
+
+```
+
+**cURL Verification:**
+
+```bash
+# Test AI Gate blocking unpaid tenant
+curl -X POST http://localhost:3000/api/tenant/ai/test \
+  -H "Authorization: Bearer <UNPAID_TOKEN>" \
+  -d '{"message": "Hello"}'
+# Expected: 403 or Error: PAYMENT_REQUIRED
+
+# Test Audit Log for Admin Top-up
+curl -X POST http://localhost:3000/api/admin/tenants/<ID>/topup \
+  -H "Authorization: Bearer <ADMIN_TOKEN>" \
+  -d '{"amount": 5000}'
+
+```
+
+**SQL Verification:**
+
+```sql
+-- Confirm token deduction across ALL purposes
+SELECT tenant_id, model, total_tokens, created_at 
+FROM usage_logs 
+WHERE tenant_id = 'YOUR_TENANT_ID'
+ORDER BY created_at DESC;
+
+-- Confirm Audit Logs for admin actions
+SELECT action_type, delta_tokens, note, created_at 
+FROM admin_audit_logs 
+ORDER BY created_at DESC;
+
+```
+
+Would you like me to now generate the **AI Prompt Templates** that use this new `getTenantContext` to ensure the AI knows your business FAQ and pricing when answering WhatsApp messages?

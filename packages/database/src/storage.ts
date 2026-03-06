@@ -100,6 +100,13 @@ export interface IStorage {
   getAuditLogs(limit?: number): Promise<any[]>;
   getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string } | undefined>;
 
+  getTenantContext(tenantId: string): Promise<{
+    tenant: Tenant | undefined;
+    profile: BusinessProfile | undefined;
+    products: Product[];
+    isConfigured: boolean;
+  }>;
+
   // ── Email Marketing ──────────────────────────────────────────────────────────
   getContacts(tenantId: string): Promise<Contact[]>;
   getContact(id: string): Promise<Contact | undefined>;
@@ -448,6 +455,15 @@ export class DrizzleStorage implements IStorage {
   async getAdminSettings() {
     const rows = await db.select().from(adminSettings).where(eq(adminSettings.id, 1));
     return rows[0] as { id: number; defaultModel: string; adminEmail: string } | undefined;
+  }
+
+  async getTenantContext(tenantId: string) {
+    const [tenant, profile, productItems] = await Promise.all([
+      db.select().from(tenants).where(eq(tenants.id, tenantId)).then((r) => r[0] as Tenant | undefined),
+      db.select().from(businessProfiles).where(eq(businessProfiles.tenantId, tenantId)).then((r) => r[0] as BusinessProfile | undefined),
+      db.select().from(products).where(eq(products.tenantId, tenantId)) as Promise<Product[]>,
+    ]);
+    return { tenant, profile, products: productItems, isConfigured: !!profile };
   }
 
   // ── Email Marketing ──────────────────────────────────────────────────────────

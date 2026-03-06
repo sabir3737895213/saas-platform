@@ -1,0 +1,118 @@
+import axios from "axios";
+import { storage } from "@whatsdash/database";
+import type { Tenant } from "@whatsdash/database";
+import { getRemainingTokens, assertHasCredits } from "./limits.js";
+
+const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
+const MIN_TOKENS_THRESHOLD = parseInt(process.env.MIN_TOKENS_THRESHOLD ?? "500", 10);
+
+export async function callOpenRouterForTenant(params: {
+  tenant: Tenant;
+  messages: { role: string; content: string }[];
+  purpose: string;
+}): Promise<{
+  replyText: string;
+  model: string;
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+  remainingTokens: number;
+}> {
+  const { tenant, messages, purpose } = params;
+
+  assertHasCredits(tenant, MIN_TOKENS_THRESHOLD);
+
+  const settings = await storage.getAdminSettings();
+  const model = settings?.defaultModel ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
+
+  const response = await axios.post(
+    `${OPENROUTER_BASE}/chat/completions`,
+    { model, temperature: 0.2, messages, user: tenant.id },
+    {
+      headers: {
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": process.env.OPENROUTER_SITE_URL ?? "https://localhost",
+        "X-Title": `WhatsDash ${purpose}`,
+      },
+      timeout: 30_000,
+    }
+  );
+
+  const replyText: string = response.data.choices[0].message.content;
+  const usage = response.data.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+
+  if (usage.total_tokens > 0) {
+    await storage
+      .deductTokensAndLog(tenant.id, {
+        model,
+        promptTokens: usage.prompt_tokens ?? 0,
+        completionTokens: usage.completion_tokens ?? 0,
+        totalTokens: usage.total_tokens,
+        requestId: response.data.id,
+      })
+      .catch((err: any) => console.warn(`[aiGateway:${purpose}] Usage tracking failed:`, err.message));
+  }
+
+  const remainingTokens = getRemainingTokens(tenant) - (usage.total_tokens ?? 0);
+  return { replyText, model, usage, remainingTokens };
+}
+
+export async function handleIncomingMessage(tenantId: string, userText: string): Promise<string> {
+  try {
+    const ctx = await storage.getTenantContext(tenantId);
+
+    if (!ctx.tenant) return "I am currently unavailable.";
+
+    if (!ctx.tenant.paymentVerified) {
+      console.warn(`[aiGateway] Tenant ${tenantId} payment not verified — blocking.`);
+      return "Account inactive. Please contact support.";
+    }
+
+    if (!ctx.isConfigured) {
+      return "I am currently unavailable.";
+    }
+
+    const remaining = getRemainingTokens(ctx.tenant);
+    if (remaining < MIN_TOKENS_THRESHOLD) {
+      console.warn(`[aiGateway] Tenant ${tenantId} token balance critically low (${remaining} remaining).`);
+      return "AI credits depleted. Please top up to continue.";
+    }
+
+    const { profile, products } = ctx;
+
+    const systemPrompt = [
+      `You are an AI assistant for ${profile!.profession}.`,
+      `Description: ${profile!.description}`,
+      profile!.offers ? `Offers: ${profile!.offers}` : "",
+      profile!.faq ? `FAQ: ${profile!.faq}` : "",
+      profile!.guidelines ? `Guidelines: ${profile!.guidelines}` : "",
+      products.length
+        ? `Products: ${products.map((p: any) => `${p.name} ($${p.price})`).join(", ")}`
+        : "",
+      "",
+      "RULES:",
+      "- Reply in short, conversational WhatsApp-style messages.",
+      '- NEVER invent information. If you don\'t know, say: "I will transfer you to a human."',
+      "- Detect the user's language and reply in the same language.",
+      "- If taking an order, explicitly ask for the shipping address.",
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+
+    const messages = [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userText.trim() },
+    ];
+
+    const { replyText } = await callOpenRouterForTenant({
+      tenant: ctx.tenant,
+      messages,
+      purpose: "whatsapp_reply",
+    });
+
+    return replyText;
+  } catch (error: any) {
+    console.error(`[aiGateway] handleIncomingMessage error for tenant ${tenantId}:`, error.message);
+    return "I'm having trouble connecting right now. Please try again later.";
+  }
+}

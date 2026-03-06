@@ -1,6 +1,11 @@
 import type { BusinessProfile, Message } from "@whatsdash/database";
 
-const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
+/**
+ * @deprecated Direct LLM calls have been consolidated into
+ * apps/api/src/services/aiGateway.ts. The chat() and generateReply()
+ * functions below are stubs — they are not called by any active code path.
+ * Use aiGateway.callOpenRouterForTenant or aiGateway.handleIncomingMessage instead.
+ */
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -14,9 +19,6 @@ export interface AIConfig {
   siteName?: string;
 }
 
-/**
- * Build an OpenRouter-compatible system prompt from the tenant's business profile.
- */
 export function buildSystemPrompt(profile: BusinessProfile): string {
   const lines = [
     `You are an AI assistant for a ${profile.profession} business.`,
@@ -29,61 +31,21 @@ export function buildSystemPrompt(profile: BusinessProfile): string {
   return lines.join("\n");
 }
 
-/**
- * Send a chat request to OpenRouter and return the assistant's reply.
- * Falls back to a placeholder message if the API key is not configured.
- */
+/** @deprecated Use aiGateway.callOpenRouterForTenant */
 export async function chat(
-  messages: ChatMessage[],
-  config: Partial<AIConfig> = {}
+  _messages: ChatMessage[],
+  _config: Partial<AIConfig> = {}
 ): Promise<string> {
-  const apiKey = config.apiKey ?? process.env.OPENROUTER_API_KEY;
-
-  if (!apiKey) {
-    return "[AI] OpenRouter API key not configured. Set OPENROUTER_API_KEY to enable AI replies.";
-  }
-
-  const model = config.model ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
-
-  const response = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": config.siteUrl ?? process.env.OPENROUTER_SITE_URL ?? "https://localhost",
-      "X-Title": config.siteName ?? process.env.OPENROUTER_SITE_NAME ?? "WhatsDash",
-    },
-    body: JSON.stringify({ model, messages }),
-  });
-
-  if (!response.ok) {
-    const err = await response.text();
-    throw new Error(`OpenRouter error ${response.status}: ${err}`);
-  }
-
-  const data = await response.json() as any;
-  return data.choices?.[0]?.message?.content ?? "";
+  console.warn("[packages/ai] chat() is deprecated. Use apps/api/src/services/aiGateway.ts instead.");
+  return "[AI] Please use the gateway API.";
 }
 
-/**
- * Generate an AI reply to a new customer message, given the conversation history
- * and the tenant's business profile.
- */
+/** @deprecated Use aiGateway.handleIncomingMessage */
 export async function generateReply(
   profile: BusinessProfile,
   history: Message[],
-  newCustomerMessage: string,
+  newCustomerMessage: string
 ): Promise<string> {
-  const systemPrompt = buildSystemPrompt(profile);
-
-  const messages: ChatMessage[] = [
-    { role: "system", content: systemPrompt },
-    ...history.map((m) => ({
-      role: m.sender === "BOT" ? ("assistant" as const) : ("user" as const),
-      content: m.content,
-    })),
-    { role: "user", content: newCustomerMessage },
-  ];
-
-  return chat(messages);
+  console.warn("[packages/ai] generateReply() is deprecated. Use apps/api/src/services/aiGateway.ts instead.");
+  return "[AI] Please use the gateway API.";
 }

@@ -1,12 +1,8 @@
 import { Resend } from "resend";
 import { storage } from "@whatsdash/database";
 import type { EmailJobData } from "../lib/emailQueue.js";
-
-export const EMAIL_LIMITS: Record<string, number> = {
-  FREE: 0,
-  PRO: 5000,
-  BUSINESS: 20000,
-};
+import { EMAIL_LIMITS } from "../config/limits.js";
+export { EMAIL_LIMITS };
 
 let resendClient: Resend | null = null;
 export function getResend(): Resend {

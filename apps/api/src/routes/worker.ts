@@ -1,15 +1,14 @@
 import { Router, type Request, type Response } from "express";
-import axios from "axios";
 import { storage } from "@whatsdash/database";
 import { workerAuth } from "../middleware/workerAuth.js";
+import { callOpenRouterForTenant } from "../services/aiGateway.js";
+import { getRemainingTokens } from "../services/limits.js";
 
 const router = Router();
 
 router.use(workerAuth);
 
-const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
 const MIN_TOKENS_THRESHOLD = parseInt(process.env.MIN_TOKENS_THRESHOLD ?? "500", 10);
-const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
 
 /**
  * POST /api/worker/tenants/:tenantId/inbound-message
@@ -18,7 +17,7 @@ const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
  */
 router.post("/tenants/:tenantId/inbound-message", async (req: Request, res: Response) => {
   const { tenantId } = req.params;
-  const { text, from } = req.body as { text: string; from?: string };
+  const { text } = req.body as { text: string; from?: string };
 
   if (!text || typeof text !== "string") {
     res.status(400).json({ blockedReason: "Missing text" });
@@ -37,8 +36,7 @@ router.post("/tenants/:tenantId/inbound-message", async (req: Request, res: Resp
       return;
     }
 
-    const planLimit = PLAN_LIMITS[tenant.plan ?? "FREE"] ?? PLAN_LIMITS.FREE;
-    const remaining = planLimit - (tenant.tokensUsed ?? 0);
+    const remaining = getRemainingTokens(tenant);
     if (remaining < MIN_TOKENS_THRESHOLD) {
       res.json({ blockedReason: "AI credits depleted. Please top up to continue." });
       return;
@@ -54,8 +52,6 @@ router.post("/tenants/:tenantId/inbound-message", async (req: Request, res: Resp
       res.json({ blockedReason: "I am currently unavailable." });
       return;
     }
-
-    const model = settings?.defaultModel ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
 
     const systemPrompt = [
       `You are an AI assistant for ${profile.profession}.`,
@@ -77,39 +73,16 @@ router.post("/tenants/:tenantId/inbound-message", async (req: Request, res: Resp
       .join("\n")
       .trim();
 
-    const response = await axios.post(
-      `${OPENROUTER_BASE}/chat/completions`,
-      {
-        model,
-        temperature: 0.2,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: text.trim() },
-        ],
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": process.env.OPENROUTER_SITE_URL ?? "https://whatsdash.app",
-          "X-Title": "WhatsDash",
-        },
-        timeout: 30_000,
-      }
-    );
+    const messages = [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: text.trim() },
+    ];
 
-    const replyText: string = response.data.choices[0].message.content;
-    const usage = response.data.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
-
-    if (usage.total_tokens > 0) {
-      await storage.deductTokensAndLog(tenantId, {
-        model,
-        promptTokens: usage.prompt_tokens ?? 0,
-        completionTokens: usage.completion_tokens ?? 0,
-        totalTokens: usage.total_tokens,
-        requestId: response.data.id,
-      }).catch((err: any) => console.warn("[Worker Webhook] Usage tracking failed:", err.message));
-    }
+    const { replyText } = await callOpenRouterForTenant({
+      tenant,
+      messages,
+      purpose: "whatsapp_reply",
+    });
 
     res.json({ replyText });
   } catch (err: any) {

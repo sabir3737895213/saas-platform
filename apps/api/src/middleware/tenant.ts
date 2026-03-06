@@ -2,12 +2,7 @@ import jwt from "jsonwebtoken";
 import { storage } from "@whatsdash/database";
 import type { Tenant } from "@whatsdash/database";
 import type { Request, Response, NextFunction } from "express";
-
-const PLAN_LIMITS: Record<string, number> = {
-  FREE: 100,
-  PRO: 10000,
-  BUSINESS: 100000,
-};
+import { PLAN_LIMITS } from "../config/limits.js";
 
 export interface AuthRequest extends Request {
   tenant?: Tenant;

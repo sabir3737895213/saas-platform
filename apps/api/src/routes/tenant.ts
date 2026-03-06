@@ -1,7 +1,8 @@
 import { Router, type Response } from "express";
 import axios from "axios";
 import { storage } from "@whatsdash/database";
-import { handleIncomingMessage } from "@whatsdash/ai";
+import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGateway.js";
+import { getRemainingTokens } from "../services/limits.js";
 import { enqueueCampaign } from "@whatsdash/campaign";
 import type { AuthRequest } from "../middleware/tenant.js";
 
@@ -230,9 +231,7 @@ router.post("/ai/test", async (req: AuthRequest, res: Response) => {
 
     const tenant = req.tenant!;
     const threshold = parseInt(process.env.MIN_TOKENS_THRESHOLD ?? "500", 10);
-    const planLimits: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
-    const planLimit = planLimits[tenant.plan ?? "FREE"] ?? planLimits.FREE;
-    const remaining = planLimit - (tenant.tokensUsed ?? 0);
+    const remaining = getRemainingTokens(tenant);
 
     if (remaining < threshold) {
       return res.status(402).json({
@@ -241,39 +240,13 @@ router.post("/ai/test", async (req: AuthRequest, res: Response) => {
       });
     }
 
-    const settings = await storage.getAdminSettings();
-    const model = settings?.defaultModel ?? "openai/gpt-4o-mini";
-
-    const response = await axios.post(
-      "https://openrouter.ai/api/v1/chat/completions",
-      { model, messages: [{ role: "user", content: message.trim() }] },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": process.env.OPENROUTER_SITE_URL ?? "https://localhost",
-          "X-Title": "WhatsDash AI Test",
-        },
-      }
-    );
-
-    const reply: string = response.data.choices[0].message.content;
-    const usage = response.data.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
-
-    await storage.deductTokensAndLog(tenant.id, {
-      model,
-      promptTokens: usage.prompt_tokens ?? 0,
-      completionTokens: usage.completion_tokens ?? 0,
-      totalTokens: usage.total_tokens ?? 0,
-      requestId: response.data.id,
+    const { replyText, model, usage, remainingTokens } = await callOpenRouterForTenant({
+      tenant,
+      messages: [{ role: "user", content: message.trim() }],
+      purpose: "ai_test",
     });
 
-    res.json({
-      reply,
-      model,
-      usage,
-      remainingTokens: remaining - (usage.total_tokens ?? 0),
-    });
+    res.json({ reply: replyText, model, usage, remainingTokens });
   } catch (e: any) {
     console.error("[AI Test] Error:", e.message);
     const status = e.response?.status ?? 500;
