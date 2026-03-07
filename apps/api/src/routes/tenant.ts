@@ -256,6 +256,54 @@ router.post("/ai/test", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// ── WhatsApp Worker — health / backup / restore proxy ─────────────────────
+// GET /whatsapp/health → Worker GET /health
+router.get("/whatsapp/health", async (_req: AuthRequest, res: Response) => {
+  try {
+    const data = await workerGet("/health");
+    if (!data) return res.json({ ok: false, status: "WORKER_UNAVAILABLE" });
+    res.json({ ok: true, ...data });
+  } catch {
+    res.json({ ok: false, status: "WORKER_UNAVAILABLE" });
+  }
+});
+
+// POST /whatsapp/session/backup → Worker POST /session/backup/:tenantId
+router.post("/whatsapp/session/backup", async (req: AuthRequest, res: Response) => {
+  const tenantId = req.tenant!.id;
+  try {
+    const data = await workerPost(`/session/backup/${tenantId}`);
+    if (!data) return res.json({ ok: false, status: "WORKER_UNAVAILABLE" });
+    res.json(data);
+  } catch {
+    res.json({ ok: false, status: "WORKER_UNAVAILABLE" });
+  }
+});
+
+// POST /whatsapp/session/restore → Worker POST /session/restore/:tenantId
+router.post("/whatsapp/session/restore", async (req: AuthRequest, res: Response) => {
+  const tenantId = req.tenant!.id;
+  try {
+    const data = await workerPost(`/session/restore/${tenantId}`);
+    if (!data) return res.json({ ok: false, status: "WORKER_UNAVAILABLE" });
+    res.json(data);
+  } catch {
+    res.json({ ok: false, status: "WORKER_UNAVAILABLE" });
+  }
+});
+
+// GET /whatsapp/session/backup/status → Worker GET /session/backup/status/:tenantId
+router.get("/whatsapp/session/backup/status", async (req: AuthRequest, res: Response) => {
+  const tenantId = req.tenant!.id;
+  try {
+    const data = await workerGet(`/session/backup/status/${tenantId}`);
+    if (!data) return res.json({ ok: false, status: "WORKER_UNAVAILABLE" });
+    res.json(data);
+  } catch {
+    res.json({ ok: false, status: "WORKER_UNAVAILABLE" });
+  }
+});
+
 // ── Locale / i18n preference ────────────────────────────────────────────────
 router.patch("/settings/locale", async (req: AuthRequest, res: Response) => {
   try {

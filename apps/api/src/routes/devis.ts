@@ -368,6 +368,47 @@ router.delete("/:id", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// GET /:id/context — AI-ready estimate summary (tenant-scoped)
+router.get("/:id/context", async (req: AuthRequest, res: Response) => {
+  try {
+    const d = await storage.getDevis(req.params.id);
+    if (!d || d.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Not found" });
+
+    const items = d.items as DevisItem[];
+    const topItems = [...items]
+      .filter((i) => i.unitPrice != null)
+      .sort((a, b) => (b.quantity * (b.unitPrice ?? 0)) - (a.quantity * (a.unitPrice ?? 0)))
+      .slice(0, 5)
+      .map((i) => ({ title: i.title, quantity: i.quantity, unitPrice: i.unitPrice, unit: i.unit }));
+
+    res.json({
+      id: d.id,
+      estimateNumber: d.estimateNumber,
+      projectTitle: d.title,
+      country: d.countryCode,
+      currency: d.currency,
+      language: d.language,
+      status: d.status,
+      createdAt: d.createdAt,
+      totals: {
+        subtotal: d.subtotal,
+        vatRate: d.vatRate,
+        vatAmount: d.vatAmount,
+        total: d.total,
+        marginPct: d.marginPct,
+      },
+      topItems,
+      itemCount: items.length,
+      notes: d.pricingNotes ?? null,
+      globalAssumptions: d.globalAssumptions ?? [],
+      clientQuestions: d.clientQuestions ?? [],
+      exclusions: d.exclusions ?? [],
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // GET /:id/pdf — stream PDF
 router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
   try {
