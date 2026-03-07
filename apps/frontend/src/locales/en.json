@@ -229,5 +229,14 @@
   },
   "actions": {
     "search_estimates": "Search by number or title…"
+  },
+  "landing": {
+    "hero_title": "The WhatsApp SaaS Platform Built for Growth",
+    "hero_subtitle": "Manage WhatsApp sessions, generate AI construction estimates, and send targeted email campaigns — all in one multi-tenant dashboard.",
+    "cta_login": "Sign in",
+    "cta_admin": "Admin",
+    "feature_whatsapp": "WhatsApp Session Management with AI Auto-Reply",
+    "feature_devis": "AI-Powered Construction Estimate Builder",
+    "feature_email": "Targeted Email Marketing Campaigns"
   }
 }

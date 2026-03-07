@@ -9,6 +9,7 @@ import workerRouter from "./routes/worker.js";
 import emailRouter from "./routes/email.js";
 import devisRouter from "./routes/devis.js";
 import devisSettingsRouter from "./routes/devisSettings.js";
+import testRouter from "./routes/test.routes.js";
 import { tenantMiddleware, jwtOnly, type AuthRequest } from "./middleware/tenant.js";
 import { storage } from "@whatsdash/database";
 import { startCampaignWorker } from "@whatsdash/campaign";
@@ -60,6 +61,12 @@ app.use("/api/admin", adminRouter);
 app.use("/api/tenant/email", tenantMiddleware(), emailRouter);
 app.use("/api/tenant/devis", tenantMiddleware(), devisRouter);
 app.use("/api/tenant/devis-settings", tenantMiddleware(), devisSettingsRouter);
+
+// ── E2E Test Harness (ONLY when E2E_MODE=true) ────────────────────────────────
+if (process.env.E2E_MODE === "true") {
+  app.use("/api/test", testRouter);
+  console.log("⚠️  E2E_MODE active — /api/test routes enabled");
+}
 
 // ── WhatsApp Worker webhook (no tenantMiddleware — uses x-worker-secret) ───────
 app.use("/api/worker", workerRouter);

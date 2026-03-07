@@ -229,5 +229,14 @@
   },
   "actions": {
     "search_estimates": "Buscar por número o título…"
+  },
+  "landing": {
+    "hero_title": "La plataforma SaaS de WhatsApp diseñada para crecer",
+    "hero_subtitle": "Gestiona sesiones de WhatsApp, genera presupuestos de construcción con IA y envía campañas de email segmentadas — todo en un único panel multi-tenant.",
+    "cta_login": "Iniciar sesión",
+    "cta_admin": "Admin",
+    "feature_whatsapp": "Gestión de sesiones WhatsApp con respuesta automática IA",
+    "feature_devis": "Generador de presupuestos de construcción con IA",
+    "feature_email": "Campañas de email marketing segmentadas"
   }
 }

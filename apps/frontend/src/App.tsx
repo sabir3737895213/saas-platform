@@ -40,6 +40,7 @@ import DevisAI from "@/pages/tenant/devis";
 import DevisBuilder from "@/pages/tenant/devis-builder";
 import DevisSettingsPage from "@/pages/tenant/devis-settings";
 import DevisDownloads from "@/pages/tenant/devis-downloads";
+import Landing from "@/pages/landing";
 import NotFound from "@/pages/not-found";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -136,6 +137,7 @@ export default function App() {
         <BrowserRouter>
           <LanguageInit />
           <Routes>
+            <Route path="/"           element={<Landing />} />
             <Route path="/login"      element={<Login />} />
             <Route path="/checkout"   element={<Checkout />} />
             <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
