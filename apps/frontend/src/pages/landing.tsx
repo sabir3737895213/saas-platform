@@ -2,6 +2,7 @@ import { Navigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/store/auth";
 import { useLanguage, SUPPORTED_LOCALES } from "@/hooks/useLanguage";
+import heroImage from "@assets/Screenshot_2026-03-07_045010_1772856361177.png";
 import {
   Zap,
   MessageSquare,
@@ -132,49 +133,71 @@ export default function Landing() {
 
       {/* ── Hero ─────────────────────────────────────────────────────────── */}
       <section className="relative pt-32 pb-24 overflow-hidden">
-        {/* Glow — sits behind text via pointer-events-none */}
+        {/* Glow */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-teal-500/10 blur-[140px] rounded-full"
+          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[600px] bg-teal-500/10 blur-[140px] rounded-full"
         />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 text-center">
-          <h1
-            className="text-4xl md:text-7xl font-extrabold tracking-tight mb-6 bg-gradient-to-b from-white to-slate-400 bg-clip-text text-transparent"
-            data-testid="text-hero-title"
-          >
-            {t("landing.hero_title")}
-          </h1>
-
-          <p
-            className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed"
-            data-testid="text-hero-subtitle"
-          >
-            {t("landing.hero_subtitle")}
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link to="/login">
-              <Button
-                size="lg"
-                className="bg-teal-600 hover:bg-teal-500 text-white px-8 py-6 rounded-full text-lg shadow-lg shadow-teal-900/30 gap-2"
-                data-testid="button-hero-cta-primary"
+        <div className="relative z-10 max-w-7xl mx-auto px-4">
+          <div className="flex flex-col md:flex-row items-center gap-12">
+            {/* Text column */}
+            <div className="flex-1 text-center md:text-start">
+              <h1
+                className="text-4xl md:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-b from-white to-slate-400 bg-clip-text text-transparent leading-tight"
+                data-testid="text-hero-title"
               >
-                {t("landing.cta_primary")}
-                <Arrow size={20} />
-              </Button>
-            </Link>
+                {t("landing.hero_title")}
+              </h1>
 
-            <Link to="/admin/login">
-              <Button
-                size="lg"
-                variant="outline"
-                className="border-slate-700 bg-slate-900/50 backdrop-blur-sm px-8 py-6 rounded-full text-lg text-slate-300 hover:text-white hover:border-teal-600"
-                data-testid="button-hero-cta-secondary"
+              <p
+                className="text-lg text-slate-400 max-w-xl mb-10 leading-relaxed"
+                data-testid="text-hero-subtitle"
               >
-                {t("landing.cta_secondary")}
-              </Button>
-            </Link>
+                {t("landing.hero_subtitle")}
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-center md:items-start justify-center md:justify-start gap-4">
+                <Link to="/login">
+                  <Button
+                    size="lg"
+                    className="bg-teal-600 hover:bg-teal-500 text-white px-8 py-6 rounded-full text-lg shadow-lg shadow-teal-900/30 gap-2"
+                    data-testid="button-hero-cta-primary"
+                  >
+                    {t("landing.cta_primary")}
+                    <Arrow size={20} />
+                  </Button>
+                </Link>
+
+                <Link to="/admin/login">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="border-slate-700 bg-slate-900/50 backdrop-blur-sm px-8 py-6 rounded-full text-lg text-slate-300 hover:text-white hover:border-teal-600"
+                    data-testid="button-hero-cta-secondary"
+                  >
+                    {t("landing.cta_secondary")}
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
+            {/* Hero image */}
+            <div className="flex-1 flex justify-center md:justify-end">
+              <div className="relative w-full max-w-lg">
+                {/* Ring glow behind image */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-3xl bg-teal-500/10 blur-2xl scale-110"
+                />
+                <img
+                  src={heroImage}
+                  alt="WhatsApp AI automation"
+                  className="relative rounded-3xl shadow-2xl shadow-teal-900/30 w-full object-cover border border-white/5"
+                  data-testid="img-hero"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </section>

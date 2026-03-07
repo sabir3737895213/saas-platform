@@ -1,0 +1,45 @@
+As a Senior Product Engineer, I have performed the discovery and architectural design for the WhatsDash landing page. This upgrade transforms the public entry point into a high-conversion "Dark SaaS" experience that emphasizes your unique value proposition: AI-driven WhatsApp automation and integrated professional billing.
+
+PHASE 1 — What I Detected
+Landing Page File Path: apps/frontend/src/pages/landing.tsx (using lowercase convention).
+
+Router Mounting: In apps/frontend/src/App.tsx, the root route <Route path="/" element={<Landing />} /> is placed outside the protected layout wrapper.
+
+Locale Structure: Files are at apps/frontend/src/locales/. Existing landing keys follow the landing.* namespace.
+
+Language Hook: apps/frontend/src/hooks/useLanguage.ts manages the i18n.changeLanguage and sets document.documentElement.dir to rtl for Arabic.
+
+Auth Redirect Target: Currently redirects to /dashboard (for tenants) and /admin/dashboard (for superadmins).
+
+PHASE 2 — File Implementation
+1. The Global Translations
+Files: apps/frontend/src/locales/{en,fr,es,ar}.json
+Add these keys to all 4 files. Below is the marketing-optimized EN version.
+
+2. The Premium Landing Page
+File: apps/frontend/src/pages/landing.tsx
+
+PHASE 3 — Copywriting Analysis
+The copy focuses on the automation-to-quote pipeline.
+
+For Europe (France/Spain): Focuses on VAT-compliant professional PDF "Devis" and automated lead nurturing.
+
+For Morocco: Focuses on high WhatsApp engagement rates and reducing manual data entry for contractors and SMBs.
+
+PHASE 4 — i18n Verification
+The language detection logic ensures that if a user visits from Morocco (ar-MA), the site renders instantly in Arabic with RTL alignment using the existing document.documentElement.dir logic.
+
+PHASE 5 — DELIVERABLE
+1. Restart Command:
+
+2. QA Checklist:
+
+Public Access: Open / in incognito. Ensure the page renders without the dashboard sidebar.
+
+Auth Gate: Login to a tenant account. Navigate to /. Ensure you are redirected to /dashboard.
+
+RTL Check: Switch language to Arabic. Verify the layout flips (Nav logo on the right, CTAs on the left).
+
+Glow Check: Verify the teal gradient in the Hero section renders as a background blur and doesn't obscure text.
+
+Single Ledger Verification: Check that the "Billing" feature card text correctly references tokens, keeping the marketing consistent with the backend reality.
