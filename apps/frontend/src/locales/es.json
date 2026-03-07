@@ -213,7 +213,8 @@
     "confirm": "Confirmar",
     "search": "Buscar",
     "noData": "Sin datos disponibles",
-    "error": "Algo salió mal"
+    "error": "Algo salió mal",
+    "coming_soon": "Próximamente"
   },
   "lang": {
     "en": "Inglés",
@@ -259,6 +260,41 @@
       "step_1": "Conectar WhatsApp",
       "step_2": "Configurar contexto IA",
       "step_3": "Automatizar y escalar"
+    },
+    "hero": {
+      "badge": "Plataforma Impulsada por IA",
+      "title": "La Plataforma Todo en Uno para WhatsApp, Devis IA y Marketing",
+      "subtitle": "El centro de mando todo en uno para empresas modernas en Europa y Marruecos. Automatiza, genera presupuestos PDF y lanza campañas.",
+      "cta_primary": "Empezar ahora",
+      "cta_secondary": "Ver demo de admin"
+    },
+    "modules": {
+      "title": "Ecosistema Integrado",
+      "subtitle": "Todo lo que necesitas para gestionar tu negocio en una sola plataforma.",
+      "whatsapp": {
+        "title": "WhatsApp Inteligente",
+        "desc": "Agentes IA que gestionan el 80 % de las consultas repetitivas de clientes 24/7."
+      },
+      "devis": {
+        "title": "Generador de Devis IA",
+        "desc": "Genera presupuestos PDF con IVA en segundos desde conversaciones con IA."
+      },
+      "hub": {
+        "title": "Hub de Documentos",
+        "desc": "Descarga, comparte y gestiona todos tus presupuestos generados desde un solo lugar."
+      },
+      "agents": {
+        "title": "Agentes IA",
+        "desc": "Configura flujos de conversación inteligentes que califican leads automáticamente."
+      },
+      "email": {
+        "title": "Campañas de Email",
+        "desc": "Envía campañas de email segmentadas a listas de clientes sin ningún esfuerzo."
+      },
+      "ledger": {
+        "title": "Libro Mayor Único",
+        "desc": "Facturación transparente. Rastrea cada interacción IA con nuestro sistema de registro único."
+      }
     }
   }
 }

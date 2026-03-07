@@ -2,17 +2,21 @@ import { Navigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/store/auth";
 import { useLanguage, SUPPORTED_LOCALES } from "@/hooks/useLanguage";
-import heroImage from "@assets/Screenshot_2026-03-07_045010_1772856361177.png";
 import {
   Zap,
   MessageSquare,
   FileText,
+  Mail,
+  Layers,
+  Download,
   BarChart3,
   ChevronRight,
   ChevronLeft,
   Globe,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,8 +42,14 @@ export default function Landing() {
     <div
       data-testid="page-landing"
       dir={isRtl ? "rtl" : "ltr"}
-      className="min-h-screen bg-[#020617] text-slate-50 selection:bg-teal-500/30"
+      className="min-h-screen bg-[#020617] text-slate-50 selection:bg-teal-500/30 overflow-x-hidden"
     >
+      {/* Background glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-full h-[500px] bg-teal-500/8 blur-[120px] rounded-full -z-10"
+      />
+
       {/* ── Fixed Navbar ─────────────────────────────────────────────────── */}
       <nav className="fixed top-0 w-full z-50 border-b border-white/5 bg-[#020617]/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -49,24 +59,6 @@ export default function Landing() {
               <Zap size={18} className="text-[#020617] fill-current" />
             </div>
             WhatsDash
-          </div>
-
-          {/* Anchor links */}
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-400">
-            <a
-              href="#features"
-              className="hover:text-teal-400 transition-colors"
-              data-testid="link-nav-features"
-            >
-              {t("landing.nav.features")}
-            </a>
-            <a
-              href="#how"
-              className="hover:text-teal-400 transition-colors"
-              data-testid="link-nav-how"
-            >
-              {t("landing.nav.how_it_works")}
-            </a>
           </div>
 
           {/* Right cluster */}
@@ -124,7 +116,7 @@ export default function Landing() {
                 className="bg-teal-600 hover:bg-teal-500 text-white font-semibold"
                 data-testid="button-nav-cta"
               >
-                {t("landing.cta_primary")}
+                {t("landing.hero.cta_primary")}
               </Button>
             </Link>
           </div>
@@ -132,126 +124,141 @@ export default function Landing() {
       </nav>
 
       {/* ── Hero ─────────────────────────────────────────────────────────── */}
-      <section className="relative pt-32 pb-24 overflow-hidden">
-        {/* Glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[600px] bg-teal-500/10 blur-[140px] rounded-full"
-        />
+      <section className="relative pt-32 pb-20 px-4">
+        <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
+          {/* Text column */}
+          <div className="text-center lg:text-start">
+            <Badge
+              variant="outline"
+              className="mb-5 border-teal-500/30 text-teal-400 bg-teal-500/5 px-3 py-1"
+              data-testid="badge-hero"
+            >
+              {t("landing.hero.badge")}
+            </Badge>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4">
-          <div className="flex flex-col md:flex-row items-center gap-12">
-            {/* Text column */}
-            <div className="flex-1 text-center md:text-start">
-              <h1
-                className="text-4xl md:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-b from-white to-slate-400 bg-clip-text text-transparent leading-tight"
-                data-testid="text-hero-title"
-              >
-                {t("landing.hero_title")}
-              </h1>
+            <h1
+              className="text-4xl md:text-6xl font-extrabold tracking-tight mb-6 bg-gradient-to-b from-white to-slate-400 bg-clip-text text-transparent leading-tight"
+              data-testid="text-hero-title"
+            >
+              {t("landing.hero.title")}
+            </h1>
 
-              <p
-                className="text-lg text-slate-400 max-w-xl mb-10 leading-relaxed"
-                data-testid="text-hero-subtitle"
-              >
-                {t("landing.hero_subtitle")}
-              </p>
+            <p
+              className="text-lg text-slate-400 mb-10 max-w-xl leading-relaxed"
+              data-testid="text-hero-subtitle"
+            >
+              {t("landing.hero.subtitle")}
+            </p>
 
-              <div className="flex flex-col sm:flex-row items-center md:items-start justify-center md:justify-start gap-4">
-                <Link to="/login">
-                  <Button
-                    size="lg"
-                    className="bg-teal-600 hover:bg-teal-500 text-white px-8 py-6 rounded-full text-lg shadow-lg shadow-teal-900/30 gap-2"
-                    data-testid="button-hero-cta-primary"
-                  >
-                    {t("landing.cta_primary")}
-                    <Arrow size={20} />
-                  </Button>
-                </Link>
+            <div className="flex flex-col sm:flex-row items-center lg:items-start justify-center lg:justify-start gap-4">
+              <Link to="/login">
+                <Button
+                  size="lg"
+                  className="bg-teal-600 hover:bg-teal-500 text-white px-8 h-12 rounded-xl text-lg gap-2 group"
+                  data-testid="button-hero-cta-primary"
+                >
+                  {t("landing.hero.cta_primary")}
+                  <Arrow
+                    size={20}
+                    className="group-hover:translate-x-1 group-hover:-translate-x-1 transition-transform"
+                  />
+                </Button>
+              </Link>
 
-                <Link to="/admin/login">
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="border-slate-700 bg-slate-900/50 backdrop-blur-sm px-8 py-6 rounded-full text-lg text-slate-300 hover:text-white hover:border-teal-600"
-                    data-testid="button-hero-cta-secondary"
-                  >
-                    {t("landing.cta_secondary")}
-                  </Button>
-                </Link>
-              </div>
+              <Link to="/admin/login">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="border-slate-700 bg-slate-900/50 backdrop-blur-sm px-8 h-12 rounded-xl text-lg text-slate-300 hover:text-white hover:border-teal-600"
+                  data-testid="button-hero-cta-secondary"
+                >
+                  {t("landing.hero.cta_secondary")}
+                </Button>
+              </Link>
             </div>
+          </div>
 
-            {/* Hero image */}
-            <div className="flex-1 flex justify-center md:justify-end">
-              <div className="relative w-full max-w-lg">
-                {/* Ring glow behind image — pulsing to draw attention */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-3xl bg-teal-500/15 blur-2xl scale-110 animate-pulse"
-                />
-                <img
-                  src={heroImage}
-                  alt="WhatsApp AI automation"
-                  className="relative rounded-3xl shadow-2xl shadow-teal-900/30 w-full object-cover border border-white/5"
-                  data-testid="img-hero"
-                />
+          {/* Glassmorphic UI mock */}
+          <div className="relative group" data-testid="div-hero-mock">
+            {/* Pulsing glow ring behind the card */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-teal-500/20 blur-3xl rounded-full opacity-50 group-hover:opacity-80 transition-opacity animate-pulse"
+            />
+            <Card className="relative border-white/10 bg-slate-900/50 backdrop-blur-2xl rounded-2xl p-6 shadow-2xl overflow-hidden">
+              {/* Traffic-light dots */}
+              <div className="flex gap-2 mb-6">
+                <div className="w-3 h-3 rounded-full bg-red-500/40" />
+                <div className="w-3 h-3 rounded-full bg-yellow-500/40" />
+                <div className="w-3 h-3 rounded-full bg-green-500/40" />
               </div>
-            </div>
+              {/* Skeleton content */}
+              <div className="space-y-4">
+                <div className="h-4 w-1/3 bg-teal-500/20 rounded animate-pulse" />
+                <div className="h-36 w-full bg-slate-800/40 rounded-lg border border-white/5 flex items-center justify-center">
+                  <FileText className="text-teal-500/30" size={48} />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="h-12 bg-slate-800/40 rounded border border-white/5" />
+                  <div className="h-12 bg-slate-800/40 rounded border border-white/5" />
+                </div>
+                <div className="h-4 w-2/3 bg-slate-800/40 rounded" />
+                <div className="h-4 w-1/2 bg-slate-800/40 rounded" />
+              </div>
+            </Card>
           </div>
         </div>
       </section>
 
-      {/* ── Feature Grid ─────────────────────────────────────────────────── */}
+      {/* ── Modules Grid ─────────────────────────────────────────────────── */}
       <section id="features" className="py-24 max-w-7xl mx-auto px-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <FeatureCard
-            icon={<MessageSquare className="text-teal-400" />}
-            title={t("landing.features.whatsapp_title")}
-            desc={t("landing.features.whatsapp_desc")}
-            testId="card-feature-whatsapp"
-          />
-          <FeatureCard
-            icon={<FileText className="text-teal-400" />}
-            title={t("landing.features.devis_title")}
-            desc={t("landing.features.devis_desc")}
-            testId="card-feature-devis"
-          />
-          <FeatureCard
-            icon={<BarChart3 className="text-teal-400" />}
-            title={t("landing.features.billing_title")}
-            desc={t("landing.features.billing_desc")}
-            testId="card-feature-billing"
-          />
+        <div className="text-center mb-16">
+          <h2 className="text-3xl font-bold mb-4" data-testid="text-modules-title">
+            {t("landing.modules.title")}
+          </h2>
+          <p className="text-slate-400" data-testid="text-modules-subtitle">
+            {t("landing.modules.subtitle")}
+          </p>
         </div>
-      </section>
 
-      {/* ── How It Works ─────────────────────────────────────────────────── */}
-      <section id="how" className="py-24 max-w-3xl mx-auto px-4 text-center">
-        <div className="flex flex-col sm:flex-row items-start justify-center gap-8">
-          {[
-            t("landing.steps.step_1"),
-            t("landing.steps.step_2"),
-            t("landing.steps.step_3"),
-          ].map((label, i) => (
-            <div
-              key={i}
-              className="flex flex-col items-center gap-3 flex-1"
-              data-testid={`step-${i + 1}`}
-            >
-              <div className="w-10 h-10 rounded-full border border-teal-500/40 bg-teal-500/10 flex items-center justify-center text-teal-400 font-bold text-sm">
-                {i + 1}
-              </div>
-              <p className="text-sm font-medium text-slate-300">{label}</p>
-              {i < 2 && (
-                <Arrow
-                  size={16}
-                  className="text-slate-700 rotate-90 sm:rotate-0 hidden sm:block"
-                  aria-hidden
-                />
-              )}
-            </div>
-          ))}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <ModuleCard
+            icon={<MessageSquare className="text-teal-400" />}
+            title={t("landing.modules.whatsapp.title")}
+            desc={t("landing.modules.whatsapp.desc")}
+            testId="card-module-whatsapp"
+          />
+          <ModuleCard
+            icon={<Zap className="text-teal-400" />}
+            title={t("landing.modules.devis.title")}
+            desc={t("landing.modules.devis.desc")}
+            testId="card-module-devis"
+          />
+          <ModuleCard
+            icon={<Download className="text-teal-400" />}
+            title={t("landing.modules.hub.title")}
+            desc={t("landing.modules.hub.desc")}
+            testId="card-module-hub"
+          />
+          <ModuleCard
+            icon={<Layers className="text-teal-400" />}
+            title={t("landing.modules.agents.title")}
+            desc={t("landing.modules.agents.desc")}
+            badge={t("common.coming_soon")}
+            testId="card-module-agents"
+          />
+          <ModuleCard
+            icon={<Mail className="text-teal-400" />}
+            title={t("landing.modules.email.title")}
+            desc={t("landing.modules.email.desc")}
+            testId="card-module-email"
+          />
+          <ModuleCard
+            icon={<BarChart3 className="text-teal-400" />}
+            title={t("landing.modules.ledger.title")}
+            desc={t("landing.modules.ledger.desc")}
+            testId="card-module-ledger"
+          />
         </div>
       </section>
 
@@ -263,27 +270,36 @@ export default function Landing() {
   );
 }
 
-function FeatureCard({
+function ModuleCard({
   icon,
   title,
   desc,
+  badge,
   testId,
 }: {
   icon: React.ReactNode;
   title: string;
   desc: string;
+  badge?: string;
   testId: string;
 }) {
   return (
-    <div
-      className="p-8 rounded-3xl border border-white/5 bg-white/5 backdrop-blur-sm hover:border-teal-500/30 transition-all group"
+    <Card
+      className="group relative p-8 bg-white/5 border-white/5 backdrop-blur-sm hover:border-teal-500/30 transition-all duration-300 rounded-2xl overflow-hidden"
       data-testid={testId}
     >
-      <div className="w-12 h-12 rounded-2xl bg-teal-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-        {icon}
+      <div className="relative z-10">
+        <div className="w-12 h-12 rounded-xl bg-teal-500/10 flex items-center justify-center mb-6 border border-teal-500/20 group-hover:scale-110 transition-transform">
+          {icon}
+        </div>
+        {badge && (
+          <Badge className="absolute top-8 end-8 bg-teal-600/20 text-teal-400 border-none text-xs">
+            {badge}
+          </Badge>
+        )}
+        <h3 className="text-xl font-bold mb-2 text-white">{title}</h3>
+        <p className="text-slate-400 leading-relaxed text-sm">{desc}</p>
       </div>
-      <h3 className="text-xl font-bold mb-3">{title}</h3>
-      <p className="text-slate-400 leading-relaxed text-sm">{desc}</p>
-    </div>
+    </Card>
   );
 }

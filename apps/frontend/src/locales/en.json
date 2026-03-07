@@ -213,7 +213,8 @@
     "search": "Search",
     "noData": "No data available",
     "success": "Success",
-    "error": "Something went wrong"
+    "error": "Something went wrong",
+    "coming_soon": "Coming Soon"
   },
   "lang": {
     "en": "English",
@@ -259,6 +260,41 @@
       "step_1": "Connect WhatsApp",
       "step_2": "Configure AI Context",
       "step_3": "Automate & Scale"
+    },
+    "hero": {
+      "badge": "AI-Powered Platform",
+      "title": "The All-In-One Platform For WhatsApp, AI Devis & Marketing",
+      "subtitle": "The command center for modern businesses in Europe and Morocco. Automate customer service, generate PDF quotes, and run smart email campaigns.",
+      "cta_primary": "Get Started Now",
+      "cta_secondary": "View Admin Demo"
+    },
+    "modules": {
+      "title": "Integrated Ecosystem",
+      "subtitle": "Everything you need to run your business, in one connected platform.",
+      "whatsapp": {
+        "title": "Smart WhatsApp",
+        "desc": "AI agents that handle 80% of repetitive customer queries 24/7 via WhatsApp."
+      },
+      "devis": {
+        "title": "AI Devis Builder",
+        "desc": "Generate VAT-compliant PDF estimates in seconds from AI-powered conversations."
+      },
+      "hub": {
+        "title": "Document Hub",
+        "desc": "Download, share, and manage all your generated estimates from one place."
+      },
+      "agents": {
+        "title": "AI Agents",
+        "desc": "Configure intelligent conversation flows that qualify leads automatically."
+      },
+      "email": {
+        "title": "Email Campaigns",
+        "desc": "Send targeted email campaigns to segmented customer lists with zero effort."
+      },
+      "ledger": {
+        "title": "Single Ledger",
+        "desc": "Transparent token billing. Track every AI interaction with a single-ledger system."
+      }
     }
   }
 }
