@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Download, FileText, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/store/auth";
 
 interface DevisRow {
@@ -29,10 +30,22 @@ export default function DevisDownloads() {
   const { t } = useTranslation();
   const token = useAuthStore((s) => s.token);
   const [downloading, setDownloading] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
   const { data: estimates = [], isLoading, isError } = useQuery<DevisRow[]>({
     queryKey: ["/api/tenant/devis"],
   });
+
+  const filteredEstimates = estimates
+    .filter((est) => {
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        est.title.toLowerCase().includes(q) ||
+        String(est.estimateNumber ?? "").includes(q)
+      );
+    })
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   async function downloadPdf(id: string, estimateNumber: number | null, title: string) {
     setDownloading(id);
@@ -58,13 +71,22 @@ export default function DevisDownloads() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground" data-testid="text-page-title">
-          {t("nav.estimateDownloads")}
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("devis.downloadsSubtitle", "Download your generated estimates as PDF")}
-        </p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground" data-testid="text-page-title">
+            {t("nav.estimate_downloads")}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            {t("devis.downloadsSubtitle", "Download your generated estimates as PDF")}
+          </p>
+        </div>
+        <Input
+          data-testid="input-search-estimates"
+          placeholder={t("devis.searchPlaceholder", "Search number or title…")}
+          className="max-w-xs"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {isLoading && (
@@ -88,13 +110,20 @@ export default function DevisDownloads() {
         </div>
       )}
 
-      {!isLoading && estimates.length > 0 && (
+      {!isLoading && !isError && estimates.length > 0 && filteredEstimates.length === 0 && (
+        <div className="flex flex-col items-center gap-3 py-12 text-muted-foreground" data-testid="status-no-results">
+          <FileText className="h-10 w-10 opacity-30" />
+          <p className="text-sm">{t("common.noResults", "No estimates match your search.")}</p>
+        </div>
+      )}
+
+      {!isLoading && filteredEstimates.length > 0 && (
         <div className="rounded-lg border border-border overflow-hidden" data-testid="list-estimates">
-          {estimates.map((est, idx) => (
+          {filteredEstimates.map((est, idx) => (
             <div
               key={est.id}
               data-testid={`row-estimate-${est.id}`}
-              className={`flex items-center justify-between gap-4 px-4 py-3 ${idx !== estimates.length - 1 ? "border-b border-border" : ""} hover:bg-muted/30 transition-colors`}
+              className={`flex items-center justify-between gap-4 px-4 py-3 ${idx !== filteredEstimates.length - 1 ? "border-b border-border" : ""} hover:bg-muted/30 transition-colors`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />

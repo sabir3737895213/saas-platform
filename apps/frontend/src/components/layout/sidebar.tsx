@@ -33,7 +33,7 @@ const NAV_GROUPS = [
     items: [
       { key: "devis-builder",        url: "/devis-builder",    icon: Hammer,       labelKey: "nav.devisBuilder",       badge: "New" },
       { key: "devis",                url: "/devis",            icon: HardHat,      labelKey: "nav.estimates" },
-      { key: "estimate-downloads",   url: "/devis/downloads",  icon: Download,     labelKey: "nav.estimateDownloads" },
+      { key: "estimate-downloads",   url: "/devis/downloads",  icon: Download,     labelKey: "nav.estimate_downloads" },
       { key: "ai-test",              url: "/ai-test",          icon: FlaskConical, labelKey: "nav.aiTest" },
       { key: "ai-agent",             url: "/ai-agent",         icon: Bot,          labelKey: "nav.aiAgent" },
     ],

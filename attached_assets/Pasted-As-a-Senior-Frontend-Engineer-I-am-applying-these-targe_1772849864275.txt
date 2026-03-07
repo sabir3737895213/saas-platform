@@ -1,0 +1,139 @@
+As a Senior Frontend Engineer, I am applying these targeted polish fixes to ensure localization consistency, data accessibility, and secure file handling using your existing architecture.
+
+### 1) i18n Single Source of Truth
+
+We will standardize on the nested key `nav.estimate_downloads` for better organizational hierarchy.
+
+**Files:** `apps/frontend/src/locales/{en,fr,es,ar}.json`
+(Update all 4 files to ensure the flat `estimateDownloads` key is removed in favor of the nested one).
+
+```json
+{
+  "nav": {
+    "devis_builder": "Devis Builder",
+    "estimate_downloads": "Estimate Downloads"
+  }
+}
+
+```
+
+**File:** `apps/frontend/src/components/layout/sidebar.tsx`
+
+```tsx
+// Find the navigation item and update the translation key
+{
+  title: t("nav.estimate_downloads"), // Standardized key
+  url: "/devis/downloads",
+  icon: DownloadCloud,
+},
+
+```
+
+---
+
+### 2) Sort + Search (Client-Side)
+
+We are implementing a lightweight state management for the list without adding heavy dependencies.
+
+**File:** `apps/frontend/src/pages/tenant/devis-downloads.tsx`
+
+```tsx
+import React, { useState, useEffect } from "react";
+import { api } from "@/lib/api";
+import { Input } from "@/components/ui/input";
+
+export default function DevisDownloadsPage() {
+  const [estimates, setEstimates] = useState([]);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await api.get("/tenant/devis");
+        setEstimates(res.data);
+      } catch (err) { console.error("Failed to load estimates", err); }
+    };
+    load();
+  }, []);
+
+  // Filter and Sort (Newest First) logic
+  const filteredData = estimates
+    .filter((est: any) => 
+      est.estimateNumber?.toLowerCase().includes(search.toLowerCase()) ||
+      est.projectTitle?.toLowerCase().includes(search.toLowerCase())
+    )
+    .sort((a: any, b: any) => 
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+  return (
+    <div className="p-6 space-y-4">
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold">Downloads Hub</h1>
+        <Input 
+          placeholder="Search number or title..." 
+          className="max-w-xs"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      {/* Map over filteredData in your Table */}
+    </div>
+  );
+}
+
+```
+
+---
+
+### 3) Harden PDF Filename & Secure Download
+
+We ensure the filename is professional and memory is managed by revoking the blob URL.
+
+**File:** `apps/frontend/src/pages/tenant/devis-downloads.tsx`
+
+```tsx
+const handleDownload = async (estimate: any) => {
+  try {
+    const response = await api.get(`/tenant/devis/${estimate.id}/pdf`, {
+      responseType: 'blob'
+    });
+
+    const blob = new Blob([response.data], { type: 'application/pdf' });
+    const url = window.URL.createObjectURL(blob);
+    
+    const link = document.createElement('a');
+    link.href = url;
+
+    // Hardened naming logic
+    const fileName = estimate.estimateNumber 
+      ? `devis-${estimate.estimateNumber}.pdf` 
+      : `devis-${estimate.id}.pdf`;
+
+    link.setAttribute('download', fileName);
+    document.body.appendChild(link);
+    link.click();
+    
+    // Clean up
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  } catch (err) {
+    console.error("Download failed", err);
+  }
+};
+
+```
+
+### Verification Checklist
+
+* [ ] **Grep Audit:** Ensure `nav.estimate_downloads` is used in the sidebar and all locale files.
+* [ ] **Sort Check:** Create a new devis; it should appear at the very top of the downloads list.
+* [ ] **Search Check:** Type part of the `DEV-2026` number; the list should filter in real-time.
+* [ ] **Secure Filename:** Download an estimate and confirm the filename is `devis-DEV-2026-XXXX.pdf` rather than a generic name.
+
+**Restart Command:**
+
+```bash
+npm run dev
+
+```

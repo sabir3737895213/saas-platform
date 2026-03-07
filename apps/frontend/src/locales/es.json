@@ -22,7 +22,7 @@
     "estimates": "Presupuestos",
     "aiTest": "Test IA",
     "email": "E-mail Marketing",
-    "estimateDownloads": "Descargas de Presupuestos"
+    "estimate_downloads": "Descargas de Presupuestos"
   },
   "sidebar": {
     "coreGroup": "Principal",

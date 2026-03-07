@@ -22,7 +22,7 @@
     "estimates": "Estimates",
     "aiTest": "AI Test",
     "email": "Email Marketing",
-    "estimateDownloads": "Estimate Downloads"
+    "estimate_downloads": "Estimate Downloads"
   },
   "sidebar": {
     "coreGroup": "Core",
