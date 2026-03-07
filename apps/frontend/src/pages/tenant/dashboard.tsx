@@ -213,7 +213,7 @@ export default function Dashboard() {
         </div>
 
         {/* ── ROW 1 — KPI CARDS (4 across) ───────────────────────────── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 
           {/* WhatsApp Status */}
           {sessionLoading ? <SkeletonCard /> : (
@@ -312,10 +312,10 @@ export default function Dashboard() {
         </div>
 
         {/* ── ROW 2 — CHARTS ──────────────────────────────────────────── */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
           {/* Activity area chart — 2/3 width */}
-          <Card className={`xl:col-span-2 ${GLASS}`}>
+          <Card className={`lg:col-span-2 ${GLASS}`}>
             <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 px-6 pt-5">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-200">{t("dashboard.activityChart")}</CardTitle>
@@ -428,10 +428,10 @@ export default function Dashboard() {
         </div>
 
         {/* ── ROW 3 — RECENT ACTIVITY + QUICK ACTIONS ────────────────── */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
           {/* Recent conversations table — 2/3 */}
-          <Card className={`xl:col-span-2 ${GLASS}`}>
+          <Card className={`lg:col-span-2 ${GLASS}`}>
             <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3 px-6 pt-5">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-200">{t("dashboard.recentActivity")}</CardTitle>
