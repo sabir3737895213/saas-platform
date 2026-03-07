@@ -365,7 +365,7 @@ export default function Dashboard() {
                       key={c.id}
                       className={`px-3 py-2.5 rounded-lg border transition-colors ${
                         isRunning
-                          ? "border-primary/25 bg-primary/5 border-s-2 border-s-primary"
+                          ? "border-primary/25 bg-primary/5 border-l-2 border-l-primary"
                           : "border-white/5 bg-white/3 hover:bg-white/5"
                       }`}
                       data-testid={`camp-row-${c.id}`}
