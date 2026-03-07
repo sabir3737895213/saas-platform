@@ -134,11 +134,11 @@ export default function Dashboard() {
       {/* ── Ambient glow blobs ────────────────────────────────────────── */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-32 -left-24 w-[600px] h-[600px] bg-teal-500/8 rounded-full blur-[120px]"
+        className="pointer-events-none absolute -top-32 -left-24 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl opacity-60"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 right-0 w-[400px] h-[400px] bg-teal-400/5 rounded-full blur-[100px]"
+        className="pointer-events-none absolute bottom-0 right-0 w-80 h-80 bg-teal-400/8 rounded-full blur-3xl opacity-50"
       />
 
       <div className="relative max-w-[1400px] mx-auto px-6 py-6 space-y-6">

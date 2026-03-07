@@ -57,7 +57,7 @@ export default function Landing() {
       {/* Background glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-full h-[600px] bg-teal-500/8 blur-[140px] rounded-full -z-10"
+        className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-full h-96 bg-teal-500/8 blur-3xl rounded-full -z-10"
       />
 
       {/* ── Fixed Navbar ─────────────────────────────────────────────────── */}
