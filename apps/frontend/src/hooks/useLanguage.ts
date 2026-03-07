@@ -6,6 +6,7 @@ const RTL_LANGS = ["ar"];
 export const SUPPORTED_LOCALES = [
   { locale: "fr-FR", lang: "fr", label: "Français (France)", flag: "🇫🇷" },
   { locale: "fr-CH", lang: "fr", label: "Français (Suisse)", flag: "🇨🇭" },
+  { locale: "de-CH", lang: "en", label: "Deutsch (Schweiz)", flag: "🇨🇭" },
   { locale: "es-ES", lang: "es", label: "Español (España)", flag: "🇪🇸" },
   { locale: "ar-MA", lang: "ar", label: "العربية (المغرب)", flag: "🇲🇦" },
 ] as const;
@@ -25,12 +26,15 @@ export function getLocaleForLang(lang: string): string {
   return SUPPORTED_LOCALES.find((l) => l.lang === lang)?.locale ?? "fr-FR";
 }
 
+const NATIVE_LANG_TO_LOCALE: Record<string, string> = { de: "de-CH" };
+
 function detectBrowserLocale(): string | null {
   if (typeof navigator === "undefined") return null;
   const nav = navigator.language;
   const exact = SUPPORTED_LOCALES.find((l) => l.locale === nav);
   if (exact) return exact.locale;
   const base = nav.split("-")[0];
+  if (NATIVE_LANG_TO_LOCALE[base]) return NATIVE_LANG_TO_LOCALE[base];
   return SUPPORTED_LOCALES.find((l) => l.lang === base)?.locale ?? null;
 }
 
