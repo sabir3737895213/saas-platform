@@ -1,3 +1,7 @@
+(BigInt.prototype as any).toJSON = function () {
+  return this.toString();
+};
+
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import { createServer } from "http";

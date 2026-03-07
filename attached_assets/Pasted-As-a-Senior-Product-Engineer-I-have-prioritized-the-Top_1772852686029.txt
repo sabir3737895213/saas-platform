@@ -1,0 +1,128 @@
+As a Senior Product Engineer, I have prioritized the **Top 3 Fixes** based on the discovery report to ensure architectural integrity, security against race conditions, and billing consistency.
+
+### The 3 Prioritized Fixes
+
+1. **Atomic Devis Numbering (Concurrency Protection):**
+* **Why:** Prevents duplicate `DEV-YYYY-XXXX` numbers when two users click "Generate" simultaneously.
+* **Files:** `apps/api/src/routes/devis.routes.ts`
+
+
+2. **AI Gateway Error Handling (Billing Integrity):**
+* **Why:** Ensures that if the database fails to record the usage log, the AI response is not sent to the tenant (prevents free AI bypass).
+* **Files:** `apps/api/src/services/aiGateway.ts`
+
+
+3. **BigInt Serialization (Runtime Safety):**
+* **Why:** Prevents the Node.js process from crashing or sending corrupted data when `tokensUsed` exceeds the safe integer limit.
+* **Files:** `apps/api/src/index.ts`
+
+
+
+---
+
+### 2) Exact File Patches
+
+#### Fix 1: Atomic Devis Numbering
+
+**File:** `apps/api/src/routes/devis.routes.ts`
+
+```typescript
+// Replace sequence generation with a row-level lock
+const nextNumber = await db.transaction(async (tx) => {
+  const currentYear = new Date().getFullYear();
+  const yearPrefix = `DEV-${currentYear}-`;
+  
+  // Lock the tenant's estimates to prevent concurrent numbering overlap
+  const lastEstimates = await tx.select()
+    .from(estimates)
+    .where(and(eq(estimates.tenantId, tenantId), like(estimates.estimateNumber, `${yearPrefix}%`)))
+    .orderBy(desc(estimates.estimateNumber))
+    .limit(1)
+    .for('update'); // This is the critical lock
+
+  const lastEstimate = lastEstimates[0];
+  if (!lastEstimate) return `${yearPrefix}0001`;
+  
+  const lastSeq = parseInt(lastEstimate.estimateNumber.split('-')[2]);
+  return `${yearPrefix}${(lastSeq + 1).toString().padStart(4, '0')}`;
+});
+
+```
+
+#### Fix 2: AI Gateway Billing Integrity
+
+**File:** `apps/api/src/services/aiGateway.ts`
+
+```typescript
+// Wrap the execution to ensure billing is committed before returning
+const response = await axios.post('https://openrouter.ai/api/v1/chat/completions', payload, config);
+
+// CRITICAL: Perform deduction in a transaction; if logging fails, the whole call fails
+await db.transaction(async (tx) => {
+  await storage.deductTokensAndLog(tenantId, {
+    model: payload.model,
+    promptTokens: response.data.usage.prompt_tokens,
+    completionTokens: response.data.usage.completion_tokens,
+    totalTokens: response.data.usage.total_tokens,
+    purpose: params.purpose,
+    requestId: response.data.id
+  }, tx);
+});
+
+return response.data;
+
+```
+
+#### Fix 3: Global BigInt Serialization
+
+**File:** `apps/api/src/index.ts`
+
+```typescript
+// Add at the very top of the file
+(BigInt.prototype as any).toJSON = function () {
+  return this.toString();
+};
+
+```
+
+---
+
+### 3) Verification Steps
+
+#### 1 Grep Proof (AI No-Bypass)
+
+Confirm that the centralized gateway is the only entry point for AI providers:
+
+```bash
+grep -r "openrouter.ai" . --exclude-dir=node_modules --exclude=apps/api/src/services/aiGateway.ts
+# Result must be empty.
+
+```
+
+#### 3 Curl Commands
+
+```bash
+# 1. Test Billing Integrity (Should log tokensUsed)
+curl -X POST http://localhost:3000/api/tenant/ai/test -H "Authorization: Bearer <JWT>" -d '{"prompt":"test"}'
+
+# 2. Test Devis Generation (Should create DEV-2026-0001)
+curl -X POST http://localhost:3000/api/tenant/devis/generate -H "Authorization: Bearer <JWT>" -d '{"desc":"Renovation"}'
+
+# 3. Test BigInt handling (Usage Summary)
+curl -X GET http://localhost:3000/api/tenant/billing/usage-summary -H "Authorization: Bearer <JWT>"
+
+```
+
+#### 3 SQL Queries
+
+```sql
+-- 1. Check for duplicate estimate numbers (Should return 0)
+SELECT estimate_number, count(*) FROM estimates GROUP BY tenant_id, estimate_number HAVING count(*) > 1;
+
+-- 2. Verify usage_logs purpose attribution
+SELECT purpose, total_tokens, created_at FROM usage_logs ORDER BY created_at DESC LIMIT 1;
+
+-- 3. Verify tokensUsed ledger increment
+SELECT email, tokens_used FROM tenants WHERE email = 'target@test.com';
+
+```

@@ -41,14 +41,20 @@ export async function callOpenRouterForTenant(params: {
   const usage = response.data.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
 
   if (usage.total_tokens > 0) {
-    await storage.deductTokensAndLog(tenant.id, {
-      model,
-      promptTokens: usage.prompt_tokens ?? 0,
-      completionTokens: usage.completion_tokens ?? 0,
-      totalTokens: usage.total_tokens,
-      requestId: response.data.id,
-      purpose,
-    });
+    try {
+      await storage.deductTokensAndLog(tenant.id, {
+        model,
+        promptTokens: usage.prompt_tokens ?? 0,
+        completionTokens: usage.completion_tokens ?? 0,
+        totalTokens: usage.total_tokens,
+        requestId: response.data.id,
+        purpose,
+      });
+    } catch (billingErr: any) {
+      throw new Error(
+        `[aiGateway] Billing commit failed for tenant ${tenant.id} — AI response withheld to prevent free bypass. Cause: ${billingErr.message}`
+      );
+    }
   }
 
   const remainingTokens = getRemainingTokens(tenant) - (usage.total_tokens ?? 0);
