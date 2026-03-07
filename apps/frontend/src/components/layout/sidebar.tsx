@@ -143,12 +143,12 @@ export function AppSidebar() {
                         data-active={isActive}
                         className={`mx-1 rounded-lg transition-all duration-200 ${
                           isActive
-                            ? "bg-primary/15 text-primary font-medium"
+                            ? "bg-primary text-primary-foreground font-semibold shadow-sm shadow-primary/30"
                             : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent"
                         }`}
                       >
                         <Link to={item.url} data-testid={`nav-${item.key}`}>
-                          <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
+                          <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary-foreground" : ""}`} />
                           <span className="truncate flex-1">{label}</span>
                           {item.badge && (
                             <Badge

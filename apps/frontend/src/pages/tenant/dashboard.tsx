@@ -49,20 +49,20 @@ function KpiCard({ icon: Icon, label, value, sub, loading, accent, children }: {
   children?: React.ReactNode;
 }) {
   return (
-    <Card className="rounded-xl border-border/60 hover:border-primary/30 transition-colors duration-200">
+    <Card className="rounded-xl border-white/8 hover:border-primary/35 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3 mb-3">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</p>
-          <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${accent ?? "bg-primary/10"}`}>
-            <Icon className={`w-4 h-4 ${accent ? "text-white" : "text-primary"}`} />
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest leading-tight">{label}</p>
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm ${accent ?? "bg-primary/10"}`}>
+            <Icon className={`w-5 h-5 ${accent ? "text-white" : "text-primary"}`} />
           </div>
         </div>
         {loading ? (
-          <Skeleton className="h-8 w-28 mb-1" />
+          <Skeleton className="h-9 w-28 mb-1" />
         ) : (
-          <p className="text-2xl font-bold tabular-nums">{value}</p>
+          <p className="text-3xl font-bold tabular-nums tracking-tight">{value}</p>
         )}
-        {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
+        {sub && <p className="text-xs text-muted-foreground mt-1 font-mono">{sub}</p>}
         {children}
       </CardContent>
     </Card>
@@ -125,23 +125,25 @@ export default function Dashboard() {
 
   return (
     <div className="p-6 space-y-6 overflow-auto h-full">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
+
+      {/* ── Header ─────────────────────────────────────────────────────── */}
+      <div className="flex items-start justify-between gap-4 flex-wrap pb-2 border-b border-white/5">
         <div>
           <h1 className="text-2xl font-bold tracking-tight" data-testid="text-dashboard-title">
             {t("dashboard.title")}
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-0.5">
             {t("dashboard.welcome")},{" "}
-            <span className="font-medium text-foreground">{tenant?.name ?? "…"}</span>
+            <span className="font-semibold text-foreground">{tenant?.name ?? "…"}</span>
           </p>
         </div>
-        <Badge className="bg-primary/20 text-primary border-primary/30 px-3 py-1 text-sm">{plan}</Badge>
+        <Badge className="bg-primary/15 text-primary border-primary/25 px-3 py-1 text-xs font-bold tracking-wider">
+          {plan}
+        </Badge>
       </div>
 
-      {/* 3 KPI Cards */}
+      {/* ── 3 KPI Cards ────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* WhatsApp Status */}
         <KpiCard
           icon={isConnected ? Wifi : WifiOff}
           label={t("dashboard.whatsappStatus")}
@@ -157,14 +159,13 @@ export default function Dashboard() {
                 size="sm"
                 className="h-7 px-0 text-xs text-primary hover:text-primary/80 gap-1 -ms-0.5"
               >
-                {isConnected ? "Manage" : t("dashboard.connectWhatsApp")}
+                {isConnected ? t("dashboard.connectWhatsApp") : t("dashboard.connectWhatsApp")}
                 <ArrowRight className="w-3 h-3" />
               </Button>
             </Link>
           </div>
         </KpiCard>
 
-        {/* Tokens Remaining */}
         <KpiCard
           icon={Zap}
           label={t("dashboard.tokensRemaining")}
@@ -177,7 +178,7 @@ export default function Dashboard() {
               value={tokenPct}
               className={`h-1.5 ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-primary"}`}
             />
-            <p className="text-[10px] text-muted-foreground tabular-nums">
+            <p className="text-[10px] text-muted-foreground tabular-nums font-mono">
               {formatTokens(tokensUsedBI)} / {formatTokens(tokenLimitBI)} {t("dashboard.ofLimit")}
             </p>
           </div>
@@ -193,7 +194,6 @@ export default function Dashboard() {
           </Link>
         </KpiCard>
 
-        {/* Estimated Revenue */}
         <KpiCard
           icon={TrendingUp}
           label={t("dashboard.estimatedRevenue")}
@@ -216,10 +216,10 @@ export default function Dashboard() {
         </KpiCard>
       </div>
 
-      {/* Quick Actions */}
-      <Card className="rounded-xl border-border/60">
+      {/* ── Quick Actions ───────────────────────────────────────────────── */}
+      <Card className="rounded-xl border-white/8">
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">{t("dashboard.quickActions")}</CardTitle>
+          <CardTitle className="text-sm font-semibold tracking-wide">{t("dashboard.quickActions")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -227,7 +227,7 @@ export default function Dashboard() {
               <Button
                 key={action.url}
                 variant="outline"
-                className="flex flex-col h-auto py-4 gap-2 border-border/60 hover:border-primary/30 hover:bg-primary/5 transition-all duration-200"
+                className="flex flex-col h-auto py-4 gap-2 border-white/8 hover:border-primary/35 hover:bg-primary/5 hover:shadow-sm hover:shadow-primary/10 transition-all duration-200"
                 onClick={() => navigate(action.url)}
                 data-testid={`quick-action-${action.url.replace("/", "")}`}
               >
@@ -239,32 +239,39 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* Recent Conversations + Campaigns */}
+      {/* ── Recent Conversations + Campaigns ─────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
         {/* Recent Conversations */}
-        <Card className="rounded-xl border-border/60">
+        <Card className="rounded-xl border-white/8">
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
             <div>
               <CardTitle className="text-sm font-semibold">{t("dashboard.recentConversations")}</CardTitle>
-              <CardDescription className="text-xs">Latest customer activity</CardDescription>
+              <CardDescription className="text-xs mt-0.5">{t("dashboard.welcome")}</CardDescription>
             </div>
             <Link to="/conversations">
-              <Button variant="ghost" size="sm" className="text-xs text-primary" data-testid="link-all-conversations">
-                View all
+              <Button variant="ghost" size="sm" className="text-xs text-primary gap-1" data-testid="link-all-conversations">
+                View all <ArrowRight className="w-3 h-3" />
               </Button>
             </Link>
           </CardHeader>
           <CardContent className="px-4 pb-4">
             {convsLoading ? (
-              <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
+              <div className="space-y-2.5">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full rounded-lg" />)}
+              </div>
             ) : !conversations?.length ? (
-              <div className="text-center py-10 text-muted-foreground" data-testid="empty-conversations">
-                <MessageSquare className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                <p className="text-sm font-medium mb-1">{t("dashboard.noConversations")}</p>
+              <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground" data-testid="empty-conversations">
+                <div className="w-14 h-14 rounded-2xl bg-white/4 border border-white/8 flex items-center justify-center">
+                  <MessageSquare className="w-6 h-6 opacity-40" />
+                </div>
+                <div className="text-center">
+                  <p className="text-sm font-medium text-foreground/60 mb-0.5">{t("dashboard.noConversations")}</p>
+                </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="mt-2 gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+                  className="gap-1.5 border-primary/25 text-primary hover:bg-primary/10 hover:border-primary/40"
                   onClick={() => navigate("/whatsapp")}
                   data-testid="cta-connect-whatsapp"
                 >
@@ -277,25 +284,25 @@ export default function Dashboard() {
                 {conversations.slice(0, 5).map((c) => (
                   <Link key={c.id} to={`/conversations?id=${c.id}`}>
                     <div
-                      className="flex items-start gap-3 px-3 py-2.5 rounded-lg bg-muted/30 hover:bg-muted/60 transition-colors cursor-pointer"
+                      className="flex items-start gap-3 px-3 py-2.5 rounded-lg border border-white/5 bg-white/3 hover:bg-white/5 hover:border-white/10 transition-all cursor-pointer"
                       data-testid={`conv-preview-${c.id}`}
                     >
-                      <div className="w-8 h-8 rounded-full bg-primary/15 flex items-center justify-center flex-shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-primary/15 border border-primary/20 flex items-center justify-center flex-shrink-0">
                         <span className="text-xs font-bold text-primary">
                           {(c.customer.name ?? c.customer.phone).charAt(0).toUpperCase()}
                         </span>
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-medium truncate">{c.customer.name ?? c.customer.phone}</p>
-                          <p className="text-xs text-muted-foreground flex-shrink-0">
+                          <p className="text-sm font-semibold truncate">{c.customer.name ?? c.customer.phone}</p>
+                          <p className="text-[10px] text-muted-foreground flex-shrink-0 tabular-nums">
                             {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: true }) : ""}
                           </p>
                         </div>
                         {c.lastMessage && (
                           <p className="text-xs text-muted-foreground truncate flex items-center gap-1 mt-0.5">
                             {c.lastMessage.sender === "BOT" ? (
-                              <Bot className="w-3 h-3 flex-shrink-0" />
+                              <Bot className="w-3 h-3 flex-shrink-0 text-primary/60" />
                             ) : (
                               <User className="w-3 h-3 flex-shrink-0" />
                             )}
@@ -312,29 +319,35 @@ export default function Dashboard() {
         </Card>
 
         {/* Recent Campaigns */}
-        <Card className="rounded-xl border-border/60">
+        <Card className="rounded-xl border-white/8">
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
             <div>
               <CardTitle className="text-sm font-semibold">{t("dashboard.recentCampaigns")}</CardTitle>
-              <CardDescription className="text-xs">Recent campaign performance</CardDescription>
+              <CardDescription className="text-xs mt-0.5">{t("dashboard.welcome")}</CardDescription>
             </div>
             <Link to="/campaigns">
-              <Button variant="ghost" size="sm" className="text-xs text-primary" data-testid="link-all-campaigns">
-                View all
+              <Button variant="ghost" size="sm" className="text-xs text-primary gap-1" data-testid="link-all-campaigns">
+                View all <ArrowRight className="w-3 h-3" />
               </Button>
             </Link>
           </CardHeader>
           <CardContent className="px-4 pb-4">
             {campsLoading ? (
-              <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+              <div className="space-y-2.5">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full rounded-lg" />)}
+              </div>
             ) : !campaigns?.length ? (
-              <div className="text-center py-10 text-muted-foreground" data-testid="empty-campaigns">
-                <Megaphone className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                <p className="text-sm font-medium mb-1">{t("dashboard.noCampaigns")}</p>
+              <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground" data-testid="empty-campaigns">
+                <div className="w-14 h-14 rounded-2xl bg-white/4 border border-white/8 flex items-center justify-center">
+                  <Megaphone className="w-6 h-6 opacity-40" />
+                </div>
+                <div className="text-center">
+                  <p className="text-sm font-medium text-foreground/60 mb-0.5">{t("dashboard.noCampaigns")}</p>
+                </div>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="mt-2 gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+                  className="gap-1.5 border-primary/25 text-primary hover:bg-primary/10 hover:border-primary/40"
                   onClick={() => navigate("/campaigns")}
                   data-testid="cta-create-campaign"
                 >
@@ -343,38 +356,47 @@ export default function Dashboard() {
                 </Button>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {campaigns.slice(0, 5).map((c) => {
                   const pct = c.tasks ? Math.round((c.completed / c.tasks) * 100) : 0;
+                  const isRunning = c.status === "RUNNING";
                   return (
-                    <div key={c.id} className="flex items-center gap-4" data-testid={`camp-row-${c.id}`}>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between mb-1 gap-2">
-                          <p className="text-sm font-medium truncate">{c.name}</p>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            {c.tasks > 0 && (
-                              <span className="text-xs text-muted-foreground tabular-nums">
-                                {c.completed}/{c.tasks}
-                              </span>
-                            )}
-                            <Badge
-                              variant={
-                                c.status === "COMPLETED"
-                                  ? "outline"
-                                  : c.status === "RUNNING"
-                                  ? "default"
-                                  : "secondary"
-                              }
-                              className={`text-xs capitalize ${
-                                c.status === "RUNNING" ? "bg-primary/20 text-primary border-primary/30" : ""
-                              }`}
-                            >
-                              {c.status.toLowerCase()}
-                            </Badge>
-                          </div>
+                    <div
+                      key={c.id}
+                      className={`px-3 py-2.5 rounded-lg border transition-colors ${
+                        isRunning
+                          ? "border-primary/25 bg-primary/5 border-s-2 border-s-primary"
+                          : "border-white/5 bg-white/3 hover:bg-white/5"
+                      }`}
+                      data-testid={`camp-row-${c.id}`}
+                    >
+                      <div className="flex items-center justify-between mb-1.5 gap-2">
+                        <p className="text-sm font-semibold truncate">{c.name}</p>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {c.tasks > 0 && (
+                            <span className="text-[10px] text-muted-foreground tabular-nums font-mono">
+                              {c.completed}/{c.tasks}
+                            </span>
+                          )}
+                          <Badge
+                            className={`text-[10px] px-2 h-4 capitalize font-semibold border-0 ${
+                              isRunning
+                                ? "bg-primary/20 text-primary"
+                                : c.status === "COMPLETED"
+                                ? "bg-emerald-500/15 text-emerald-400"
+                                : "bg-white/8 text-muted-foreground"
+                            }`}
+                          >
+                            {c.status.toLowerCase()}
+                          </Badge>
                         </div>
-                        {c.tasks > 0 && <Progress value={pct} className="h-1.5 [&>div]:bg-primary" />}
                       </div>
+                      {c.tasks > 0 && (
+                        <Progress
+                          value={pct}
+                          className={`h-1 ${isRunning ? "[&>div]:bg-primary" : "[&>div]:bg-muted-foreground/40"}`}
+                        />
+                      )}
                     </div>
                   );
                 })}
