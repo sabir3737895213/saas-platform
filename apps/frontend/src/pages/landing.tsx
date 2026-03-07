@@ -1,11 +1,19 @@
 import { Navigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/store/auth";
-import { Zap, FileText, Mail, ArrowRight, MessageSquare } from "lucide-react";
+import { useLanguage, SUPPORTED_LOCALES } from "@/hooks/useLanguage";
+import { Zap, FileText, Mail, ArrowRight, ArrowLeft, MessageSquare, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function Landing() {
   const { t } = useTranslation();
+  const { isRtl, currentLocale, changeLanguage } = useLanguage();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated());
   const user = useAuthStore((s) => s.user);
 
@@ -29,9 +37,17 @@ export default function Landing() {
     },
   ];
 
+  const currentLocaleData = SUPPORTED_LOCALES.find((l) => l.locale === currentLocale);
+  const CTA_ARROW = isRtl ? (
+    <ArrowLeft className="w-4 h-4" />
+  ) : (
+    <ArrowRight className="w-4 h-4" />
+  );
+
   return (
     <div
       data-testid="page-landing"
+      dir={isRtl ? "rtl" : "ltr"}
       className="min-h-screen bg-slate-950 text-slate-100 flex flex-col"
     >
       {/* Nav */}
@@ -42,7 +58,44 @@ export default function Landing() {
             WhatsDash
           </span>
         </div>
+
         <div className="flex items-center gap-3">
+          {/* Language Switcher */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-slate-400 hover:text-white gap-1.5"
+                data-testid="button-lang-switcher"
+              >
+                <Globe className="w-4 h-4" />
+                <span className="hidden sm:inline">
+                  {currentLocaleData?.flag} {currentLocaleData?.label}
+                </span>
+                <span className="sm:hidden">{currentLocaleData?.flag}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align={isRtl ? "start" : "end"}
+              className="bg-slate-900 border-slate-700"
+            >
+              {SUPPORTED_LOCALES.map((loc) => (
+                <DropdownMenuItem
+                  key={loc.locale}
+                  onSelect={() => changeLanguage(loc.locale)}
+                  className={`cursor-pointer text-slate-300 hover:text-white focus:bg-slate-800 focus:text-white ${
+                    loc.locale === currentLocale ? "text-teal-400 font-medium" : ""
+                  }`}
+                  data-testid={`option-lang-${loc.locale}`}
+                >
+                  <span className="me-2">{loc.flag}</span>
+                  {loc.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <Link to="/login">
             <Button
               variant="ghost"
@@ -53,6 +106,7 @@ export default function Landing() {
               {t("landing.cta_login")}
             </Button>
           </Link>
+
           <Link to="/admin/login">
             <Button
               size="sm"
@@ -70,8 +124,8 @@ export default function Landing() {
       <main className="flex-1 flex flex-col items-center justify-center px-6 py-20 text-center">
         <div className="max-w-2xl space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full bg-teal-950/60 border border-teal-800 px-4 py-1.5 text-sm text-teal-300">
-            <Zap className="w-3.5 h-3.5" />
-            Multi-Tenant SaaS Platform
+            <Zap className="w-3.5 h-3.5 shrink-0" />
+            {t("landing.badge_tagline")}
           </div>
 
           <h1
@@ -96,7 +150,7 @@ export default function Landing() {
                 data-testid="button-hero-login"
               >
                 {t("landing.cta_login")}
-                <ArrowRight className="w-4 h-4" />
+                {CTA_ARROW}
               </Button>
             </Link>
           </div>
@@ -119,7 +173,7 @@ export default function Landing() {
 
       {/* Footer */}
       <footer className="border-t border-slate-800 py-4 text-center text-xs text-slate-600">
-        © {new Date().getFullYear()} WhatsDash. All rights reserved.
+        © {new Date().getFullYear()} WhatsDash. {t("landing.footer_rights")}
       </footer>
     </div>
   );

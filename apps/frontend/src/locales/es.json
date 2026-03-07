@@ -231,6 +231,8 @@
     "search_estimates": "Buscar por número o título…"
   },
   "landing": {
+    "badge_tagline": "Plataforma SaaS Multi-Tenant",
+    "footer_rights": "Todos los derechos reservados.",
     "hero_title": "La plataforma SaaS de WhatsApp diseñada para crecer",
     "hero_subtitle": "Gestiona sesiones de WhatsApp, genera presupuestos de construcción con IA y envía campañas de email segmentadas — todo en un único panel multi-tenant.",
     "cta_login": "Iniciar sesión",

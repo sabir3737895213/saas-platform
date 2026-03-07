@@ -231,6 +231,8 @@
     "search_estimates": "Rechercher par numéro ou titre…"
   },
   "landing": {
+    "badge_tagline": "Plateforme SaaS Multi-Locataires",
+    "footer_rights": "Tous droits réservés.",
     "hero_title": "La plateforme SaaS WhatsApp conçue pour la croissance",
     "hero_subtitle": "Gérez vos sessions WhatsApp, générez des devis de construction par IA et envoyez des campagnes d'e-mailing ciblées — dans un seul tableau de bord multi-tenant.",
     "cta_login": "Se connecter",

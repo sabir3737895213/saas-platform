@@ -237,6 +237,8 @@
     "cta_admin": "Admin",
     "feature_whatsapp": "WhatsApp Session Management with AI Auto-Reply",
     "feature_devis": "AI-Powered Construction Estimate Builder",
-    "feature_email": "Targeted Email Marketing Campaigns"
+    "feature_email": "Targeted Email Marketing Campaigns",
+    "badge_tagline": "Multi-Tenant SaaS Platform",
+    "footer_rights": "All rights reserved."
   }
 }
