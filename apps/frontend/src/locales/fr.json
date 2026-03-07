@@ -171,7 +171,13 @@
     "disconnect": "Déconnecter",
     "reconnect": "Reconnecter",
     "lastSync": "Dernière synchro",
-    "scanQr": "Scanner le QR code"
+    "scanQr": "Scanner le QR code",
+    "worker_status": "État du Worker",
+    "backup_status": "Sauvegarde de session",
+    "backup_now": "Sauvegarder",
+    "restore_session": "Restaurer la session",
+    "last_backup": "Dernière sauvegarde",
+    "backup_missing": "Aucune sauvegarde"
   },
   "profile": {
     "title": "Profil commercial",
@@ -198,6 +204,7 @@
   },
   "common": {
     "loading": "Chargement…",
+    "success": "Succès",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "delete": "Supprimer",

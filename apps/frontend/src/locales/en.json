@@ -171,7 +171,13 @@
     "disconnect": "Disconnect",
     "reconnect": "Reconnect",
     "lastSync": "Last sync",
-    "scanQr": "Scan QR Code"
+    "scanQr": "Scan QR Code",
+    "worker_status": "Worker Health",
+    "backup_status": "Session Backup",
+    "backup_now": "Backup Now",
+    "restore_session": "Restore Session",
+    "last_backup": "Last backup",
+    "backup_missing": "No backup found"
   },
   "profile": {
     "title": "Business Profile",
@@ -206,6 +212,7 @@
     "confirm": "Confirm",
     "search": "Search",
     "noData": "No data available",
+    "success": "Success",
     "error": "Something went wrong"
   },
   "lang": {

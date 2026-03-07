@@ -171,7 +171,13 @@
     "disconnect": "قطع الاتصال",
     "reconnect": "إعادة الاتصال",
     "lastSync": "آخر مزامنة",
-    "scanQr": "مسح رمز QR"
+    "scanQr": "مسح رمز QR",
+    "worker_status": "حالة الخادم",
+    "backup_status": "نسخ الجلسة",
+    "backup_now": "نسخ الآن",
+    "restore_session": "استعادة الجلسة",
+    "last_backup": "آخر نسخة",
+    "backup_missing": "لا نسخة احتياطية"
   },
   "profile": {
     "title": "الملف التجاري",
@@ -198,6 +204,7 @@
   },
   "common": {
     "loading": "جارٍ التحميل…",
+    "success": "نجاح",
     "save": "حفظ",
     "cancel": "إلغاء",
     "delete": "حذف",

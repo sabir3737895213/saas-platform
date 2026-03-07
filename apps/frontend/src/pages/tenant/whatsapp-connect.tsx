@@ -4,9 +4,26 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Smartphone, Wifi, WifiOff, RefreshCw, CheckCircle, Loader2 } from "lucide-react";
+import { Smartphone, Wifi, WifiOff, RefreshCw, CheckCircle, Loader2, Server, HardDrive } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
+
+interface WorkerHealth {
+  ok: boolean;
+  uptime: number;
+  memoryMB: number;
+  sessionsCount: number;
+  time: string;
+}
+
+interface BackupStatus {
+  ok: boolean;
+  lastBackupAt: string | null;
+  lastBackupSize: number | null;
+  lastBackupStatus: string;
+  backupExists: boolean;
+}
 
 type WAStatus = "CONNECTED" | "WAITING_FOR_SCAN" | "RECONNECTING" | "DISCONNECTED";
 
@@ -24,6 +41,7 @@ interface QrResponse {
 
 export default function WhatsApp() {
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [active, setActive] = useState(false);
 
   const { data: statusData, isLoading: statusLoading } = useQuery<StatusResponse>({
@@ -78,6 +96,40 @@ export default function WhatsApp() {
       toast({ title: "Disconnected", description: "Your WhatsApp session has been closed." });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const { data: healthData } = useQuery<WorkerHealth>({
+    queryKey: ["/api/tenant/whatsapp/health"],
+    refetchInterval: 30_000,
+  });
+
+  const { data: backupData } = useQuery<BackupStatus>({
+    queryKey: ["/api/tenant/whatsapp/session/backup/status"],
+    refetchInterval: 30_000,
+  });
+
+  const backupMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/tenant/whatsapp/session/backup", {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/whatsapp/session/backup/status"] });
+      toast({ title: t("common.success"), description: t("whatsapp.backup_status") });
+    },
+    onError: (e: any) => toast({ title: t("common.error"), description: e.message, variant: "destructive" }),
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/tenant/whatsapp/session/restore", {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/whatsapp/status"] });
+      toast({ title: t("common.success"), description: t("whatsapp.restore_session") });
+    },
+    onError: (e: any) => toast({ title: t("common.error"), description: e.message, variant: "destructive" }),
   });
 
   function handleConnect() {
@@ -264,6 +316,82 @@ export default function WhatsApp() {
               <p className="text-sm text-muted-foreground">{text}</p>
             </div>
           ))}
+        </CardContent>
+      </Card>
+
+      {/* Worker Health & Backup Card */}
+      <Card className="border-slate-700 bg-slate-900/50">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Server className="w-4 h-4" />
+            {t("whatsapp.worker_status")}
+          </CardTitle>
+          <CardDescription>{t("whatsapp.backup_status")}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Health stats */}
+          <div className="grid grid-cols-3 gap-3" data-testid="worker-health-stats">
+            {healthData ? (
+              <>
+                <div className="rounded-lg bg-muted/40 px-3 py-2 text-center">
+                  <p className="text-xs text-muted-foreground">Uptime</p>
+                  <p className="text-sm font-semibold" data-testid="text-worker-uptime">{Math.floor(healthData.uptime)}s</p>
+                </div>
+                <div className="rounded-lg bg-muted/40 px-3 py-2 text-center">
+                  <p className="text-xs text-muted-foreground">Memory</p>
+                  <p className="text-sm font-semibold" data-testid="text-worker-memory">{healthData.memoryMB} MB</p>
+                </div>
+                <div className="rounded-lg bg-muted/40 px-3 py-2 text-center">
+                  <p className="text-xs text-muted-foreground">Sessions</p>
+                  <p className="text-sm font-semibold" data-testid="text-worker-sessions">{healthData.sessionsCount}</p>
+                </div>
+              </>
+            ) : (
+              <>
+                <Skeleton className="h-12 rounded-lg" />
+                <Skeleton className="h-12 rounded-lg" />
+                <Skeleton className="h-12 rounded-lg" />
+              </>
+            )}
+          </div>
+
+          {/* Last backup info */}
+          <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="backup-last-info">
+            <HardDrive className="w-4 h-4 flex-shrink-0" />
+            {backupData?.backupExists && backupData.lastBackupAt ? (
+              <span>
+                {t("whatsapp.last_backup")}:{" "}
+                <span className="text-foreground font-medium" data-testid="text-last-backup-time">
+                  {new Date(backupData.lastBackupAt).toLocaleString()}
+                </span>
+              </span>
+            ) : (
+              <span data-testid="text-backup-missing">{t("whatsapp.backup_missing")}</span>
+            )}
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex gap-2 flex-wrap">
+            <Button
+              size="sm"
+              disabled={backupMutation.isPending || restoreMutation.isPending}
+              onClick={() => backupMutation.mutate()}
+              data-testid="button-backup-now"
+            >
+              {backupMutation.isPending ? <Loader2 className="w-3 h-3 mr-1.5 animate-spin" /> : <HardDrive className="w-3 h-3 mr-1.5" />}
+              {t("whatsapp.backup_now")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={backupMutation.isPending || restoreMutation.isPending}
+              onClick={() => restoreMutation.mutate()}
+              data-testid="button-restore-session"
+            >
+              {restoreMutation.isPending ? <Loader2 className="w-3 h-3 mr-1.5 animate-spin" /> : <RefreshCw className="w-3 h-3 mr-1.5" />}
+              {t("whatsapp.restore_session")}
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>
