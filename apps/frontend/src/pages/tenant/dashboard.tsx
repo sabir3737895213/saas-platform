@@ -466,55 +466,47 @@ export default function Dashboard() {
                   </Button>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-white/8">
-                        {["dashboard.tableColUser", "dashboard.tableColLastMsg", "dashboard.tableColTime", "dashboard.tableColSender"].map((k) => (
-                          <th key={k} className="text-left px-6 py-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                            {t(k)}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredConvs.map((c) => (
-                        <tr
-                          key={c.id}
-                          className="border-b border-white/5 hover:bg-teal-500/5 transition-colors cursor-pointer"
-                          onClick={() => navigate(`/conversations?id=${c.id}`)}
-                          data-testid={`conv-row-${c.id}`}
+                <div className="px-4 pb-4 space-y-2">
+                  {filteredConvs.map((c) => {
+                    const isBot = c.lastMessage?.sender === "BOT";
+                    return (
+                      <Link key={c.id} to={`/conversations?id=${c.id}`}>
+                        <div
+                          className="flex items-start gap-3 p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-teal-500/5 hover:border-teal-500/15 transition-all cursor-pointer"
+                          data-testid={`conv-feed-${c.id}`}
                         >
-                          <td className="px-6 py-3">
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-7 h-7 rounded-full bg-teal-500/15 border border-teal-500/20 flex items-center justify-center flex-shrink-0">
-                                <span className="text-[11px] font-bold text-teal-400">
-                                  {(c.customer.name ?? c.customer.phone).charAt(0).toUpperCase()}
+                          {/* Icon chip */}
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 border ${isBot ? "bg-teal-500/10 border-teal-500/15 shadow-sm shadow-teal-500/20" : "bg-slate-700/40 border-white/8"}`}>
+                            {isBot
+                              ? <Bot className="w-4 h-4 text-teal-400" />
+                              : <User className="w-4 h-4 text-slate-400" />}
+                          </div>
+
+                          {/* Content */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <p className="text-sm font-semibold text-slate-200 truncate">
+                                {c.customer.name ?? c.customer.phone}
+                              </p>
+                              <div className="flex items-center gap-1.5 flex-shrink-0">
+                                <span className="text-[10px] text-slate-600 tabular-nums whitespace-nowrap">
+                                  {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: true }) : ""}
                                 </span>
+                                <Badge className={`text-[10px] px-1.5 h-4 border-0 font-semibold ${isBot ? "bg-teal-500/15 text-teal-400" : "bg-white/8 text-slate-400"}`}>
+                                  {isBot ? "AI" : t("dashboard.tableColSenderUser")}
+                                </Badge>
                               </div>
-                              <span className="font-semibold text-slate-200 text-xs">{c.customer.name ?? c.customer.phone}</span>
                             </div>
-                          </td>
-                          <td className="px-6 py-3 max-w-[220px]">
-                            <p className="text-xs text-slate-400 truncate">{c.lastMessage?.content ?? "—"}</p>
-                          </td>
-                          <td className="px-6 py-3 text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                            {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: true }) : "—"}
-                          </td>
-                          <td className="px-6 py-3">
                             {c.lastMessage ? (
-                              <Badge className={`text-[10px] px-1.5 h-4 border-0 font-semibold gap-1 ${c.lastMessage.sender === "BOT" ? "bg-teal-500/15 text-teal-400" : "bg-white/8 text-slate-400"}`}>
-                                {c.lastMessage.sender === "BOT"
-                                  ? <Bot className="w-2.5 h-2.5" />
-                                  : <User className="w-2.5 h-2.5" />}
-                                {c.lastMessage.sender === "BOT" ? "AI" : t("dashboard.tableColSenderUser")}
-                              </Badge>
-                            ) : null}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                              <p className="text-xs text-slate-500 truncate">{c.lastMessage.content}</p>
+                            ) : (
+                              <p className="text-xs text-slate-600 italic">{t("dashboard.noConversations")}</p>
+                            )}
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
             </CardContent>
