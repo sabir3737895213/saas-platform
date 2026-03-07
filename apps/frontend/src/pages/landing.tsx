@@ -185,10 +185,10 @@ export default function Landing() {
             {/* Hero image */}
             <div className="flex-1 flex justify-center md:justify-end">
               <div className="relative w-full max-w-lg">
-                {/* Ring glow behind image */}
+                {/* Ring glow behind image — pulsing to draw attention */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-3xl bg-teal-500/10 blur-2xl scale-110"
+                  className="pointer-events-none absolute inset-0 rounded-3xl bg-teal-500/15 blur-2xl scale-110 animate-pulse"
                 />
                 <img
                   src={heroImage}
