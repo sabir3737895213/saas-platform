@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
@@ -39,30 +39,35 @@ interface UsageSummary {
 
 const PLAN_LIMITS: Record<string, number> = { FREE: 100_000, PRO: 10_000_000, BUSINESS: 100_000_000 };
 
-function KpiCard({ icon: Icon, label, value, sub, loading, accent, children }: {
+const GLASS_CARD = "rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-xl shadow-xl shadow-black/20 hover:border-white/15 hover:shadow-teal-500/5 transition-all duration-300";
+
+function KpiCard({ icon: Icon, label, value, sub, loading, accentBg, accentIcon, children }: {
   icon: React.ElementType;
   label: string;
   value?: string | number;
   sub?: string;
   loading?: boolean;
-  accent?: string;
+  accentBg: string;
+  accentIcon: string;
   children?: React.ReactNode;
 }) {
   return (
-    <Card className="rounded-xl border-white/8 hover:border-primary/35 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300">
+    <Card className={GLASS_CARD}>
       <CardContent className="p-5">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest leading-tight">{label}</p>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm ${accent ?? "bg-primary/10"}`}>
-            <Icon className={`w-5 h-5 ${accent ? "text-white" : "text-primary"}`} />
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.18em] leading-tight pt-0.5">
+            {label}
+          </p>
+          <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 border ${accentBg}`}>
+            <Icon className={`w-5 h-5 ${accentIcon}`} />
           </div>
         </div>
         {loading ? (
-          <Skeleton className="h-9 w-28 mb-1" />
+          <Skeleton className="h-9 w-28 mb-1 bg-white/10" />
         ) : (
-          <p className="text-3xl font-bold tabular-nums tracking-tight">{value}</p>
+          <p className="text-3xl font-semibold tracking-tight text-white tabular-nums">{value}</p>
         )}
-        {sub && <p className="text-xs text-muted-foreground mt-1 font-mono">{sub}</p>}
+        {sub && <p className="text-xs text-slate-500 mt-1 font-mono">{sub}</p>}
         {children}
       </CardContent>
     </Card>
@@ -124,286 +129,308 @@ export default function Dashboard() {
     : "—";
 
   return (
-    <div className="p-6 space-y-6 overflow-auto h-full">
+    <div className="relative overflow-auto h-full bg-slate-950">
 
-      {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4 flex-wrap pb-2 border-b border-white/5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight" data-testid="text-dashboard-title">
-            {t("dashboard.title")}
-          </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">
-            {t("dashboard.welcome")},{" "}
-            <span className="font-semibold text-foreground">{tenant?.name ?? "…"}</span>
-          </p>
-        </div>
-        <Badge className="bg-primary/15 text-primary border-primary/25 px-3 py-1 text-xs font-bold tracking-wider">
-          {plan}
-        </Badge>
-      </div>
+      {/* ── Ambient glow blobs ────────────────────────────────────────── */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-32 -left-24 w-[600px] h-[600px] bg-teal-500/8 rounded-full blur-[120px]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 right-0 w-[400px] h-[400px] bg-teal-400/5 rounded-full blur-[100px]"
+      />
 
-      {/* ── 3 KPI Cards ────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <KpiCard
-          icon={isConnected ? Wifi : WifiOff}
-          label={t("dashboard.whatsappStatus")}
-          value={waStatus}
-          sub={waPhone ?? undefined}
-          loading={sessionLoading}
-          accent={isConnected ? "bg-emerald-500/80" : "bg-slate-600/80"}
-        >
-          <div className="mt-3">
-            <Link to="/whatsapp" data-testid="link-kpi-whatsapp">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-0 text-xs text-primary hover:text-primary/80 gap-1 -ms-0.5"
-              >
-                {isConnected ? t("dashboard.connectWhatsApp") : t("dashboard.connectWhatsApp")}
-                <ArrowRight className="w-3 h-3" />
-              </Button>
-            </Link>
-          </div>
-        </KpiCard>
+      <div className="relative max-w-[1400px] mx-auto px-6 py-6 space-y-6">
 
-        <KpiCard
-          icon={Zap}
-          label={t("dashboard.tokensRemaining")}
-          value={formatTokens(remainingBI)}
-          loading={false}
-          accent="bg-primary/80"
-        >
-          <div className="mt-2 space-y-1.5">
-            <Progress
-              value={tokenPct}
-              className={`h-1.5 ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-primary"}`}
-            />
-            <p className="text-[10px] text-muted-foreground tabular-nums font-mono">
-              {formatTokens(tokensUsedBI)} / {formatTokens(tokenLimitBI)} {t("dashboard.ofLimit")}
+        {/* ── Header ─────────────────────────────────────────────────── */}
+        <div className="flex items-start justify-between gap-4 flex-wrap pb-5 border-b border-white/8">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white" data-testid="text-dashboard-title">
+              {t("dashboard.title")}
+            </h1>
+            <p className="text-slate-400 text-sm mt-0.5">
+              {t("dashboard.welcome")},{" "}
+              <span className="font-semibold text-slate-200">{tenant?.name ?? "…"}</span>
             </p>
           </div>
-          <Link to="/billing" data-testid="link-kpi-tokens">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-0 text-xs text-primary hover:text-primary/80 gap-1 -ms-0.5 mt-1"
-            >
-              {t("nav.billing")}
-              <ArrowRight className="w-3 h-3" />
-            </Button>
-          </Link>
-        </KpiCard>
+          <Badge className="bg-teal-500/15 text-teal-400 border border-teal-500/25 px-3 py-1 text-xs font-bold tracking-widest">
+            {plan}
+          </Badge>
+        </div>
 
-        <KpiCard
-          icon={TrendingUp}
-          label={t("dashboard.estimatedRevenue")}
-          value={estimatedRevenue}
-          loading={usageLoading}
-          accent="bg-amber-500/80"
-        >
-          <div className="mt-3">
-            <Link to="/billing" data-testid="link-kpi-revenue">
+        {/* ── KPI Cards ─────────────────────────────────────────────── */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <KpiCard
+            icon={isConnected ? Wifi : WifiOff}
+            label={t("dashboard.whatsappStatus")}
+            value={waStatus}
+            sub={waPhone ?? undefined}
+            loading={sessionLoading}
+            accentBg={isConnected ? "bg-emerald-500/15 border-emerald-500/20" : "bg-slate-700/40 border-white/8"}
+            accentIcon={isConnected ? "text-emerald-400" : "text-slate-400"}
+          >
+            <div className="mt-3">
+              <Link to="/whatsapp" data-testid="link-kpi-whatsapp">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-0 text-xs text-teal-400 hover:text-teal-300 gap-1 -ms-0.5"
+                >
+                  {t("dashboard.connectWhatsApp")}
+                  <ArrowRight className="w-3 h-3" />
+                </Button>
+              </Link>
+            </div>
+          </KpiCard>
+
+          <KpiCard
+            icon={Zap}
+            label={t("dashboard.tokensRemaining")}
+            value={formatTokens(remainingBI)}
+            loading={false}
+            accentBg="bg-teal-500/15 border-teal-500/20"
+            accentIcon="text-teal-400"
+          >
+            <div className="mt-2 space-y-1.5">
+              <Progress
+                value={tokenPct}
+                className={`h-1 ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-teal-500"}`}
+              />
+              <p className="text-[10px] text-slate-500 tabular-nums font-mono">
+                {formatTokens(tokensUsedBI)} / {formatTokens(tokenLimitBI)} {t("dashboard.ofLimit")}
+              </p>
+            </div>
+            <Link to="/billing" data-testid="link-kpi-tokens">
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 px-0 text-xs text-primary hover:text-primary/80 gap-1 -ms-0.5"
+                className="h-7 px-0 text-xs text-teal-400 hover:text-teal-300 gap-1 -ms-0.5 mt-1"
               >
                 {t("nav.billing")}
                 <ArrowRight className="w-3 h-3" />
               </Button>
             </Link>
-          </div>
-        </KpiCard>
-      </div>
+          </KpiCard>
 
-      {/* ── Quick Actions ───────────────────────────────────────────────── */}
-      <Card className="rounded-xl border-white/8">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold tracking-wide">{t("dashboard.quickActions")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            {QUICK_ACTIONS.map((action) => (
-              <Button
-                key={action.url}
-                variant="outline"
-                className="flex flex-col h-auto py-4 gap-2 border-white/8 hover:border-primary/35 hover:bg-primary/5 hover:shadow-sm hover:shadow-primary/10 transition-all duration-200"
-                onClick={() => navigate(action.url)}
-                data-testid={`quick-action-${action.url.replace("/", "")}`}
-              >
-                <action.icon className="w-5 h-5 text-primary" />
-                <span className="text-xs font-medium text-center leading-tight">{t(action.labelKey)}</span>
-              </Button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* ── Recent Conversations + Campaigns ─────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-        {/* Recent Conversations */}
-        <Card className="rounded-xl border-white/8">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-            <div>
-              <CardTitle className="text-sm font-semibold">{t("dashboard.recentConversations")}</CardTitle>
-              <CardDescription className="text-xs mt-0.5">{t("dashboard.welcome")}</CardDescription>
-            </div>
-            <Link to="/conversations">
-              <Button variant="ghost" size="sm" className="text-xs text-primary gap-1" data-testid="link-all-conversations">
-                View all <ArrowRight className="w-3 h-3" />
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            {convsLoading ? (
-              <div className="space-y-2.5">
-                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full rounded-lg" />)}
-              </div>
-            ) : !conversations?.length ? (
-              <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground" data-testid="empty-conversations">
-                <div className="w-14 h-14 rounded-2xl bg-white/4 border border-white/8 flex items-center justify-center">
-                  <MessageSquare className="w-6 h-6 opacity-40" />
-                </div>
-                <div className="text-center">
-                  <p className="text-sm font-medium text-foreground/60 mb-0.5">{t("dashboard.noConversations")}</p>
-                </div>
+          <KpiCard
+            icon={TrendingUp}
+            label={t("dashboard.estimatedRevenue")}
+            value={estimatedRevenue}
+            loading={usageLoading}
+            accentBg="bg-amber-500/15 border-amber-500/20"
+            accentIcon="text-amber-400"
+          >
+            <div className="mt-3">
+              <Link to="/billing" data-testid="link-kpi-revenue">
                 <Button
+                  variant="ghost"
                   size="sm"
-                  variant="outline"
-                  className="gap-1.5 border-primary/25 text-primary hover:bg-primary/10 hover:border-primary/40"
-                  onClick={() => navigate("/whatsapp")}
-                  data-testid="cta-connect-whatsapp"
+                  className="h-7 px-0 text-xs text-teal-400 hover:text-teal-300 gap-1 -ms-0.5"
                 >
-                  <Smartphone className="w-3.5 h-3.5" />
-                  {t("dashboard.noConversationsCta")}
+                  {t("nav.billing")}
+                  <ArrowRight className="w-3 h-3" />
                 </Button>
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                {conversations.slice(0, 5).map((c) => (
-                  <Link key={c.id} to={`/conversations?id=${c.id}`}>
-                    <div
-                      className="flex items-start gap-3 px-3 py-2.5 rounded-lg border border-white/5 bg-white/3 hover:bg-white/5 hover:border-white/10 transition-all cursor-pointer"
-                      data-testid={`conv-preview-${c.id}`}
-                    >
-                      <div className="w-8 h-8 rounded-full bg-primary/15 border border-primary/20 flex items-center justify-center flex-shrink-0">
-                        <span className="text-xs font-bold text-primary">
-                          {(c.customer.name ?? c.customer.phone).charAt(0).toUpperCase()}
-                        </span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-semibold truncate">{c.customer.name ?? c.customer.phone}</p>
-                          <p className="text-[10px] text-muted-foreground flex-shrink-0 tabular-nums">
-                            {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: true }) : ""}
-                          </p>
-                        </div>
-                        {c.lastMessage && (
-                          <p className="text-xs text-muted-foreground truncate flex items-center gap-1 mt-0.5">
-                            {c.lastMessage.sender === "BOT" ? (
-                              <Bot className="w-3 h-3 flex-shrink-0 text-primary/60" />
-                            ) : (
-                              <User className="w-3 h-3 flex-shrink-0" />
-                            )}
-                            {c.lastMessage.content}
-                          </p>
-                        )}
-                      </div>
+              </Link>
+            </div>
+          </KpiCard>
+        </div>
+
+        {/* ── Second row: Quick Actions + Activity ──────────────────── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+          {/* Quick Actions — 1 col */}
+          <Card className={GLASS_CARD}>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold text-slate-200 tracking-wide">
+                {t("dashboard.quickActions")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pb-5">
+              <div className="grid grid-cols-1 gap-2">
+                {QUICK_ACTIONS.map((action) => (
+                  <Button
+                    key={action.url}
+                    variant="ghost"
+                    className="flex items-center justify-start h-10 gap-3 px-3 border border-white/8 hover:border-teal-500/30 hover:bg-teal-500/8 rounded-xl transition-all duration-200"
+                    onClick={() => navigate(action.url)}
+                    data-testid={`quick-action-${action.url.replace("/", "")}`}
+                  >
+                    <div className="w-7 h-7 rounded-lg bg-teal-500/10 border border-teal-500/15 flex items-center justify-center flex-shrink-0">
+                      <action.icon className="w-3.5 h-3.5 text-teal-400" />
                     </div>
-                  </Link>
+                    <span className="text-xs font-medium text-slate-300 truncate">{t(action.labelKey)}</span>
+                  </Button>
                 ))}
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
 
-        {/* Recent Campaigns */}
-        <Card className="rounded-xl border-white/8">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-            <div>
-              <CardTitle className="text-sm font-semibold">{t("dashboard.recentCampaigns")}</CardTitle>
-              <CardDescription className="text-xs mt-0.5">{t("dashboard.welcome")}</CardDescription>
-            </div>
-            <Link to="/campaigns">
-              <Button variant="ghost" size="sm" className="text-xs text-primary gap-1" data-testid="link-all-campaigns">
-                View all <ArrowRight className="w-3 h-3" />
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            {campsLoading ? (
-              <div className="space-y-2.5">
-                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full rounded-lg" />)}
-              </div>
-            ) : !campaigns?.length ? (
-              <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground" data-testid="empty-campaigns">
-                <div className="w-14 h-14 rounded-2xl bg-white/4 border border-white/8 flex items-center justify-center">
-                  <Megaphone className="w-6 h-6 opacity-40" />
-                </div>
-                <div className="text-center">
-                  <p className="text-sm font-medium text-foreground/60 mb-0.5">{t("dashboard.noCampaigns")}</p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5 border-primary/25 text-primary hover:bg-primary/10 hover:border-primary/40"
-                  onClick={() => navigate("/campaigns")}
-                  data-testid="cta-create-campaign"
-                >
-                  <Megaphone className="w-3.5 h-3.5" />
-                  {t("dashboard.noCampaignsCta")}
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {campaigns.slice(0, 5).map((c) => {
-                  const pct = c.tasks ? Math.round((c.completed / c.tasks) * 100) : 0;
-                  const isRunning = c.status === "RUNNING";
-                  return (
-                    <div
-                      key={c.id}
-                      className={`px-3 py-2.5 rounded-lg border transition-colors ${
-                        isRunning
-                          ? "border-primary/25 bg-primary/5 border-l-2 border-l-primary"
-                          : "border-white/5 bg-white/3 hover:bg-white/5"
-                      }`}
-                      data-testid={`camp-row-${c.id}`}
-                    >
-                      <div className="flex items-center justify-between mb-1.5 gap-2">
-                        <p className="text-sm font-semibold truncate">{c.name}</p>
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          {c.tasks > 0 && (
-                            <span className="text-[10px] text-muted-foreground tabular-nums font-mono">
-                              {c.completed}/{c.tasks}
-                            </span>
-                          )}
-                          <Badge
-                            className={`text-[10px] px-2 h-4 capitalize font-semibold border-0 ${
-                              isRunning
-                                ? "bg-primary/20 text-primary"
-                                : c.status === "COMPLETED"
-                                ? "bg-emerald-500/15 text-emerald-400"
-                                : "bg-white/8 text-muted-foreground"
-                            }`}
-                          >
-                            {c.status.toLowerCase()}
-                          </Badge>
-                        </div>
-                      </div>
-                      {c.tasks > 0 && (
-                        <Progress
-                          value={pct}
-                          className={`h-1 ${isRunning ? "[&>div]:bg-primary" : "[&>div]:bg-muted-foreground/40"}`}
-                        />
-                      )}
+          {/* Conversations + Campaigns — 2 cols */}
+          <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6">
+
+            {/* Recent Conversations */}
+            <Card className={GLASS_CARD}>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                <CardTitle className="text-sm font-semibold text-slate-200">
+                  {t("dashboard.recentConversations")}
+                </CardTitle>
+                <Link to="/conversations">
+                  <Button variant="ghost" size="sm" className="text-xs text-teal-400 hover:text-teal-300 gap-1 px-2" data-testid="link-all-conversations">
+                    {t("dashboard.viewAll") ?? "View all"} <ArrowRight className="w-3 h-3" />
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="px-4 pb-4">
+                {convsLoading ? (
+                  <div className="space-y-2.5">
+                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full rounded-lg bg-white/5" />)}
+                  </div>
+                ) : !conversations?.length ? (
+                  <div className="flex flex-col items-center justify-center py-10 gap-3" data-testid="empty-conversations">
+                    <div className="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/15 flex items-center justify-center">
+                      <MessageSquare className="w-6 h-6 text-teal-400/50" />
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                    <div className="text-center">
+                      <p className="text-sm font-medium text-slate-300">{t("dashboard.noConversations")}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 border-teal-500/25 text-teal-400 hover:bg-teal-500/10 hover:border-teal-500/40 rounded-xl"
+                      onClick={() => navigate("/whatsapp")}
+                      data-testid="cta-connect-whatsapp"
+                    >
+                      <Smartphone className="w-3.5 h-3.5" />
+                      {t("dashboard.noConversationsCta")}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {conversations.slice(0, 5).map((c) => (
+                      <Link key={c.id} to={`/conversations?id=${c.id}`}>
+                        <div
+                          className="flex items-start gap-3 px-3 py-2.5 rounded-xl border border-white/6 bg-white/3 hover:bg-teal-500/5 hover:border-teal-500/15 transition-all cursor-pointer"
+                          data-testid={`conv-preview-${c.id}`}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-teal-500/15 border border-teal-500/20 flex items-center justify-center flex-shrink-0">
+                            <span className="text-xs font-bold text-teal-400">
+                              {(c.customer.name ?? c.customer.phone).charAt(0).toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-sm font-semibold truncate text-slate-200">{c.customer.name ?? c.customer.phone}</p>
+                              <p className="text-[10px] text-slate-500 flex-shrink-0 tabular-nums">
+                                {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: true }) : ""}
+                              </p>
+                            </div>
+                            {c.lastMessage && (
+                              <p className="text-xs text-slate-500 truncate flex items-center gap-1 mt-0.5">
+                                {c.lastMessage.sender === "BOT" ? (
+                                  <Bot className="w-3 h-3 flex-shrink-0 text-teal-400/60" />
+                                ) : (
+                                  <User className="w-3 h-3 flex-shrink-0 text-slate-500" />
+                                )}
+                                {c.lastMessage.content}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Recent Campaigns */}
+            <Card className={GLASS_CARD}>
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+                <CardTitle className="text-sm font-semibold text-slate-200">
+                  {t("dashboard.recentCampaigns")}
+                </CardTitle>
+                <Link to="/campaigns">
+                  <Button variant="ghost" size="sm" className="text-xs text-teal-400 hover:text-teal-300 gap-1 px-2" data-testid="link-all-campaigns">
+                    {t("dashboard.viewAll") ?? "View all"} <ArrowRight className="w-3 h-3" />
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="px-4 pb-4">
+                {campsLoading ? (
+                  <div className="space-y-2.5">
+                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full rounded-lg bg-white/5" />)}
+                  </div>
+                ) : !campaigns?.length ? (
+                  <div className="flex flex-col items-center justify-center py-10 gap-3" data-testid="empty-campaigns">
+                    <div className="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/15 flex items-center justify-center">
+                      <Megaphone className="w-6 h-6 text-teal-400/50" />
+                    </div>
+                    <div className="text-center">
+                      <p className="text-sm font-medium text-slate-300">{t("dashboard.noCampaigns")}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 border-teal-500/25 text-teal-400 hover:bg-teal-500/10 hover:border-teal-500/40 rounded-xl"
+                      onClick={() => navigate("/campaigns")}
+                      data-testid="cta-create-campaign"
+                    >
+                      <Megaphone className="w-3.5 h-3.5" />
+                      {t("dashboard.noCampaignsCta")}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {campaigns.slice(0, 5).map((c) => {
+                      const pct = c.tasks ? Math.round((c.completed / c.tasks) * 100) : 0;
+                      const isRunning = c.status === "RUNNING";
+                      return (
+                        <div
+                          key={c.id}
+                          className={`px-3 py-2.5 rounded-xl border transition-colors ${
+                            isRunning
+                              ? "border-teal-500/25 bg-teal-500/8 border-l-2 border-l-teal-500"
+                              : "border-white/6 bg-white/3 hover:bg-white/5"
+                          }`}
+                          data-testid={`camp-row-${c.id}`}
+                        >
+                          <div className="flex items-center justify-between mb-1.5 gap-2">
+                            <p className="text-sm font-semibold truncate text-slate-200">{c.name}</p>
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                              {c.tasks > 0 && (
+                                <span className="text-[10px] text-slate-500 tabular-nums font-mono">
+                                  {c.completed}/{c.tasks}
+                                </span>
+                              )}
+                              <Badge
+                                className={`text-[10px] px-2 h-4 capitalize font-semibold border-0 ${
+                                  isRunning
+                                    ? "bg-teal-500/20 text-teal-400"
+                                    : c.status === "COMPLETED"
+                                    ? "bg-emerald-500/15 text-emerald-400"
+                                    : "bg-white/8 text-slate-400"
+                                }`}
+                              >
+                                {c.status.toLowerCase()}
+                              </Badge>
+                            </div>
+                          </div>
+                          {c.tasks > 0 && (
+                            <Progress
+                              value={pct}
+                              className={`h-1 ${isRunning ? "[&>div]:bg-teal-500" : "[&>div]:bg-slate-600"}`}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
     </div>
   );
