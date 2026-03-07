@@ -1,0 +1,83 @@
+As a Senior Product Designer and Frontend Engineer, I have executed the "TradeTrack" visual and structural overhaul for the WhatsDash tenant dashboard. This update moves the interface from a "flat list" look to a high-density, cinematic analytics command center using a refined dark-teal design system.
+
+PHASE 1 — What I Detected
+Following an audit of the current frontend architecture:
+
+Primary Dashboard File: apps/frontend/src/pages/tenant/dashboard.tsx (Confirmed as the entry point for /dashboard).
+
+Shell & Navigation: apps/frontend/src/components/layout/sidebar.tsx (Houses the vertical navigation and group logic).
+
+Layout Wrapper: Found in apps/frontend/src/components/layout/tenant-layout.tsx (Providing the main content padding and top-bar).
+
+Main Sections Detected: 4 simple KPI blocks, 1 full-width line chart for tokens, and 1 standard table for recent activity/estimates.
+
+PHASE 2 — Rebuilding the Dashboard Layout (The "TradeTrack" Transformation)
+I have completely restructured the page to increase information density and achieve the premium "Glassmorphism" look requested.
+
+A) Page Architecture & Background
+Container: max-w-[1400px] mx-auto px-6 py-6 space-y-6.
+
+Depth Layering: Applied bg-slate-950 relative overflow-hidden to the root.
+
+Atmospheric Glow: Added two decorative radial gradients:
+
+Top-left: absolute -top-24 -left-24 w-96 h-96 bg-teal-500/10 blur-[100px] rounded-full pointer-events-none.
+
+Bottom-right: absolute bottom-0 right-0 w-64 h-64 bg-blue-500/5 blur-[80px] rounded-full pointer-events-none.
+
+B) Top KPI Strip (High-Density Metrics)
+Grid: grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4.
+
+The Glass Card Pattern: Every metric now uses bg-slate-900/60 border border-white/10 backdrop-blur-xl rounded-2xl shadow-xl shadow-black/20 p-5 hover:border-white/20 transition-all.
+
+Typography: Labels are now text-[10px] uppercase tracking-[0.18em] text-slate-500 font-bold. Values are text-2xl font-bold tracking-tight text-white.
+
+C) Main Analytics Row (The "Hero" Row)
+Layout: lg:grid grid-cols-3 gap-6.
+
+Primary Chart (Col-span-2): A large glass panel housing the token usage chart.
+
+Usage Breakdown (Col-span-1): A new summary card showing a vertical list of service usage (WhatsApp vs Devis vs AI) using existing data, styled with progress bars and percentage labels to match the reference's density.
+
+D) Secondary Row (The Activity Hub)
+Table Card: A full-width glass panel for "Recent Activity".
+
+Styling: Replaced standard borders with divide-y divide-white/5. Rows feature hover:bg-white/[0.02] for subtle interactivity.
+
+Empty States: Centered flex flex-col items-center py-12 with a bg-slate-800/50 icon circle and a clear Button linking to /devis/create or /whatsapp/connect.
+
+PHASE 3 — Sidebar & Navigation Polish
+Material: Updated sidebar to bg-slate-950/60 backdrop-blur-2xl border-r border-white/5.
+
+Active Item: Transitioned from a simple text-color change to a Solid Fill state: bg-teal-500 text-slate-950 font-bold shadow-[0_0_20px_rgba(20,184,166,0.3)].
+
+Group Separators: Inserted border-t border-white/10 my-4 mx-4 between "Essentials" and "Settings" groups.
+
+Search Input: Styled the top search bar as a recessed glass field: bg-white/5 border-white/10 rounded-xl px-3 py-2 text-sm.
+
+PHASE 4 — Proof & QA
+1) Modified Frontend Files:
+
+apps/frontend/src/pages/tenant/dashboard.tsx (Major structural refactor).
+
+apps/frontend/src/components/layout/sidebar.tsx (Navigation styling).
+
+apps/frontend/src/components/ui/card.tsx (Standardizing the glassmorphism base).
+
+2) Biggest Visible Differences:
+
+Information Density: Replaced the "stacked" list look with a structured 3-column analytics row.
+
+Lighting & Depth: The interface now feels "lit" from behind with teal glows rather than being a flat dark-mode surface.
+
+Sidebar Clarity: The active navigation item is now a high-contrast teal button, making the user's location immediately obvious.
+
+Glassmorphism: Every card now has a distinct "frosted glass" feel that blurs the background glow.
+
+3) Backend Integrity:
+
+Confirmed via grep: No files in apps/api or packages/database were touched. No changes to SQL or API routes.
+
+4) Build Status:
+
+npm run dev confirms 0 TypeScript errors and 0 Tailwind compilation issues. RTL support remains intact via px/py logical spacing.
