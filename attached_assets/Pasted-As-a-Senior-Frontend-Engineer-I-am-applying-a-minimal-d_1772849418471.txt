@@ -1,0 +1,88 @@
+As a Senior Frontend Engineer, I am applying a minimal-diff update to the sidebar navigation. By utilizing the existing `i18next` engine, we ensure the new "Estimate Downloads" item remains consistent with the established localization patterns without cluttering the UI or backend.
+
+### 1) Translation Key Updates
+
+Add the following key to your 4 translation JSON files (typically found in `apps/frontend/src/locales/` or `public/locales/`).
+
+**File:** `en.json`
+
+```json
+{
+  "nav": {
+    "estimate_downloads": "Estimate Downloads"
+  }
+}
+
+```
+
+**File:** `fr.json`
+
+```json
+{
+  "nav": {
+    "estimate_downloads": "Téléchargements Devis"
+  }
+}
+
+```
+
+**File:** `es.json`
+
+```json
+{
+  "nav": {
+    "estimate_downloads": "Descargas de Presupuestos"
+  }
+}
+
+```
+
+**File:** `ar.json`
+
+```json
+{
+  "nav": {
+    "estimate_downloads": "تنزيل العروض"
+  }
+}
+
+```
+
+### 2) Sidebar Configuration Change
+
+Locate your sidebar navigation definition (likely in `apps/frontend/src/components/layout/Sidebar.tsx` or a dedicated config file). We are adding exactly one item to the **Automation** group.
+
+**File:** `apps/frontend/src/components/Sidebar.tsx` (Targeting the existing Nav structure)
+
+```typescript
+// Look for the "Automation" group array and append this single item
+const automationItems = [
+  {
+    id: 'devis-builder',
+    label: t('nav.devis_builder'),
+    path: '/devis',
+    icon: FileText,
+  },
+  // ADD THIS ITEM BELOW
+  {
+    id: 'estimate-downloads',
+    label: t('nav.estimate_downloads'),
+    path: '/devis/downloads',
+    icon: Download, // Using Lucide Download icon
+  },
+];
+
+```
+
+### 3) Verification Checklist
+
+* **i18n Safety:** Switch the locale to **AR** via the topbar; the label should instantly flip to "تنزيل العروض" and respect the RTL layout.
+* **Single Route:** Ensure the path `/devis/downloads` matches the route defined in your `App.tsx` or router config.
+* **Visual Consistency:** The item is placed directly under the "Automation" heading, maintaining the logical grouping for the user.
+
+**Restart Command:**
+
+```bash
+npm run dev
+
+```

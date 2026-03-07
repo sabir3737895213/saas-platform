@@ -21,7 +21,8 @@
     "devisBuilder": "منشئ الفواتير",
     "estimates": "التقديرات",
     "aiTest": "اختبار الذكاء",
-    "email": "التسويق عبر البريد"
+    "email": "التسويق عبر البريد",
+    "estimateDownloads": "تنزيل العروض"
   },
   "sidebar": {
     "coreGroup": "الأساسيات",

@@ -9,7 +9,7 @@ import {
 import {
   LayoutDashboard, Smartphone, Megaphone, Bot,
   CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
-  Mail, HardHat, Hammer, Search,
+  Mail, HardHat, Hammer, Search, Download,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -31,10 +31,11 @@ const NAV_GROUPS = [
   {
     labelKey: "sidebar.automationGroup",
     items: [
-      { key: "devis-builder", url: "/devis-builder", icon: Hammer,          labelKey: "nav.devisBuilder",  badge: "New" },
-      { key: "devis",         url: "/devis",          icon: HardHat,         labelKey: "nav.estimates" },
-      { key: "ai-test",       url: "/ai-test",        icon: FlaskConical,    labelKey: "nav.aiTest" },
-      { key: "ai-agent",      url: "/ai-agent",       icon: Bot,             labelKey: "nav.aiAgent" },
+      { key: "devis-builder",        url: "/devis-builder",    icon: Hammer,       labelKey: "nav.devisBuilder",       badge: "New" },
+      { key: "devis",                url: "/devis",            icon: HardHat,      labelKey: "nav.estimates" },
+      { key: "estimate-downloads",   url: "/devis/downloads",  icon: Download,     labelKey: "nav.estimateDownloads" },
+      { key: "ai-test",              url: "/ai-test",          icon: FlaskConical, labelKey: "nav.aiTest" },
+      { key: "ai-agent",             url: "/ai-agent",         icon: Bot,          labelKey: "nav.aiAgent" },
     ],
   },
   {

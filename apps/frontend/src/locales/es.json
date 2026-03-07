@@ -21,7 +21,8 @@
     "devisBuilder": "Devis Builder",
     "estimates": "Presupuestos",
     "aiTest": "Test IA",
-    "email": "E-mail Marketing"
+    "email": "E-mail Marketing",
+    "estimateDownloads": "Descargas de Presupuestos"
   },
   "sidebar": {
     "coreGroup": "Principal",

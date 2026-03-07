@@ -21,7 +21,8 @@
     "devisBuilder": "Devis Builder",
     "estimates": "Devis",
     "aiTest": "Test IA",
-    "email": "E-mail Marketing"
+    "email": "E-mail Marketing",
+    "estimateDownloads": "Téléchargements Devis"
   },
   "sidebar": {
     "coreGroup": "Essentiel",
