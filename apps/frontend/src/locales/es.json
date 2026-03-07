@@ -96,6 +96,28 @@
     "tableColSender": "Remitente",
     "tableColSenderUser": "Usuario"
   },
+  "orders": {
+    "title": "Pedidos",
+    "subtitle": "Pedidos generados por conversaciones de IA",
+    "export": "Exportar",
+    "searchPlaceholder": "Buscar pedido…",
+    "tableTitle": "Historial de pedidos",
+    "tableDesc": "Todos los pedidos generados por conversaciones de IA",
+    "colOrder": "Pedido",
+    "colCustomer": "Cliente",
+    "colProduct": "Producto",
+    "colAmount": "Importe",
+    "colStatus": "Estado",
+    "colTime": "Hora",
+    "kpiTotal": "Total pedidos",
+    "kpiCompleted": "Completados",
+    "kpiPending": "Pendientes",
+    "kpiRevenue": "Ingresos",
+    "statusCompleted": "Completado",
+    "statusPending": "Pendiente",
+    "statusCancelled": "Cancelado",
+    "noResults": "No hay pedidos que coincidan"
+  },
   "onboarding": {
     "title": "Comenzar",
     "subtitle": "Configura tu plataforma WhatsApp IA en 5 pasos",

@@ -96,6 +96,28 @@
     "tableColSender": "Émetteur",
     "tableColSenderUser": "Utilisateur"
   },
+  "orders": {
+    "title": "Commandes",
+    "subtitle": "Commandes générées par les conversations IA",
+    "export": "Exporter",
+    "searchPlaceholder": "Rechercher une commande…",
+    "tableTitle": "Historique des commandes",
+    "tableDesc": "Toutes les commandes générées par les conversations IA",
+    "colOrder": "Commande",
+    "colCustomer": "Client",
+    "colProduct": "Produit",
+    "colAmount": "Montant",
+    "colStatus": "Statut",
+    "colTime": "Heure",
+    "kpiTotal": "Total commandes",
+    "kpiCompleted": "Terminées",
+    "kpiPending": "En attente",
+    "kpiRevenue": "Chiffre d'affaires",
+    "statusCompleted": "Terminée",
+    "statusPending": "En attente",
+    "statusCancelled": "Annulée",
+    "noResults": "Aucune commande ne correspond"
+  },
   "onboarding": {
     "title": "Commencer",
     "subtitle": "Configurez votre plateforme WhatsApp IA en 5 étapes",

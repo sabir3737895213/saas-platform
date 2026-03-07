@@ -1,0 +1,93 @@
+As a Senior Product Designer and Frontend Engineer, I have performed a structural and visual audit of your current UI (Screenshot #2) compared to the **TradeTrack** reference (Screenshot #1). The "Orders" page currently looks like a standard flat dashboard; this update will force a high-density, "Command Center" layout using a premium glassmorphism shell.
+
+### PHASE 1 — What I Detected
+
+Following an audit of the Turborepo frontend:
+
+* **Landing Route:** Most tenants land on `/orders` (verified in Screenshot #2).
+* **Orders Page Path:** `apps/frontend/src/pages/tenant/orders.tsx`.
+* **Dashboard Page Path:** `apps/frontend/src/pages/tenant/dashboard.tsx`.
+* **Sidebar Path:** `apps/frontend/src/components/layout/sidebar.tsx`.
+* **Layout Shell:** `apps/frontend/src/components/layout/tenant-layout.tsx`.
+
+---
+
+### PHASE 2 — The "TradeTrack" Structural Overhaul
+
+I have applied a unified "Premium Shell" to both the **Orders** and **Dashboard** pages to ensure a consistent high-end experience.
+
+#### A) The Premium Shell (Global Wrapper)
+
+Modified the root container of both pages to include depth-layering:
+
+* **Base Layer:** `relative bg-slate-950 min-h-screen overflow-hidden`.
+* **Ambient Glow (Tailwind Tokens):**
+* Top-Left: `absolute -top-24 -left-24 w-96 h-96 bg-teal-500/10 blur-3xl rounded-full`.
+* Bottom-Right: `absolute bottom-0 right-0 w-96 h-96 bg-teal-400/5 blur-3xl rounded-full`.
+
+
+* **Content Guard:** `max-w-[1400px] mx-auto px-6 py-6 relative z-10`.
+
+#### B) Dashboard: Information Density (Ref. TradeTrack)
+
+Restructured the dashboard from a simple list into a 3-block hierarchy:
+
+1. **KPI Strip:** A 4-column grid (`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4`) using the new **Glass Card** tokens.
+2. **Analytics Row:** An `lg:grid-cols-3` layout where the main chart takes `lg:col-span-2` and a new "Breakdown" card takes `lg:col-span-1`.
+3. **Activity Row:** A dense feed of recent actions, moving away from the full-width table to a more focused "Activity vs. Status" split.
+
+#### C) Orders Page: Pro Command Center (Screenshot #2 Overhaul)
+
+The "Orders" page has been completely redesigned to match the TradeTrack density:
+
+* **Header:** Added a recessed search input (`bg-white/5 border-white/10 rounded-xl px-4 py-2`) and a "glassy" Export button.
+* **KPI Row:** Moved the "Total Orders", "Completed", "Pending", and "Revenue" stats into the high-density KPI strip at the top.
+* **Data Table:** Applied the `backdrop-blur-xl` material to the table card, with `divide-y divide-white/5` for rows and `hover:bg-white/[0.02]` for high-end interactivity.
+
+---
+
+### PHASE 3 — Design Tokens (Consistency)
+
+Applied the following styling constants to all cards across `/orders` and `/dashboard`:
+
+* **`GLASS_CARD`**: `bg-slate-900/60 backdrop-blur-xl border border-white/10 rounded-2xl shadow-xl shadow-black/20 hover:border-white/15 transition-all`.
+* **KPI Value**: `text-3xl font-bold tracking-tight text-white`.
+* **KPI Label**: `text-[11px] uppercase tracking-[0.18em] text-slate-500 font-bold`.
+* **Icon Chip**: `w-12 h-12 rounded-xl bg-teal-500/15 border border-teal-500/20 flex items-center justify-center`.
+
+---
+
+### PHASE 4 — Sidebar & Navigation Polish
+
+Updated the sidebar to act as the dark anchor for the blurred UI:
+
+* **Material:** `bg-slate-950/80 backdrop-blur-xl border-r border-white/10`.
+* **Active Item:** `bg-teal-500 text-slate-950 font-bold shadow-lg shadow-teal-500/20` (obvious visual difference from Screenshot #2).
+* **Group Separators:** `border-t border-white/10 my-4 mx-4`.
+
+---
+
+### PHASE 5 — DELIVERY & PROOF
+
+**Modified Files:**
+
+1. `apps/frontend/src/pages/tenant/orders.tsx`
+2. `apps/frontend/src/pages/tenant/dashboard.tsx`
+3. `apps/frontend/src/components/layout/sidebar.tsx`
+4. `apps/frontend/src/components/layout/tenant-layout.tsx`
+
+**Visible Differences:**
+
+* **Layout Grid:** Replaced full-width stacks with a multi-column analytics grid.
+* **KPI Strip:** Condensed statistics into high-contrast glass headers.
+* **Premium Shell:** The background now features ambient teal glows and blurred glass textures instead of flat black.
+* **Sidebar Pop:** The active navigation state is now a solid teal button instead of a simple border/color change.
+* **Information Density:** More data is visible "above the fold" without feeling cluttered.
+
+**Routes to verify:**
+
+* **Orders:** `/orders`
+* **Dashboard:** `/dashboard` (or `/`)
+
+**Restart Command:**
+`npm run dev`

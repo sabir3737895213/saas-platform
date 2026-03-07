@@ -96,6 +96,28 @@
     "tableColSender": "المُرسِل",
     "tableColSenderUser": "مستخدم"
   },
+  "orders": {
+    "title": "الطلبات",
+    "subtitle": "الطلبات المولدة عبر محادثات الذكاء الاصطناعي",
+    "export": "تصدير",
+    "searchPlaceholder": "البحث في الطلبات…",
+    "tableTitle": "سجل الطلبات",
+    "tableDesc": "جميع الطلبات المولدة عبر محادثات الذكاء الاصطناعي",
+    "colOrder": "الطلب",
+    "colCustomer": "العميل",
+    "colProduct": "المنتج",
+    "colAmount": "المبلغ",
+    "colStatus": "الحالة",
+    "colTime": "الوقت",
+    "kpiTotal": "إجمالي الطلبات",
+    "kpiCompleted": "مكتملة",
+    "kpiPending": "قيد الانتظار",
+    "kpiRevenue": "الإيرادات",
+    "statusCompleted": "مكتمل",
+    "statusPending": "قيد الانتظار",
+    "statusCancelled": "ملغى",
+    "noResults": "لا توجد طلبات مطابقة"
+  },
   "onboarding": {
     "title": "ابدأ الآن",
     "subtitle": "إعداد منصة واتساب للذكاء الاصطناعي في 5 خطوات",
