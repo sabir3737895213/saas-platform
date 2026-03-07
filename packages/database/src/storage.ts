@@ -690,8 +690,28 @@ export class DrizzleStorage implements IStorage {
   }
 
   async createDevis(data: InsertDevis) {
-    const rows = await db.insert(devisTable).values(data as any).returning();
-    return rows[0] as Devis;
+    if (data.estimateNumber) {
+      const rows = await db.insert(devisTable).values(data as any).returning();
+      return rows[0] as Devis;
+    }
+    const tenantId = data.tenantId as string;
+    const year = new Date().getFullYear();
+    const prefix = `DEV-${year}-`;
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${tenantId})::bigint)`);
+      const result = await tx.execute(sql`
+        SELECT COALESCE(
+          MAX(CAST(SPLIT_PART(estimate_number, '-', 3) AS INTEGER)), 0
+        ) + 1 AS next_seq
+        FROM devis
+        WHERE tenant_id = ${tenantId}
+          AND estimate_number LIKE ${prefix + "%"}
+      `);
+      const nextSeq = Number((result.rows[0] as any)?.next_seq ?? 1);
+      const estimateNumber = `${prefix}${String(nextSeq).padStart(4, "0")}`;
+      const rows = await tx.insert(devisTable).values({ ...data, estimateNumber } as any).returning();
+      return rows[0] as Devis;
+    });
   }
 
   async updateDevis(id: string, data: Partial<InsertDevis>) {

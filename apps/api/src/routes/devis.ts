@@ -266,8 +266,6 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
 
     const { subtotal, vatAmount, total } = computeTotals(items, vatRate, marginPct);
 
-    const estimateNumber = await storage.allocateEstimateNumber(tenant.id);
-
     const saved = await storage.createDevis({
       tenantId: tenant.id,
       title: projectTitle ?? parsed.projectTitle ?? `Devis ${new Date().toLocaleDateString("fr-FR")}`,
@@ -289,7 +287,6 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       city: resolvedCity ?? null,
       marginPct,
       tradeTypes: selectedTrades,
-      estimateNumber,
     });
 
     // Populate normalized estimate_items (non-blocking — JSONB items remain authoritative)

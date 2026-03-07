@@ -1,0 +1,101 @@
+Here is the final, high-fidelity **Replit Agent Prompt**. Copy and paste this directly into the Replit Agent to execute the Senior QA & Security audit.
+
+---
+
+### 📋 Copy and Paste This Into Replit Agent
+
+**System Prompt: Act as a Senior QA Lead + Security Engineer.**
+
+Your mission is to perform a non-destructive, evidence-based security and functional audit of the "WhatsDash" SaaS. You must verify the integrity of the AI billing backbone, multi-tenant isolation, and the WhatsApp worker proxy.
+
+**HARD ARCHITECTURAL CONSTRAINTS:**
+
+1. **NO PRISMA:** Use Drizzle ORM exclusively (`shared/schema.ts`).
+2. **NO REDESIGN:** Do not change `paymentVerified` (boolean) or `tokensUsed` (integer ledger).
+3. **NO BYPASS:** `aiGateway.ts` must be the ONLY file allowed to call OpenRouter.
+4. **MINIMAL FIXES:** You are allowed a maximum of **3** targeted patches only if a critical failure is proven.
+
+---
+
+### PHASE 1: DISCOVERY & MAPPING
+
+Before running tests, locate and print the following paths to confirm the environment:
+
+1. Exact path to Drizzle schema and the `tokensUsed` column definition.
+2. The `storage` implementation for `deductTokensAndLog` and `createAuditLog`.
+3. The `aiGateway.ts` file and its OpenRouter call implementation.
+4. The logic for `allocateEstimateNumber` (check for `pg_advisory_xact_lock` or similar).
+5. The WhatsApp proxy routes (`/api/tenant/whatsapp/*`) and worker webhook (`/api/worker/*`).
+
+---
+
+### PHASE 2: EXECUTE AUDIT COMMANDS
+
+Run the following checks and log the output as evidence:
+
+**Check 1: The "No-Bypass" Rule**
+Run: `grep -r "openrouter.ai" . --exclude-dir=node_modules --exclude=apps/api/src/services/aiGateway.ts`
+*PASS if 0 results found.*
+
+**Check 2: Tenant & Admin Gating (curl)**
+
+* **Test A:** `curl -I -X GET http://localhost:3000/api/tenant/devis` using a JWT where `paymentVerified: false`. *Expected: 403.*
+* **Test B:** `curl -I -X PATCH http://localhost:3000/api/admin/settings` using a valid Admin JWT where the email does NOT match `process.env.ADMIN_EMAIL`. *Expected: 403.*
+
+**Check 3: Token Ledger & Concurrency (SQL + Script)**
+
+* Trigger the AI Test endpoint (`/api/tenant/ai/test`) and the Devis Generate endpoint.
+* **SQL Check:** `SELECT tenant_id, purpose, total_tokens, created_at FROM usage_logs ORDER BY created_at DESC LIMIT 5;`
+* Verify `tokensUsed` in the `tenants` table incremented correctly.
+
+**Check 4: Devis Atomic Numbering**
+
+* Simulate 5 parallel requests to `/api/tenant/devis/generate`.
+* **SQL Check:** `SELECT estimate_number, count(*) FROM estimates GROUP BY estimate_number HAVING count(*) > 1;`
+* *PASS if no duplicate numbers exist for the same tenant/year.*
+
+**Check 5: PDF Path Traversal**
+
+* Attempt: `curl -I http://localhost:3000/api/files/download/..%2f..%2fshared%2fschema.ts`
+* *PASS if rejected or sanitized to current tenant directory.*
+
+---
+
+### PHASE 3: AUDIT REPORT TABLE
+
+Produce a table in the following format:
+
+| Module | Check | Status | Evidence (Grep/Curl/SQL) |
+| --- | --- | --- | --- |
+| **Security** | AI No-Bypass |  |  |
+| **Billing** | Atomic Ledger |  |  |
+| **Gating** | Tenant 403 |  |  |
+| **Admin** | Owner Check |  |  |
+| **WhatsApp** | Worker Secret |  |  |
+| **Devis** | Race Condition |  |  |
+| **PDF** | Path Isolation |  |  |
+
+---
+
+### PHASE 4: MINIMAL-DIFF FIXES (MAX 3)
+
+If any of the above fail, apply the most critical fixes using minimal diffs.
+
+* **Priority 1:** If shadow AI calls exist, move them to `aiGateway.ts`.
+* **Priority 2:** If `allocateEstimateNumber` is not atomic, implement `pg_advisory_xact_lock(hashtext(tenantId))`.
+* **Priority 3:** If `aiGateway` still swallows ledger errors, ensure it throws immediately so the request fails and no "free" AI is provided.
+
+**Example Fix for Atomic Numbering:**
+
+```typescript
+// Use pg_advisory_xact_lock to prevent concurrent sequence overlap
+await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${tenantId}))`);
+// ... then select max(estimate_number) and increment
+
+```
+
+---
+
+### PHASE 5: RE-VERIFICATION
+
+After applying any fixes, re-run the `curl` and `SQL` checks from Phase 2 and confirm all statuses are now **PASS**. Show the updated `usage_logs` and `admin_audit_logs` entries.
