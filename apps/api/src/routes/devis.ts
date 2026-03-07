@@ -266,26 +266,8 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
 
     const { subtotal, vatAmount, total } = computeTotals(items, vatRate, marginPct);
 
-    // Atomic estimate number — FOR UPDATE prevents concurrent duplicates within the same tenant+year
-    const estimateNumber = await db.transaction(async (tx) => {
-      const currentYear = new Date().getFullYear();
-      const yearPrefix = `DEV-${currentYear}-`;
-      const result = await tx.execute(rawSql`
-        SELECT estimate_number
-        FROM devis
-        WHERE tenant_id = ${tenant.id}
-          AND estimate_number LIKE ${yearPrefix + "%"}
-        ORDER BY estimate_number DESC
-        LIMIT 1
-        FOR UPDATE
-      `);
-      const rows = result.rows as Array<{ estimate_number: string | null }>;
-      if (!rows.length || !rows[0].estimate_number) return `${yearPrefix}0001`;
-      const parts = rows[0].estimate_number.split("-");
-      const lastSeq = parseInt(parts[parts.length - 1], 10);
-      return `${yearPrefix}${(isNaN(lastSeq) ? 1 : lastSeq + 1).toString().padStart(4, "0")}`;
-    });
-
+    // estimateNumber is NOT passed here — storage.createDevis uses pg_advisory_xact_lock
+    // to generate it atomically, preventing duplicates under concurrent load.
     const saved = await storage.createDevis({
       tenantId: tenant.id,
       title: projectTitle ?? parsed.projectTitle ?? `Devis ${new Date().toLocaleDateString("fr-FR")}`,
@@ -307,7 +289,6 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       city: resolvedCity ?? null,
       marginPct,
       tradeTypes: selectedTrades,
-      estimateNumber,
     });
 
     // Populate normalized estimate_items (non-blocking — JSONB items remain authoritative)

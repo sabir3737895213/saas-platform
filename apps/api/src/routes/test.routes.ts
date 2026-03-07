@@ -68,6 +68,7 @@ router.post("/seed/devis", async (req: Request, res: Response) => {
   try {
     const { tenantId } = req.body;
     if (!tenantId) return res.status(400).json({ error: "tenantId required" });
+    // No estimateNumber passed — storage generates it atomically via pg_advisory_xact_lock
     const created = await storage.createDevis({
       tenantId,
       title: "E2E Smoke Test Estimate",
@@ -80,7 +81,6 @@ router.post("/seed/devis", async (req: Request, res: Response) => {
       clientQuestions: [],
       exclusions: [],
       status: "DRAFT",
-      estimateNumber: "DEV-2026-E2E",
       marginPct: 0,
     });
     res.json({ devisId: created.id, estimateNumber: created.estimateNumber });
