@@ -1,0 +1,167 @@
+System Prompt: Act as a Senior Product Designer + Frontend Engineer (React + Tailwind + shadcn).
+You are upgrading the Tenant Dashboard UI of WhatsDash to match the attached reference screenshot (TradeTrack dashboard) as closely as possible.
+
+CRITICAL RULES
+
+FRONTEND FIRST: Start with frontend-only visual rebuild. Do NOT touch backend unless explicitly required for real metrics.
+
+REFERENCE IMAGE = SOURCE OF TRUTH: Match layout density, card proportions, spacing, typography, glow, and sidebar to the attached TradeTrack screenshot. If the change is subtle, it’s a failure.
+
+NO FAKE DATA: Never hardcode fake numbers. If data is missing, show 0 + premium empty states.
+
+NO NEW LIBRARIES unless already present. Tailwind utilities only, no inline styles.
+
+RTL SAFE: Must still look correct in Arabic (dir="rtl").
+
+ZUSTAND RULE: No selectors returning object literals.
+
+i18n: No hardcoded UI strings. Use existing t() keys; add missing keys to all locales.
+
+PHASE 1 — DISCOVERY (MUST DO FIRST)
+
+Read and report:
+
+Dashboard page path (likely apps/frontend/src/pages/tenant/dashboard.tsx)
+
+Sidebar path (apps/frontend/src/components/layout/sidebar.tsx)
+
+Any existing dashboard widgets/components and KPI card component.
+
+Confirm chart library in use (Recharts?) and any global layout wrapper.
+Output “What I Detected” with exact paths.
+
+PHASE 2 — DASHBOARD UI REBUILD (MATCH TRADETRACK)
+A) Overall Layout (must match reference)
+
+Implement a 3-zone layout:
+
+Left Sidebar (already exists)
+
+Main header row with title + search input + small controls
+
+Main content grid:
+
+Top KPI row: 3–4 KPI cards (like reference)
+
+Middle row: big line chart left + donut chart right
+
+Bottom row: “Recent Activity” table (or similar) + right side list if present
+
+Use max-w container and spacing similar to the screenshot:
+
+max-w-[1400px] mx-auto px-6 py-6
+
+consistent gaps: gap-4 / gap-6
+
+B) Visual System (glassmorphism)
+
+Create a single shared constant/class string and apply everywhere:
+
+bg-slate-900/40 border border-white/10 backdrop-blur-xl rounded-2xl shadow-xl shadow-black/20
+
+Hover: hover:border-white/15 hover:shadow-teal-500/5
+
+Use subtle inner separators like reference (border-white/5)
+
+C) Sidebar (match reference)
+
+Background: bg-slate-950/60 border-r border-white/10 backdrop-blur-xl
+
+Active item must be solid fill (not soft tint):
+
+bg-teal-500 text-slate-950 font-semibold shadow-md shadow-teal-500/20
+
+Inactive: text-slate-400 hover:text-slate-200 hover:bg-white/5
+
+Section headers: uppercase + tracking like reference.
+
+D) Header row (like reference)
+
+Add a top header inside the dashboard:
+
+Title “Dashboard”
+
+Small subtitle
+
+Search input (right aligned like reference)
+
+Optional notification/profile icon (existing topbar is okay, but match spacing)
+
+E) Charts styling
+
+Make the line chart container look premium:
+
+softer grid lines, remove heavy borders
+
+tooltip glass: bg-slate-950/90 border border-white/10
+
+Donut chart container: match card style.
+
+F) Tables + Activity
+
+Create a “Recent Activity” table style:
+
+thin borders, rounded rows, muted headers
+
+status badges (pill style) like reference.
+
+G) Empty states (premium)
+
+If no data:
+
+show centered icon + short text + CTA button
+
+must still look like a premium card.
+
+PHASE 3 — METRICS (ONLY IF NEEDED)
+
+If dashboard currently uses placeholder data and you can’t display real metrics:
+
+Add a tenant-scoped endpoint GET /api/tenant/dashboard/summary (ONLY if missing) that reads from existing tables:
+
+usage_logs (tokens used, last 7 days chart)
+
+devis (count, totals)
+
+email_logs (sent/failed counts)
+
+whatsapp_sessions (profiles count / connection status)
+
+Return all numeric fields as strings if BigInt involved.
+But keep backend changes minimal.
+
+PHASE 4 — i18n
+
+Any new labels must be added to en/fr/es/ar.
+
+No hardcoded English.
+
+PHASE 5 — DELIVERY FORMAT
+
+Return:
+
+What I Detected
+
+Exact file changes (minimal diffs, full snippets for modified components)
+
+QA checklist (RTL check + responsive + no console errors)
+
+npm run dev
+
+SUCCESS CRITERIA (non-negotiable)
+
+The dashboard looks obviously different and visually close to the TradeTrack screenshot at first glance.
+
+Sidebar active state matches reference.
+
+Card system is consistently glass across dashboard sections.
+
+Works in RTL with Arabic.
+
+مهم: شنو تدير دابا فـ Replit
+
+Attach هاد الصورة (TradeTrack) فـ Replit Agent chat.
+
+لصّق الـPrompt اللي فوق.
+
+قلّو: “Match this screenshot 1:1. If subtle = fail.”

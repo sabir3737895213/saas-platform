@@ -80,7 +80,21 @@
     "connected": "Connected",
     "disconnected": "Disconnected",
     "connecting": "Connecting…",
-    "ofLimit": "of limit used"
+    "ofLimit": "of limit used",
+    "viewAll": "View all",
+    "searchPlaceholder": "Search...",
+    "activityChart": "7-Day Activity",
+    "conversations7d": "Conversations over time",
+    "campaignStatus": "Campaign Status",
+    "recentActivity": "Recent Activity",
+    "running": "Running",
+    "completed": "Completed",
+    "draft": "Draft",
+    "tableColUser": "Contact",
+    "tableColLastMsg": "Last Message",
+    "tableColTime": "Time",
+    "tableColSender": "Sender",
+    "tableColSenderUser": "User"
   },
   "onboarding": {
     "title": "Get Started",

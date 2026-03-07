@@ -80,7 +80,21 @@
     "connected": "متصل",
     "disconnected": "غير متصل",
     "connecting": "جارٍ الاتصال…",
-    "ofLimit": "من الحد المستخدم"
+    "ofLimit": "من الحد المستخدم",
+    "viewAll": "عرض الكل",
+    "searchPlaceholder": "بحث...",
+    "activityChart": "نشاط 7 أيام",
+    "conversations7d": "المحادثات عبر الزمن",
+    "campaignStatus": "حالة الحملات",
+    "recentActivity": "النشاط الأخير",
+    "running": "جارية",
+    "completed": "مكتملة",
+    "draft": "مسودة",
+    "tableColUser": "جهة الاتصال",
+    "tableColLastMsg": "آخر رسالة",
+    "tableColTime": "الوقت",
+    "tableColSender": "المُرسِل",
+    "tableColSenderUser": "مستخدم"
   },
   "onboarding": {
     "title": "ابدأ الآن",

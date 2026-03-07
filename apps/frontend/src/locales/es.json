@@ -80,7 +80,21 @@
     "connected": "Conectado",
     "disconnected": "Desconectado",
     "connecting": "Conectando…",
-    "ofLimit": "del límite usado"
+    "ofLimit": "del límite usado",
+    "viewAll": "Ver todo",
+    "searchPlaceholder": "Buscar...",
+    "activityChart": "Actividad 7 días",
+    "conversations7d": "Conversaciones en el tiempo",
+    "campaignStatus": "Estado de campañas",
+    "recentActivity": "Actividad reciente",
+    "running": "En ejecución",
+    "completed": "Completada",
+    "draft": "Borrador",
+    "tableColUser": "Contacto",
+    "tableColLastMsg": "Último mensaje",
+    "tableColTime": "Hora",
+    "tableColSender": "Remitente",
+    "tableColSenderUser": "Usuario"
   },
   "onboarding": {
     "title": "Comenzar",
