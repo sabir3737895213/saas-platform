@@ -98,7 +98,7 @@ export function AppSidebar() {
     : NAV_GROUPS;
 
   return (
-    <Sidebar>
+    <Sidebar className="bg-slate-950/80 border-r border-white/8 backdrop-blur-xl">
       {/* Brand */}
       <SidebarHeader className="px-4 py-4 border-b border-white/8">
         <div className="flex items-center gap-3 mb-3">

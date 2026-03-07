@@ -47,7 +47,7 @@ interface Stats {
 }
 
 const PLAN_LIMITS: Record<string, number> = { FREE: 100_000, PRO: 10_000_000, BUSINESS: 100_000_000 };
-const GLASS = "rounded-2xl border border-white/10 bg-slate-900/40 backdrop-blur-xl shadow-xl shadow-black/20 hover:border-white/15 hover:shadow-teal-500/5 transition-all duration-300";
+const GLASS = "rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-xl shadow-xl shadow-black/20 hover:border-white/15 hover:shadow-teal-500/5 transition-all duration-300";
 const DONUT_COLORS      = ["#14b8a6", "#22c55e", "#475569"];
 const DONUT_DOT_CLASSES = ["bg-teal-500", "bg-green-500", "bg-slate-500"];
 
@@ -220,7 +220,7 @@ export default function Dashboard() {
             <Card className={GLASS}>
               <CardContent className="p-5">
                 <div className="flex items-center gap-3 mb-4">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border ${isConnected ? "bg-emerald-500/15 border-emerald-500/25" : "bg-slate-700/40 border-white/8"}`}>
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border ${isConnected ? "bg-emerald-500/15 border-emerald-500/25 shadow-md shadow-emerald-500/20" : "bg-slate-700/40 border-white/8"}`}>
                     {isConnected
                       ? <Wifi className="w-4 h-4 text-emerald-400" />
                       : <WifiOff className="w-4 h-4 text-slate-400" />}
@@ -246,7 +246,7 @@ export default function Dashboard() {
           <Card className={GLASS}>
             <CardContent className="p-5">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border bg-blue-500/15 border-blue-500/25">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border bg-blue-500/15 border-blue-500/25 shadow-md shadow-blue-500/20">
                   <MessageSquare className="w-4 h-4 text-blue-400" />
                 </div>
                 <div>
@@ -269,7 +269,7 @@ export default function Dashboard() {
           <Card className={GLASS}>
             <CardContent className="p-5">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border bg-violet-500/15 border-violet-500/25">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border bg-violet-500/15 border-violet-500/25 shadow-md shadow-violet-500/20">
                   <Megaphone className="w-4 h-4 text-violet-400" />
                 </div>
                 <div>
@@ -294,7 +294,7 @@ export default function Dashboard() {
           <Card className={GLASS}>
             <CardContent className="p-5">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border bg-teal-500/15 border-teal-500/25">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border bg-teal-500/15 border-teal-500/25 shadow-md shadow-teal-500/20">
                   <Zap className="w-4 h-4 text-teal-400" />
                 </div>
                 <div>
@@ -318,7 +318,7 @@ export default function Dashboard() {
           <Card className={`lg:col-span-2 ${GLASS}`}>
             <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 px-6 pt-5">
               <div>
-                <CardTitle className="text-sm font-semibold text-slate-200">{t("dashboard.activityChart")}</CardTitle>
+                <CardTitle className="text-base font-semibold text-slate-100">{t("dashboard.activityChart")}</CardTitle>
                 <p className="text-xs text-slate-500 mt-0.5">{t("dashboard.conversations7d")}</p>
               </div>
               <Badge className="bg-teal-500/15 text-teal-400 border border-teal-500/25 text-[10px] px-2 h-5">7d</Badge>
@@ -367,7 +367,7 @@ export default function Dashboard() {
           {/* Campaign status donut — 1/3 width */}
           <Card className={GLASS}>
             <CardHeader className="pb-2 px-6 pt-5">
-              <CardTitle className="text-sm font-semibold text-slate-200">{t("dashboard.campaignStatus")}</CardTitle>
+              <CardTitle className="text-base font-semibold text-slate-100">{t("dashboard.campaignStatus")}</CardTitle>
               <p className="text-xs text-slate-500 mt-0.5">{t("dashboard.metrics.campaigns")}</p>
             </CardHeader>
             <CardContent className="px-6 pb-5">
@@ -434,7 +434,7 @@ export default function Dashboard() {
           <Card className={`lg:col-span-2 ${GLASS}`}>
             <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3 px-6 pt-5">
               <div>
-                <CardTitle className="text-sm font-semibold text-slate-200">{t("dashboard.recentActivity")}</CardTitle>
+                <CardTitle className="text-base font-semibold text-slate-100">{t("dashboard.recentActivity")}</CardTitle>
                 <p className="text-xs text-slate-500 mt-0.5">{t("dashboard.recentConversations")}</p>
               </div>
               <Link to="/conversations">
@@ -523,7 +523,7 @@ export default function Dashboard() {
           {/* Quick Actions — 1/3 */}
           <Card className={GLASS}>
             <CardHeader className="pb-3 px-6 pt-5">
-              <CardTitle className="text-sm font-semibold text-slate-200">{t("dashboard.quickActions")}</CardTitle>
+              <CardTitle className="text-base font-semibold text-slate-100">{t("dashboard.quickActions")}</CardTitle>
               <p className="text-xs text-slate-500 mt-0.5">{t("dashboard.estimatedRevenue")}: <span className="text-slate-300 font-semibold">{usageLoading ? "…" : estimatedRevenue}</span></p>
             </CardHeader>
             <CardContent className="px-4 pb-5">
