@@ -6,10 +6,11 @@ const RTL_LANGS = ["ar"];
 export const SUPPORTED_LOCALES = [
   { locale: "fr-FR", lang: "fr", label: "Français (France)", flag: "🇫🇷" },
   { locale: "fr-CH", lang: "fr", label: "Français (Suisse)", flag: "🇨🇭" },
-  { locale: "de-CH", lang: "en", label: "Deutsch (Schweiz)", flag: "🇨🇭" },
   { locale: "es-ES", lang: "es", label: "Español (España)", flag: "🇪🇸" },
   { locale: "ar-MA", lang: "ar", label: "العربية (المغرب)", flag: "🇲🇦" },
 ] as const;
+
+const DETECT_FLAG = "whatsdash-detected";
 
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 
@@ -64,11 +65,14 @@ export function useLanguage() {
   );
 
   useEffect(() => {
-    const stored = getStoredLocale();
-    if (!stored) {
-      const detected = detectBrowserLocale();
-      if (detected) changeLanguage(detected);
-    }
+    try {
+      if (localStorage.getItem(DETECT_FLAG)) return;
+      localStorage.setItem(DETECT_FLAG, "1");
+      if (!getStoredLocale()) {
+        const detected = detectBrowserLocale();
+        if (detected) changeLanguage(detected);
+      }
+    } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const storedLocale = getStoredLocale();
