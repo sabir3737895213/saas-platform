@@ -87,6 +87,5 @@ export function useLanguage() {
     changeLanguage,
     isRtl: RTL_LANGS.includes(i18n.language),
     locales: SUPPORTED_LOCALES,
-    languages: SUPPORTED_LOCALES.map((l) => ({ code: l.locale, label: l.label, flag: l.flag })),
   };
 }
