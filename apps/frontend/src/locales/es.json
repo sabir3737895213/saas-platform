@@ -239,17 +239,14 @@
     "hero_title": "La plataforma SaaS de WhatsApp diseñada para crecer",
     "hero_subtitle": "Gestiona sesiones de WhatsApp, genera presupuestos de construcción con IA y envía campañas de email segmentadas — todo en un único panel multi-tenant.",
     "cta_login": "Iniciar sesión",
-    "cta_admin": "Admin",
     "feature_whatsapp": "Gestión de sesiones WhatsApp con respuesta automática IA",
     "feature_devis": "Generador de presupuestos de construcción con IA",
     "feature_email": "Campañas de email marketing segmentadas",
     "cta_primary": "Empezar ahora",
-    "cta_secondary": "Ver demo de admin",
     "nav": {
       "features": "Funcionalidades",
       "how_it_works": "Cómo funciona",
-      "login": "Iniciar sesión",
-      "admin": "Admin"
+      "login": "Iniciar sesión"
     },
     "features": {
       "whatsapp_title": "Automatización de WhatsApp",
@@ -269,7 +266,6 @@
       "title": "La Plataforma Todo en Uno para WhatsApp, Devis IA y Marketing",
       "subtitle": "El centro de mando todo en uno para empresas modernas en Europa y Marruecos. Automatiza, genera presupuestos PDF y lanza campañas.",
       "cta_primary": "Empezar ahora",
-      "cta_secondary": "Ver demo de admin",
       "bullet_1": "Automatiza el 80 % de las consultas de WhatsApp 24/7",
       "bullet_2": "Genera presupuestos PDF con IVA en segundos",
       "bullet_3": "Rastrea cada interacción IA con facturación transparente"

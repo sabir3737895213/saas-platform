@@ -239,17 +239,14 @@
     "hero_title": "La plateforme SaaS WhatsApp conçue pour la croissance",
     "hero_subtitle": "Gérez vos sessions WhatsApp, générez des devis de construction par IA et envoyez des campagnes d'e-mailing ciblées — dans un seul tableau de bord multi-tenant.",
     "cta_login": "Se connecter",
-    "cta_admin": "Admin",
     "feature_whatsapp": "Gestion de sessions WhatsApp avec réponse automatique IA",
     "feature_devis": "Générateur de devis de construction assisté par IA",
     "feature_email": "Campagnes d'e-mailing ciblées",
     "cta_primary": "Commencer maintenant",
-    "cta_secondary": "Voir la démo admin",
     "nav": {
       "features": "Fonctionnalités",
       "how_it_works": "Comment ça marche",
-      "login": "Connexion",
-      "admin": "Admin"
+      "login": "Connexion"
     },
     "features": {
       "whatsapp_title": "Automatisation WhatsApp",
@@ -269,7 +266,6 @@
       "title": "La Plateforme Tout-en-Un pour WhatsApp, Devis IA & Marketing",
       "subtitle": "Le centre de commande tout-en-un pour les entreprises modernes en Europe et au Maroc. Automatisez, générez des devis PDF et lancez des campagnes.",
       "cta_primary": "Commencer maintenant",
-      "cta_secondary": "Voir la démo admin",
       "bullet_1": "Automatisez 80 % des requêtes WhatsApp 24h/24",
       "bullet_2": "Générez des devis PDF conformes à la TVA en quelques secondes",
       "bullet_3": "Suivez chaque interaction IA avec une facturation transparente"

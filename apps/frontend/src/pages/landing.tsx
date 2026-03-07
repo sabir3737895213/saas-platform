@@ -120,16 +120,6 @@ export default function Landing() {
               </Button>
             </Link>
 
-            <Link to="/admin/login">
-              <Button
-                size="sm"
-                variant="outline"
-                className="border-slate-700 text-slate-300 hover:text-white hover:border-teal-500"
-                data-testid="button-nav-admin"
-              >
-                {t("landing.nav.admin")}
-              </Button>
-            </Link>
           </div>
         </div>
       </nav>
@@ -183,16 +173,6 @@ export default function Landing() {
                 </Button>
               </Link>
 
-              <Link to="/admin/login">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="border-slate-700 bg-slate-900/50 backdrop-blur-sm px-8 h-12 rounded-xl text-lg text-slate-300 hover:text-white hover:border-teal-600"
-                  data-testid="button-hero-cta-secondary"
-                >
-                  {t("landing.hero.cta_secondary")}
-                </Button>
-              </Link>
             </div>
           </div>
 

@@ -237,19 +237,16 @@
     "hero_title": "The WhatsApp SaaS Platform Built for Growth",
     "hero_subtitle": "Manage WhatsApp sessions, generate AI construction estimates, and send targeted email campaigns — all in one multi-tenant dashboard.",
     "cta_login": "Sign in",
-    "cta_admin": "Admin",
     "feature_whatsapp": "WhatsApp Session Management with AI Auto-Reply",
     "feature_devis": "AI-Powered Construction Estimate Builder",
     "feature_email": "Targeted Email Marketing Campaigns",
     "badge_tagline": "Multi-Tenant SaaS Platform",
     "footer_rights": "All rights reserved.",
     "cta_primary": "Get Started Now",
-    "cta_secondary": "View Admin Demo",
     "nav": {
       "features": "Features",
       "how_it_works": "How it works",
-      "login": "Log in",
-      "admin": "Admin"
+      "login": "Log in"
     },
     "features": {
       "whatsapp_title": "WhatsApp Automation",
@@ -269,7 +266,6 @@
       "title": "The All-In-One Platform For WhatsApp, AI Devis & Marketing",
       "subtitle": "The command center for modern businesses in Europe and Morocco. Automate customer service, generate PDF quotes, and run smart email campaigns.",
       "cta_primary": "Get Started Now",
-      "cta_secondary": "View Admin Demo",
       "bullet_1": "Automate 80% of WhatsApp customer queries 24/7",
       "bullet_2": "Generate VAT-compliant PDF estimates in seconds",
       "bullet_3": "Track every AI interaction with transparent billing"
