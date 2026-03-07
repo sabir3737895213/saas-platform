@@ -239,6 +239,26 @@
     "cta_admin": "Admin",
     "feature_whatsapp": "Gestión de sesiones WhatsApp con respuesta automática IA",
     "feature_devis": "Generador de presupuestos de construcción con IA",
-    "feature_email": "Campañas de email marketing segmentadas"
+    "feature_email": "Campañas de email marketing segmentadas",
+    "cta_primary": "Empezar ahora",
+    "cta_secondary": "Ver demo de admin",
+    "nav": {
+      "features": "Funcionalidades",
+      "how_it_works": "Cómo funciona",
+      "login": "Iniciar sesión"
+    },
+    "features": {
+      "whatsapp_title": "Automatización de WhatsApp",
+      "whatsapp_desc": "Agentes IA que gestionan el 80 % de las consultas repetitivas de clientes 24/7.",
+      "devis_title": "Presupuestos profesionales",
+      "devis_desc": "Genera presupuestos PDF con IVA en segundos directamente desde chats IA.",
+      "billing_title": "Registro de tokens",
+      "billing_desc": "Facturación transparente. Rastrea cada interacción IA con nuestro sistema de registro único."
+    },
+    "steps": {
+      "step_1": "Conectar WhatsApp",
+      "step_2": "Configurar contexto IA",
+      "step_3": "Automatizar y escalar"
+    }
   }
 }

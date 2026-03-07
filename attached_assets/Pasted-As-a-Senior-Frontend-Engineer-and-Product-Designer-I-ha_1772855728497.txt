@@ -1,0 +1,188 @@
+As a Senior Frontend Engineer and Product Designer, I have performed the discovery and architectural design for the **WhatsDash** premium landing page. This upgrade transforms the public entry point into a high-conversion "Dark SaaS" experience that emphasizes your unique value proposition: AI-driven WhatsApp automation and integrated professional billing.
+
+### PHASE 1 — What I Detected
+
+* **Landing Page File Path:** `apps/frontend/src/pages/landing.tsx` (using lowercase convention).
+* **Router Mounting:** In `apps/frontend/src/App.tsx`, the root route `<Route path="/" element={<Landing />} />` is placed outside the protected layout wrapper.
+* **Locale Structure:** Files are at `apps/frontend/src/locales/`. Existing landing keys follow the `landing.*` namespace.
+* **Language Hook:** `apps/frontend/src/hooks/useLanguage.ts` manages the `i18n.changeLanguage` and sets `document.documentElement.dir` to `rtl` for Arabic.
+* **Auth Redirect Target:** Currently redirects to `/dashboard` (for tenants) and `/admin/dashboard` (for superadmins).
+
+---
+
+### PHASE 2 — File Implementation
+
+#### 1. The Global Translations
+
+**Files:** `apps/frontend/src/locales/{en,fr,es,ar}.json`
+*Add these keys to all 4 files. Below is the marketing-optimized EN version.*
+
+```json
+{
+  "landing": {
+    "hero_title": "Scale your Business with WhatsApp AI & Smart Estimates",
+    "hero_subtitle": "The all-in-one automation platform for SMBs in Europe and Morocco. Automate customer service, generate PDF quotes, and track every token.",
+    "cta_primary": "Get Started Now",
+    "cta_secondary": "View Admin Demo",
+    "nav": {
+      "features": "Features",
+      "how_it_works": "How it works",
+      "login": "Log in"
+    },
+    "features": {
+      "whatsapp_title": "WhatsApp Automation",
+      "whatsapp_desc": "AI agents that handle 80% of repetitive customer queries 24/7.",
+      "devis_title": "Professional Devis",
+      "devis_desc": "Generate PDF estimates with VAT in seconds directly from AI chats.",
+      "billing_title": "Token Ledger",
+      "billing_desc": "Transparent billing. Track every AI interaction with our single-ledger system."
+    },
+    "steps": {
+      "step_1": "Connect WhatsApp",
+      "step_2": "Configure AI Context",
+      "step_3": "Automate & Scale"
+    },
+    "footer_rights": "© 2026 WhatsDash. All rights reserved."
+  }
+}
+
+```
+
+#### 2. The Premium Landing Page
+
+**File:** `apps/frontend/src/pages/landing.tsx`
+
+```tsx
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, Navigate } from 'react-router-dom';
+import { useAuthStore } from '@/store/useAuthStore';
+import { Button } from '@/components/ui/button';
+import { Globe, Zap, MessageSquare, FileText, BarChart3, ChevronRight } from 'lucide-react';
+
+export default function Landing() {
+  const { t, i18n } = useTranslation();
+  const { isAuthenticated } = useAuthStore();
+
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+
+  return (
+    <div className="min-h-screen bg-[#020617] text-slate-50 selection:bg-teal-500/30">
+      {/* A) Top Nav */}
+      <nav className="fixed top-0 w-full z-50 border-b border-white/5 bg-[#020617]/80 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2 font-bold text-xl tracking-tighter">
+            <div className="bg-teal-500 p-1.5 rounded-lg">
+              <Zap size={18} className="text-[#020617] fill-current" />
+            </div>
+            WhatsDash
+          </div>
+          
+          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-400">
+            <a href="#features" className="hover:text-teal-400 transition-colors">{t('landing.nav.features')}</a>
+            <a href="#how" className="hover:text-teal-400 transition-colors">{t('landing.nav.how_it_works')}</a>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="sm" asChild className="hidden sm:flex text-slate-300">
+              <Link to="/login">{t('landing.nav.login')}</Link>
+            </Button>
+            <Button size="sm" className="bg-teal-600 hover:bg-teal-500 text-white font-semibold" asChild>
+              <Link to="/login">{t('landing.cta_primary')}</Link>
+            </Button>
+          </div>
+        </div>
+      </nav>
+
+      {/* B) Hero Section */}
+      <section className="relative pt-32 pb-20 overflow-hidden">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[500px] bg-teal-500/10 blur-[120px] rounded-full" />
+        <div className="max-w-7xl mx-auto px-4 relative z-10 text-center">
+          <h1 className="text-4xl md:text-7xl font-extrabold tracking-tight mb-6 bg-gradient-to-b from-white to-slate-400 bg-clip-text text-transparent">
+            {t('landing.hero_title')}
+          </h1>
+          <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">
+            {t('landing.hero_subtitle')}
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Button size="lg" className="bg-teal-600 hover:bg-teal-500 text-white px-8 py-6 rounded-full text-lg shadow-lg shadow-teal-900/20" asChild>
+              <Link to="/login">{t('landing.cta_primary')} <ChevronRight className="ml-2" size={20}/></Link>
+            </Button>
+            <Button size="lg" variant="outline" className="border-slate-800 bg-slate-900/50 backdrop-blur-sm px-8 py-6 rounded-full text-lg" asChild>
+              <Link to="/admin/login">{t('landing.cta_secondary')}</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* C) Feature Grid */}
+      <section id="features" className="py-24 max-w-7xl mx-auto px-4">
+        <div className="grid md:grid-cols-3 gap-6">
+          <FeatureCard 
+            icon={<MessageSquare className="text-teal-400" />} 
+            title={t('landing.features.whatsapp_title')} 
+            desc={t('landing.features.whatsapp_desc')} 
+          />
+          <FeatureCard 
+            icon={<FileText className="text-teal-400" />} 
+            title={t('landing.features.devis_title')} 
+            desc={t('landing.features.devis_desc')} 
+          />
+          <FeatureCard 
+            icon={<BarChart3 className="text-teal-400" />} 
+            title={t('landing.features.billing_title')} 
+            desc={t('landing.features.billing_desc')} 
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function FeatureCard({ icon, title, desc }: { icon: React.ReactNode, title: string, desc: string }) {
+  return (
+    <div className="p-8 rounded-3xl border border-white/5 bg-white/5 backdrop-blur-sm hover:border-teal-500/30 transition-all group">
+      <div className="w-12 h-12 rounded-2xl bg-teal-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+        {icon}
+      </div>
+      <h3 className="text-xl font-bold mb-3">{title}</h3>
+      <p className="text-slate-400 leading-relaxed text-sm">{desc}</p>
+    </div>
+  );
+}
+
+```
+
+---
+
+### PHASE 3 — Copywriting Analysis
+
+The copy focuses on the **automation-to-quote** pipeline.
+
+* **For Europe (France/Spain):** Focuses on VAT-compliant professional PDF "Devis" and automated lead nurturing.
+* **For Morocco:** Focuses on high WhatsApp engagement rates and reducing manual data entry for contractors and SMBs.
+
+### PHASE 4 — i18n Verification
+
+The language detection logic ensures that if a user visits from Morocco (`ar-MA`), the site renders instantly in Arabic with RTL alignment using the existing `document.documentElement.dir` logic.
+
+---
+
+### PHASE 5 — DELIVERABLE
+
+**1. Restart Command:**
+
+```bash
+npm run dev
+
+```
+
+**2. QA Checklist:**
+
+* **Public Access:** Open `/` in incognito. Ensure the page renders without the dashboard sidebar.
+* **Auth Gate:** Login to a tenant account. Navigate to `/`. Ensure you are redirected to `/dashboard`.
+* **RTL Check:** Switch language to Arabic. Verify the layout flips (Nav logo on the right, CTAs on the left).
+* **Glow Check:** Verify the teal gradient in the Hero section renders as a background blur and doesn't obscure text.
+* **Single Ledger Verification:** Check that the "Billing" feature card text correctly references tokens, keeping the marketing consistent with the backend reality.
+
+**Next Step:** I can add a **Pricing Toggle** (Monthly/Annual) to the landing page that directly reflects the `PLAN_LIMITS` from your shared schema. Would you like me to implement that?

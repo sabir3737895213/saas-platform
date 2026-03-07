@@ -239,6 +239,26 @@
     "feature_devis": "AI-Powered Construction Estimate Builder",
     "feature_email": "Targeted Email Marketing Campaigns",
     "badge_tagline": "Multi-Tenant SaaS Platform",
-    "footer_rights": "All rights reserved."
+    "footer_rights": "All rights reserved.",
+    "cta_primary": "Get Started Now",
+    "cta_secondary": "View Admin Demo",
+    "nav": {
+      "features": "Features",
+      "how_it_works": "How it works",
+      "login": "Log in"
+    },
+    "features": {
+      "whatsapp_title": "WhatsApp Automation",
+      "whatsapp_desc": "AI agents that handle 80% of repetitive customer queries 24/7.",
+      "devis_title": "Professional Devis",
+      "devis_desc": "Generate PDF estimates with VAT in seconds directly from AI chats.",
+      "billing_title": "Token Ledger",
+      "billing_desc": "Transparent billing. Track every AI interaction with our single-ledger system."
+    },
+    "steps": {
+      "step_1": "Connect WhatsApp",
+      "step_2": "Configure AI Context",
+      "step_3": "Automate & Scale"
+    }
   }
 }

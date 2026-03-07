@@ -239,6 +239,26 @@
     "cta_admin": "Admin",
     "feature_whatsapp": "Gestion de sessions WhatsApp avec réponse automatique IA",
     "feature_devis": "Générateur de devis de construction assisté par IA",
-    "feature_email": "Campagnes d'e-mailing ciblées"
+    "feature_email": "Campagnes d'e-mailing ciblées",
+    "cta_primary": "Commencer maintenant",
+    "cta_secondary": "Voir la démo admin",
+    "nav": {
+      "features": "Fonctionnalités",
+      "how_it_works": "Comment ça marche",
+      "login": "Connexion"
+    },
+    "features": {
+      "whatsapp_title": "Automatisation WhatsApp",
+      "whatsapp_desc": "Des agents IA qui gèrent 80 % des requêtes clients répétitives 24h/24, 7j/7.",
+      "devis_title": "Devis professionnels",
+      "devis_desc": "Générez des devis PDF avec TVA en quelques secondes depuis vos chats IA.",
+      "billing_title": "Registre de tokens",
+      "billing_desc": "Facturation transparente. Suivez chaque interaction IA avec notre registre unique."
+    },
+    "steps": {
+      "step_1": "Connecter WhatsApp",
+      "step_2": "Configurer le contexte IA",
+      "step_3": "Automatiser et évoluer"
+    }
   }
 }
