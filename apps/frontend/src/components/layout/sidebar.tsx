@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -6,81 +7,60 @@ import {
   SidebarMenu, SidebarMenuButton, SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import {
-  LayoutDashboard, ShoppingCart, Smartphone, GitBranch,
-  Megaphone, Bot, Package, Users, Plug, Image, AppWindow,
-  CreditCard, Settings, Zap, ShieldCheck, FlaskConical, Mail, HardHat, Hammer,
+  LayoutDashboard, Smartphone, Megaphone, Bot,
+  CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
+  Mail, HardHat, Hammer, Search,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
-import { type Tenant, type WhatsAppSession } from "@shared/schema";
+import { type Tenant } from "@shared/schema";
 import { useAuthStore } from "@/store/auth";
 
-const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10000, BUSINESS: 100000 };
+const PLAN_LIMITS: Record<string, number> = { FREE: 100_000, PRO: 10_000_000, BUSINESS: 100_000_000 };
 
 const NAV_GROUPS = [
   {
-    label: "Main",
+    labelKey: "sidebar.coreGroup",
     items: [
-      { key: "dashboard",  url: "/",         icon: LayoutDashboard, exact: true },
-      { key: "orders",     url: "/orders",    icon: ShoppingCart },
-      { key: "whatsapp",   url: "/whatsapp",  icon: Smartphone, dot: true },
+      { key: "dashboard",     url: "/",             icon: LayoutDashboard, labelKey: "nav.dashboard",    exact: true },
+      { key: "whatsapp",      url: "/whatsapp",      icon: Smartphone,      labelKey: "nav.whatsapp",      dot: true },
     ],
   },
   {
-    label: "Automation",
+    labelKey: "sidebar.automationGroup",
     items: [
-      { key: "flow-builder", url: "/flow-builder", icon: GitBranch },
-      { key: "campaigns",    url: "/campaigns",     icon: Megaphone },
-      { key: "email",          url: "/email",          icon: Mail },
-      { key: "devis-builder",  url: "/devis-builder",  icon: Hammer },
-      { key: "devis",          url: "/devis",          icon: HardHat },
-      { key: "ai-agent",       url: "/ai-agent",       icon: Bot },
-      { key: "ai-test",      url: "/ai-test",       icon: FlaskConical },
+      { key: "devis-builder", url: "/devis-builder", icon: Hammer,          labelKey: "nav.devisBuilder",  badge: "New" },
+      { key: "devis",         url: "/devis",          icon: HardHat,         labelKey: "nav.estimates" },
+      { key: "ai-test",       url: "/ai-test",        icon: FlaskConical,    labelKey: "nav.aiTest" },
+      { key: "ai-agent",      url: "/ai-agent",       icon: Bot,             labelKey: "nav.aiAgent" },
     ],
   },
   {
-    label: "Data",
+    labelKey: "sidebar.growthGroup",
     items: [
-      { key: "products",  url: "/products",  icon: Package },
-      { key: "customers", url: "/customers", icon: Users },
+      { key: "email",         url: "/email",          icon: Mail,            labelKey: "nav.email",         badge: "Beta" },
+      { key: "campaigns",     url: "/campaigns",      icon: Megaphone,       labelKey: "nav.campaigns" },
     ],
   },
   {
-    label: "Platform",
+    labelKey: "sidebar.settingsGroup",
     items: [
-      { key: "integrations", url: "/integrations", icon: Plug },
-      { key: "media",        url: "/media",         icon: Image },
-      { key: "apps",         url: "/apps",          icon: AppWindow },
+      { key: "billing",       url: "/billing",        icon: CreditCard,      labelKey: "nav.billing" },
+      { key: "settings",      url: "/settings",       icon: Settings,        labelKey: "nav.settings" },
     ],
   },
-  {
-    label: "Account",
-    items: [
-      { key: "billing",  url: "/billing",  icon: CreditCard },
-      { key: "settings", url: "/settings", icon: Settings },
-    ],
-  },
-];
+] as const;
 
-const NAV_LABELS: Record<string, string> = {
-  dashboard:    "nav.dashboard",
-  orders:       "nav.orders",
-  whatsapp:     "nav.whatsapp",
-  "flow-builder": "nav.flowBuilder",
-  campaigns:    "nav.campaigns",
-  "ai-agent":   "nav.aiAgent",
-  "ai-test":    "AI Test",
-  email:           "Email Marketing",
-  "devis-builder": "Devis Builder",
-  devis:           "Estimates",
-  products:     "nav.products",
-  customers:    "nav.customers",
-  integrations: "nav.integrations",
-  media:        "nav.media",
-  apps:         "nav.apps",
-  billing:      "nav.billing",
-  settings:     "nav.settings",
+type NavItem = {
+  key: string;
+  url: string;
+  icon: React.ElementType;
+  labelKey: string;
+  exact?: boolean;
+  dot?: boolean;
+  badge?: string;
 };
 
 export function AppSidebar() {
@@ -88,19 +68,39 @@ export function AppSidebar() {
   const { pathname } = useLocation();
   const isAdmin = useAuthStore((s) => s.isAdmin());
   const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
-  const { data: session } = useQuery<WhatsAppSession | null>({ queryKey: ["/api/tenant/session"] });
+  const [search, setSearch] = useState("");
 
   const plan = tenant?.plan ?? "PRO";
-  const msgLimit = PLAN_LIMITS[plan] ?? 10000;
-  const msgUsed = tenant?.messagesUsed ?? 0;
-  const msgPct = Math.min((msgUsed / msgLimit) * 100, 100);
-  const isWaConnected = (session as any)?.connected;
+  const tokenLimit = PLAN_LIMITS[plan] ?? 10_000_000;
+  const tokensUsedNum = tenant?.tokensUsed ?? 0;
+
+  const tokenLimitBI = BigInt(tokenLimit);
+  const tokensUsedBI = BigInt(tokensUsedNum);
+  const remainingBI = tokenLimitBI > tokensUsedBI ? tokenLimitBI - tokensUsedBI : 0n;
+  const tokenPct = tokenLimit > 0 ? Math.min(Number((tokensUsedBI * 100n) / tokenLimitBI), 100) : 0;
+
+  const formatTokens = (n: bigint) => {
+    const num = Number(n);
+    if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+    if (num >= 1_000) return `${(num / 1_000).toFixed(0)}k`;
+    return num.toLocaleString();
+  };
+
+  const query = search.trim().toLowerCase();
+  const filteredGroups = query
+    ? NAV_GROUPS.map((g) => ({
+        ...g,
+        items: (g.items as readonly NavItem[]).filter((item) =>
+          t(item.labelKey).toLowerCase().includes(query),
+        ),
+      })).filter((g) => g.items.length > 0)
+    : NAV_GROUPS;
 
   return (
     <Sidebar>
       {/* Brand */}
       <SidebarHeader className="px-4 py-4 border-b border-sidebar-border">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 mb-3">
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center flex-shrink-0 shadow-lg">
             <Zap className="w-4 h-4 text-white" />
           </div>
@@ -109,20 +109,32 @@ export function AppSidebar() {
             <p className="text-[10px] text-muted-foreground mt-0.5">AI WhatsApp Platform</p>
           </div>
         </div>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("sidebar.searchPlaceholder")}
+            className="h-7 ps-8 text-xs bg-sidebar-accent border-sidebar-border focus-visible:ring-1 focus-visible:ring-primary/40"
+            data-testid="input-sidebar-search"
+          />
+        </div>
       </SidebarHeader>
 
       {/* Nav */}
       <SidebarContent className="py-2 gap-0">
-        {NAV_GROUPS.map((group) => (
-          <SidebarGroup key={group.label} className="py-1">
+        {filteredGroups.map((group) => (
+          <SidebarGroup key={group.labelKey} className="py-1">
             <SidebarGroupLabel className="px-3 py-1 text-[10px] font-semibold tracking-widest text-muted-foreground/60 uppercase">
-              {group.label}
+              {t(group.labelKey)}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {group.items.map((item) => {
+                {(group.items as readonly NavItem[]).map((item) => {
                   const isActive = item.exact ? pathname === item.url : pathname.startsWith(item.url);
-                  const label = NAV_LABELS[item.key] ? t(NAV_LABELS[item.key]) : item.key;
+                  const label = t(item.labelKey);
                   return (
                     <SidebarMenuItem key={item.key}>
                       <SidebarMenuButton
@@ -136,11 +148,21 @@ export function AppSidebar() {
                       >
                         <Link to={item.url} data-testid={`nav-${item.key}`}>
                           <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : ""}`} />
-                          <span className="truncate">{label}</span>
-                          {item.dot && item.key === "whatsapp" && (
-                            <span className={`ms-auto w-2 h-2 rounded-full flex-shrink-0 ${
-                              isWaConnected ? "bg-emerald-400" : "bg-slate-600"
-                            }`} />
+                          <span className="truncate flex-1">{label}</span>
+                          {item.badge && (
+                            <Badge
+                              variant="secondary"
+                              className={`text-[9px] px-1 h-4 ms-auto flex-shrink-0 font-semibold ${
+                                item.badge === "New"
+                                  ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/20"
+                                  : "bg-amber-500/15 text-amber-400 border-amber-500/20"
+                              }`}
+                            >
+                              {item.badge}
+                            </Badge>
+                          )}
+                          {item.dot && !item.badge && (
+                            <span className="ms-auto w-2 h-2 rounded-full flex-shrink-0 bg-emerald-400/60" />
                           )}
                         </Link>
                       </SidebarMenuButton>
@@ -152,11 +174,11 @@ export function AppSidebar() {
           </SidebarGroup>
         ))}
 
-        {/* Admin Panel link — only visible when an active admin session exists */}
+        {/* Admin Panel link */}
         {isAdmin && (
           <SidebarGroup className="py-1">
             <SidebarGroupLabel className="px-3 py-1 text-[10px] font-semibold tracking-widest text-muted-foreground/60 uppercase">
-              System
+              {t("sidebar.systemGroup")}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -182,7 +204,7 @@ export function AppSidebar() {
         )}
       </SidebarContent>
 
-      {/* Footer: tenant + usage */}
+      {/* Footer: tenant + AI token credits */}
       <SidebarFooter className="p-3 border-t border-sidebar-border">
         <div className="px-3 py-3 rounded-xl bg-sidebar-accent/60 border border-sidebar-border">
           <div className="flex items-center gap-2.5 mb-3">
@@ -199,12 +221,23 @@ export function AppSidebar() {
               </Badge>
             </div>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5" data-testid="sidebar-credits">
             <div className="flex justify-between text-[10px] text-muted-foreground">
-              <span>Messages used</span>
-              <span>{msgUsed.toLocaleString()} / {msgLimit.toLocaleString()}</span>
+              <span className="flex items-center gap-1">
+                <Zap className="w-3 h-3 text-primary" />
+                {t("sidebar.credits")}
+              </span>
+              <span className="tabular-nums font-medium">
+                {formatTokens(remainingBI)} / {formatTokens(tokenLimitBI)}
+              </span>
             </div>
-            <Progress value={msgPct} className="h-1.5 bg-sidebar-border [&>div]:bg-primary" />
+            <Progress
+              value={tokenPct}
+              className={`h-1.5 bg-sidebar-border ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-primary"}`}
+            />
+            <p className="text-[10px] text-muted-foreground">
+              {formatTokens(remainingBI)} {t("sidebar.remaining")}
+            </p>
           </div>
         </div>
       </SidebarFooter>

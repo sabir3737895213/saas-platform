@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useEffect } from "react";
-import { Globe, LogOut, User, ChevronDown, Bell, Zap, Building2, CreditCard, AlertTriangle } from "lucide-react";
+import { Globe, LogOut, User, ChevronDown, Bell, Zap, Building2, CreditCard, AlertTriangle, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
@@ -14,7 +14,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { adminApiClient } from "@/services/api-client";
 import type { Tenant } from "@shared/schema";
 
-const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
+const PLAN_LIMITS: Record<string, number> = { FREE: 100_000, PRO: 10_000_000, BUSINESS: 100_000_000 };
 const LOW_TOKEN_THRESHOLD = 500;
 
 interface AppHeaderProps {
@@ -23,7 +23,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ adminMode = false }: AppHeaderProps) {
   const { t } = useTranslation();
-  const { language, changeLanguage, languages } = useLanguage();
+  const { language, currentLocale, changeLanguage, locales } = useLanguage();
   const navigate = useNavigate();
   const store = useAuthStore();
 
@@ -38,21 +38,21 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
     enabled: adminMode && store.isAdmin(),
   });
 
-  // Sync server-persisted locale to i18n on first tenant load
   useEffect(() => {
     if (adminMode || !tenant) return;
-    const serverLang = (tenant.preferredLanguage ?? tenant.preferredLocale?.split("-")[0]) as string | undefined | null;
+    const serverLocale = tenant.preferredLocale ?? null;
+    const serverLang = (tenant.preferredLanguage ?? serverLocale?.split("-")[0]) as string | undefined | null;
     if (!serverLang) return;
     const localLang = localStorage.getItem("whatsdash-lang");
     if (localLang !== serverLang) {
-      changeLanguage(serverLang);
+      changeLanguage(serverLocale ?? serverLang);
     }
   }, [tenant?.preferredLocale, tenant?.preferredLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleChangeLanguage = (lang: string) => {
-    changeLanguage(lang);
+  const handleChangeLocale = (locale: string) => {
+    changeLanguage(locale);
     if (!adminMode && tenant) {
-      apiRequest("PATCH", "/api/tenant/settings/locale", { locale: lang })
+      apiRequest("PATCH", "/api/tenant/settings/locale", { locale })
         .then(() => queryClient.invalidateQueries({ queryKey: ["/api/tenant"] }))
         .catch(() => {});
     }
@@ -66,7 +66,8 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
   const planLimit = PLAN_LIMITS[plan] ?? PLAN_LIMITS.FREE;
   const tokensRemaining = planLimit - tokensUsed;
   const isLowTokens = !adminMode && tokensRemaining < LOW_TOKEN_THRESHOLD;
-  const currentLang = languages.find((l) => l.code === language) ?? languages[0];
+
+  const currentLocaleInfo = locales.find((l) => l.locale === currentLocale) ?? locales[0];
 
   const handleLogout = () => {
     if (adminMode) {
@@ -81,7 +82,7 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
   return (
     <div className="flex items-center gap-1.5 ms-auto">
 
-      {/* Low-token warning — tenant mode, critically low balance */}
+      {/* Low-token warning */}
       {isLowTokens && (
         <div
           className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-destructive/10 border border-destructive/30 cursor-default animate-pulse"
@@ -95,7 +96,7 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
         </div>
       )}
 
-      {/* AI Tokens badge — tenant mode only */}
+      {/* AI Tokens badge */}
       {!adminMode && !isLowTokens && (
         <div
           className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 cursor-default"
@@ -113,7 +114,7 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
         </div>
       )}
 
-      {/* Upgrade button — tenant mode only, not BUSINESS */}
+      {/* Upgrade button */}
       {!adminMode && plan !== "BUSINESS" && (
         <Button
           size="sm"
@@ -137,7 +138,7 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
         <span className="absolute top-1 end-1 w-2 h-2 rounded-full bg-primary" />
       </Button>
 
-      {/* Language Switcher */}
+      {/* Globe / Locale Switcher */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -147,24 +148,26 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
             data-testid="button-language-switcher"
           >
             <Globe className="w-4 h-4" />
-            <span className="text-sm hidden lg:inline">{currentLang.flag} {currentLang.label}</span>
+            <span className="text-sm hidden lg:inline">{currentLocaleInfo.flag} {currentLocaleInfo.label}</span>
             <ChevronDown className="w-3 h-3 opacity-60" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">Language</DropdownMenuLabel>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
+            {t("lang.market")}
+          </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {languages.map((lang) => (
+          {locales.map((loc) => (
             <DropdownMenuItem
-              key={lang.code}
-              onClick={() => handleChangeLanguage(lang.code)}
-              className={`gap-2 cursor-pointer ${language === lang.code ? "font-semibold text-primary" : ""}`}
-              data-testid={`lang-option-${lang.code}`}
+              key={loc.locale}
+              onClick={() => handleChangeLocale(loc.locale)}
+              className="gap-2 cursor-pointer"
+              data-testid={`lang-option-${loc.locale}`}
             >
-              <span className="text-base leading-none">{lang.flag}</span>
-              <span>{lang.label}</span>
-              {language === lang.code && (
-                <span className="ms-auto w-1.5 h-1.5 rounded-full bg-primary" />
+              <span className="text-base leading-none w-5 text-center">{loc.flag}</span>
+              <span className="flex-1 text-sm">{loc.label}</span>
+              {currentLocale === loc.locale && (
+                <Check className="w-3.5 h-3.5 text-primary ms-auto flex-shrink-0" />
               )}
             </DropdownMenuItem>
           ))}

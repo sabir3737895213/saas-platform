@@ -9,7 +9,7 @@
     "aiAgent": "وكلاء الذكاء",
     "flowBuilder": "منشئ التدفق",
     "profile": "الملف التجاري",
-    "whatsapp": "ملفات واتساب",
+    "whatsapp": "واتساب",
     "integrations": "التكاملات",
     "media": "الوسائط",
     "apps": "التطبيقات",
@@ -17,7 +17,21 @@
     "settings": "الإعدادات",
     "overview": "نظرة عامة",
     "tenants": "المستأجرون",
-    "globalCampaigns": "الحملات العالمية"
+    "globalCampaigns": "الحملات العالمية",
+    "devisBuilder": "منشئ الفواتير",
+    "estimates": "التقديرات",
+    "aiTest": "اختبار الذكاء",
+    "email": "التسويق عبر البريد"
+  },
+  "sidebar": {
+    "coreGroup": "الأساسيات",
+    "automationGroup": "الأتمتة",
+    "growthGroup": "النمو",
+    "settingsGroup": "الإعدادات",
+    "systemGroup": "النظام",
+    "searchPlaceholder": "بحث في القائمة…",
+    "credits": "رصيد الذكاء الاصطناعي",
+    "remaining": "متبقٍ"
   },
   "auth": {
     "login": "تسجيل الدخول",
@@ -48,7 +62,24 @@
     "usage": "الاستخدام",
     "messages": "رسائل",
     "recentConversations": "المحادثات الأخيرة",
-    "recentCampaigns": "الحملات الأخيرة"
+    "recentCampaigns": "الحملات الأخيرة",
+    "quickActions": "إجراءات سريعة",
+    "whatsappStatus": "حالة واتساب",
+    "tokensRemaining": "الرموز المتبقية",
+    "estimatedRevenue": "الإيرادات المقدرة",
+    "connectWhatsApp": "ربط واتساب",
+    "createDevis": "إنشاء فاتورة",
+    "aiTest": "اختبار الذكاء",
+    "emailCampaign": "حملة بريدية",
+    "importContacts": "استيراد جهات الاتصال",
+    "noConversations": "لا توجد محادثات بعد",
+    "noConversationsCta": "ربط واتساب",
+    "noCampaigns": "لا توجد حملات بعد",
+    "noCampaignsCta": "إنشاء حملة",
+    "connected": "متصل",
+    "disconnected": "غير متصل",
+    "connecting": "جارٍ الاتصال…",
+    "ofLimit": "من الحد المستخدم"
   },
   "onboarding": {
     "title": "ابدأ الآن",
@@ -180,6 +211,12 @@
     "en": "الإنجليزية",
     "ar": "العربية",
     "fr": "الفرنسية",
-    "es": "الإسبانية"
+    "es": "الإسبانية",
+    "frFR": "Français (France)",
+    "frCH": "Français (Suisse)",
+    "deCH": "Deutsch (Schweiz)",
+    "esES": "Español (España)",
+    "arMA": "العربية (المغرب)",
+    "market": "السوق / اللغة"
   }
 }

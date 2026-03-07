@@ -9,7 +9,7 @@
     "aiAgent": "AI Agents",
     "flowBuilder": "Flow Builder",
     "profile": "Business Profile",
-    "whatsapp": "WhatsApp Profiles",
+    "whatsapp": "WhatsApp",
     "integrations": "Integrations",
     "media": "Media",
     "apps": "Apps",
@@ -17,7 +17,21 @@
     "settings": "Settings",
     "overview": "Overview",
     "tenants": "Tenants",
-    "globalCampaigns": "Global Campaigns"
+    "globalCampaigns": "Global Campaigns",
+    "devisBuilder": "Devis Builder",
+    "estimates": "Estimates",
+    "aiTest": "AI Test",
+    "email": "Email Marketing"
+  },
+  "sidebar": {
+    "coreGroup": "Core",
+    "automationGroup": "Automation",
+    "growthGroup": "Growth",
+    "settingsGroup": "Settings",
+    "systemGroup": "System",
+    "searchPlaceholder": "Search navigation…",
+    "credits": "AI Credits",
+    "remaining": "remaining"
   },
   "auth": {
     "login": "Sign In",
@@ -48,7 +62,24 @@
     "usage": "Usage",
     "messages": "messages",
     "recentConversations": "Recent Conversations",
-    "recentCampaigns": "Recent Campaigns"
+    "recentCampaigns": "Recent Campaigns",
+    "quickActions": "Quick Actions",
+    "whatsappStatus": "WhatsApp Status",
+    "tokensRemaining": "Tokens Remaining",
+    "estimatedRevenue": "Estimated Revenue",
+    "connectWhatsApp": "Connect WhatsApp",
+    "createDevis": "Create Devis",
+    "aiTest": "AI Test",
+    "emailCampaign": "Email Campaign",
+    "importContacts": "Import Contacts",
+    "noConversations": "No conversations yet",
+    "noConversationsCta": "Connect WhatsApp",
+    "noCampaigns": "No campaigns yet",
+    "noCampaignsCta": "Create Campaign",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "connecting": "Connecting…",
+    "ofLimit": "of limit used"
   },
   "onboarding": {
     "title": "Get Started",
@@ -180,6 +211,12 @@
     "en": "English",
     "ar": "Arabic",
     "fr": "French",
-    "es": "Spanish"
+    "es": "Spanish",
+    "frFR": "Français (France)",
+    "frCH": "Français (Suisse)",
+    "deCH": "Deutsch (Schweiz)",
+    "esES": "Español (España)",
+    "arMA": "العربية (المغرب)",
+    "market": "Market / Language"
   }
 }
