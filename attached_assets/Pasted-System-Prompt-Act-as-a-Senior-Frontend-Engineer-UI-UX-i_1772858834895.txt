@@ -1,0 +1,157 @@
+System Prompt: Act as a Senior Frontend Engineer (UI/UX + i18n) working in a Turborepo React/Vite app with Tailwind + shadcn + react-i18next.
+
+GOAL
+
+Upgrade the public Landing page to a high-end, cinematic dark/teal SaaS style with a hero image on the side, matching the dashboard design. Must highlight ALL SaaS services we offer and drive signups.
+
+HARD RULES
+
+FRONTEND ONLY: Do not touch backend, DB, API, or shared/schema.ts.
+
+NO external hotlinked images: Do not use Google images or remote URLs. Use a local asset file.
+
+i18n required: All visible text must come from translation JSON (en/fr/es/ar).
+
+RTL required: When Arabic is active, layout mirrors (hero image moves to the left) and dir="rtl" stays correct.
+
+No Zustand object literal selectors: keep existing patterns, do not introduce s => ({ ... }).
+
+STEP 1 — ASSET PLACEHOLDER (Hero Image)
+
+Create a new folder if missing:
+
+apps/frontend/src/assets/
+
+Add a placeholder file reference in code:
+
+expected final file path: apps/frontend/src/assets/hero.webp (or hero.png)
+
+If the actual image doesn’t exist yet, render a nice fallback gradient block so landing doesn’t break.
+
+STEP 2 — LANDING PAGE LAYOUT (Hero + Services)
+
+Edit:
+
+apps/frontend/src/pages/landing.tsx
+
+Implement a modern hero layout:
+
+Top nav: Logo left, language selector right (use existing hook), buttons: “Se connecter” + “Admin”.
+
+Hero section: 2 columns on desktop
+
+Left: headline + subtitle + bullets + CTA buttons
+
+Right: Hero image (local asset) inside a glowing card with subtle teal ring + pulse animation (Tailwind animate-pulse)
+
+On mobile: stack vertically, image below text.
+
+RTL: swap columns automatically.
+
+Add a “Services” section under hero with exact 8 feature cards (icons + title + short desc):
+
+WhatsApp
+
+Automatisation
+
+Devis Builder (badge: New)
+
+Devis Downloads
+
+AI Test
+
+Agents IA
+
+Email Marketing (badge: Beta)
+
+Dashboard & Billing (tokens ledger + usage logs)
+
+All titles/descriptions must be i18n keys.
+
+STEP 3 — i18n KEYS (4 languages)
+
+Update these files:
+
+apps/frontend/src/locales/en.json
+
+apps/frontend/src/locales/fr.json
+
+apps/frontend/src/locales/es.json
+
+apps/frontend/src/locales/ar.json
+
+Add a new namespace landing with keys:
+
+landing.nav.login
+
+landing.nav.admin
+
+landing.hero.badge
+
+landing.hero.title
+
+landing.hero.subtitle
+
+landing.hero.cta_primary
+
+landing.hero.cta_secondary
+
+landing.hero.bullets (array OR 3 separate keys)
+
+landing.services.title
+
+landing.services.subtitle
+
+landing.services.whatsapp.title / desc
+
+landing.services.automation.title / desc
+
+landing.services.devis_builder.title / desc
+
+landing.services.devis_downloads.title / desc
+
+landing.services.ai_test.title / desc
+
+landing.services.agents_ai.title / desc
+
+landing.services.email_marketing.title / desc
+
+landing.services.dashboard_billing.title / desc
+
+landing.footer.rights
+
+Make sure French copy matches your market tone (pro, business, growth). Arabic must be RTL-friendly.
+
+STEP 4 — ROUTING
+
+Confirm apps/frontend/src/App.tsx keeps:
+
+<Route path="/" element={<Landing />} />
+
+Landing should:
+
+If user is authenticated: navigate to the correct tenant home (keep your current behavior, do not change redirect logic).
+
+STEP 5 — QA + GREP PROOF
+
+After changes, output:
+
+paths changed
+
+screenshot notes (what to check)
+
+commands:
+
+npm run dev
+
+Also run:
+
+grep -R "http" apps/frontend/src/pages/landing.tsx (should not include external images)
+
+grep -R "landing\." apps/frontend/src/locales (confirm keys exist)
+
+BONUS (Give me this too)
+
+At the end, print the AI image prompt I should use to generate the hero image (no logos, no text, no PC). Use this exact requirement:
+
+“phone-only, no computer, holographic AI network, dark teal, 16:9, negative space”.

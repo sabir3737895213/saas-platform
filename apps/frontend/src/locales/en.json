@@ -214,7 +214,9 @@
     "noData": "No data available",
     "success": "Success",
     "error": "Something went wrong",
-    "coming_soon": "Coming Soon"
+    "coming_soon": "Coming Soon",
+    "new": "New",
+    "beta": "Beta"
   },
   "lang": {
     "en": "English",
@@ -246,7 +248,8 @@
     "nav": {
       "features": "Features",
       "how_it_works": "How it works",
-      "login": "Log in"
+      "login": "Log in",
+      "admin": "Admin"
     },
     "features": {
       "whatsapp_title": "WhatsApp Automation",
@@ -266,7 +269,10 @@
       "title": "The All-In-One Platform For WhatsApp, AI Devis & Marketing",
       "subtitle": "The command center for modern businesses in Europe and Morocco. Automate customer service, generate PDF quotes, and run smart email campaigns.",
       "cta_primary": "Get Started Now",
-      "cta_secondary": "View Admin Demo"
+      "cta_secondary": "View Admin Demo",
+      "bullet_1": "Automate 80% of WhatsApp customer queries 24/7",
+      "bullet_2": "Generate VAT-compliant PDF estimates in seconds",
+      "bullet_3": "Track every AI interaction with transparent billing"
     },
     "modules": {
       "title": "Integrated Ecosystem",
@@ -295,6 +301,21 @@
         "title": "Single Ledger",
         "desc": "Transparent token billing. Track every AI interaction with a single-ledger system."
       }
+    },
+    "services": {
+      "title": "All Your SaaS Services, One Platform",
+      "subtitle": "Discover the full ecosystem built for modern SMBs in Europe and Morocco.",
+      "whatsapp": { "title": "WhatsApp", "desc": "Connect sessions and manage all conversations from a unified inbox." },
+      "automation": { "title": "Automation", "desc": "Build intelligent auto-reply flows that resolve issues without human input." },
+      "devis_builder": { "title": "Devis Builder", "desc": "AI-powered PDF estimate generation with multi-trade support and VAT." },
+      "devis_downloads": { "title": "Devis Downloads", "desc": "Download, share, and archive every generated estimate in one click." },
+      "ai_test": { "title": "AI Test", "desc": "Simulate and tune AI agent responses before going live with customers." },
+      "agents_ai": { "title": "AI Agents", "desc": "Configure multi-step flows that qualify and route leads automatically." },
+      "email_marketing": { "title": "Email Marketing", "desc": "Send segmented campaigns with open-rate tracking and template management." },
+      "dashboard_billing": { "title": "Dashboard & Billing", "desc": "Token ledger, usage logs, and transparent billing for every AI interaction." }
+    },
+    "footer": {
+      "rights": "All rights reserved."
     }
   }
 }

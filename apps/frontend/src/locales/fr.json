@@ -214,7 +214,9 @@
     "search": "Rechercher",
     "noData": "Aucune donnée disponible",
     "error": "Une erreur s'est produite",
-    "coming_soon": "Bientôt disponible"
+    "coming_soon": "Bientôt disponible",
+    "new": "Nouveau",
+    "beta": "Bêta"
   },
   "lang": {
     "en": "Anglais",
@@ -246,7 +248,8 @@
     "nav": {
       "features": "Fonctionnalités",
       "how_it_works": "Comment ça marche",
-      "login": "Connexion"
+      "login": "Connexion",
+      "admin": "Admin"
     },
     "features": {
       "whatsapp_title": "Automatisation WhatsApp",
@@ -266,7 +269,10 @@
       "title": "La Plateforme Tout-en-Un pour WhatsApp, Devis IA & Marketing",
       "subtitle": "Le centre de commande tout-en-un pour les entreprises modernes en Europe et au Maroc. Automatisez, générez des devis PDF et lancez des campagnes.",
       "cta_primary": "Commencer maintenant",
-      "cta_secondary": "Voir la démo admin"
+      "cta_secondary": "Voir la démo admin",
+      "bullet_1": "Automatisez 80 % des requêtes WhatsApp 24h/24",
+      "bullet_2": "Générez des devis PDF conformes à la TVA en quelques secondes",
+      "bullet_3": "Suivez chaque interaction IA avec une facturation transparente"
     },
     "modules": {
       "title": "Écosystème Intégré",
@@ -295,6 +301,21 @@
         "title": "Grand Livre Unique",
         "desc": "Facturation transparente. Suivez chaque interaction IA avec notre registre unique."
       }
+    },
+    "services": {
+      "title": "Tous Vos Services SaaS, Une Seule Plateforme",
+      "subtitle": "Découvrez l'écosystème complet conçu pour les PME modernes en Europe et au Maroc.",
+      "whatsapp": { "title": "WhatsApp", "desc": "Connectez des sessions et gérez toutes les conversations depuis une boîte de réception unifiée." },
+      "automation": { "title": "Automatisation", "desc": "Créez des flux de réponse automatique intelligents qui résolvent les problèmes sans intervention humaine." },
+      "devis_builder": { "title": "Générateur de Devis", "desc": "Génération de devis PDF par IA avec prise en charge multi-corps de métiers et TVA." },
+      "devis_downloads": { "title": "Téléchargements Devis", "desc": "Téléchargez, partagez et archivez chaque devis généré en un clic." },
+      "ai_test": { "title": "Test IA", "desc": "Simulez et affinez les réponses des agents IA avant le lancement avec les clients." },
+      "agents_ai": { "title": "Agents IA", "desc": "Configurez des flux multi-étapes qui qualifient et acheminent les prospects automatiquement." },
+      "email_marketing": { "title": "Email Marketing", "desc": "Envoyez des campagnes segmentées avec suivi du taux d'ouverture et gestion de modèles." },
+      "dashboard_billing": { "title": "Tableau de Bord & Facturation", "desc": "Registre de tokens, journaux d'utilisation et facturation transparente pour chaque interaction IA." }
+    },
+    "footer": {
+      "rights": "Tous droits réservés."
     }
   }
 }
