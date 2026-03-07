@@ -219,5 +219,8 @@
     "esES": "Español (España)",
     "arMA": "العربية (المغرب)",
     "market": "السوق / اللغة"
+  },
+  "actions": {
+    "search_estimates": "بحث برقم أو عنوان…"
   }
 }

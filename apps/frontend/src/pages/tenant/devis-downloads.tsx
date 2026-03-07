@@ -82,7 +82,7 @@ export default function DevisDownloads() {
         </div>
         <Input
           data-testid="input-search-estimates"
-          placeholder={t("devis.searchPlaceholder", "Search number or title…")}
+          placeholder={t("actions.search_estimates")}
           className="max-w-xs"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
