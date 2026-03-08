@@ -98,8 +98,13 @@
     "kpis": {
       "devisThisMonth": "عروض الأسعار هذا الشهر",
       "devisRevenue": "الإيرادات",
-      "customers": "العملاء"
-    }
+      "customers": "العملاء",
+      "aiTokens": "رموز الذكاء الاصطناعي",
+      "aiCost": "التكلفة التقديرية",
+      "whatsappProfiles": "واتساب"
+    },
+    "serviceUsage": "استخدام الخدمات",
+    "serviceUsageDesc": "نظرة عامة على نشاط المنصة"
   },
   "orders": {
     "title": "الطلبات",

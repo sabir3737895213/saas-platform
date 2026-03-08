@@ -98,8 +98,13 @@
     "kpis": {
       "devisThisMonth": "Presupuestos este mes",
       "devisRevenue": "Ingresos",
-      "customers": "Clientes"
-    }
+      "customers": "Clientes",
+      "aiTokens": "Tokens IA",
+      "aiCost": "Costo est.",
+      "whatsappProfiles": "WhatsApp"
+    },
+    "serviceUsage": "Uso de servicios",
+    "serviceUsageDesc": "Resumen de actividad"
   },
   "orders": {
     "title": "Pedidos",
