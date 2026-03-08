@@ -75,7 +75,8 @@ function TenantLayout() {
           <ActivationWall />
           <main className="flex-1 overflow-hidden">
             <Routes>
-              <Route path="/"             element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+              <Route path="/"             element={<Navigate to="/dashboard" replace />} />
+              <Route path="/dashboard"    element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/orders"       element={<ProtectedRoute><Orders /></ProtectedRoute>} />
               <Route path="/conversations" element={<ProtectedRoute><Conversations /></ProtectedRoute>} />
               <Route path="/customers"    element={<ProtectedRoute><Customers /></ProtectedRoute>} />

@@ -36,7 +36,7 @@ export default function Landing() {
 
   if (isAuthenticated) {
     if (user && user.paymentVerified === false) return <Navigate to="/checkout" replace />;
-    return <Navigate to="/orders" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   const currentLocaleData = SUPPORTED_LOCALES.find((l) => l.locale === currentLocale);

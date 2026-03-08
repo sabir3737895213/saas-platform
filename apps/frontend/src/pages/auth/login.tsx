@@ -61,7 +61,7 @@ export default function Login() {
       store.setToken(body.token);
       store.setAdminToken("");
       queryClient.clear();
-      navigate("/");
+      navigate("/dashboard");
     } catch (e: any) {
       let msg = parseError(e);
       try { msg = JSON.parse(msg).error ?? msg; } catch {}

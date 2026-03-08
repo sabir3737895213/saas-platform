@@ -1,0 +1,55 @@
+System Prompt: Act as a Senior Frontend Engineer (React Router v6) specialized in Turborepo + Vite.
+MISSION: Fix the critical routing bug: /dashboard shows 404, and login redirects to /orders. After login, users MUST land on /dashboard. /orders remains a secondary tool page.
+
+CRITICAL RULES:
+- FRONTEND ONLY (apps/frontend فقط). Do NOT touch apps/api, schema, routes, storage.
+- Minimal diffs: only modify router + redirects + sidebar link targets.
+- Do NOT change data hooks or business logic.
+- Keep i18n and RTL intact.
+- No new libraries.
+
+PHASE 1 — DISCOVERY (MUST DO FIRST)
+1) Read these files and print exact findings (paths + current routes):
+- apps/frontend/src/App.tsx (or router file)
+- apps/frontend/src/components/layout/sidebar.tsx (or sidebar file)
+- ProtectedRoute component (where it redirects after login)
+- Login page component (where it navigates after success)
+- Any TenantLayout routes (like /orders, /)
+
+2) Confirm:
+- Is there a <Route path="/dashboard" ...> currently? (Seems missing)
+- What route is sidebar “Tableau de bord” pointing to? (Probably /orders or /)
+- Where does login navigate on success?
+
+PHASE 2 — FIX ROUTING (THE REAL PATCH)
+A) Add /dashboard route
+- Create or reuse the tenant dashboard page component (apps/frontend/src/pages/tenant/dashboard.tsx).
+- Ensure router includes:
+  <Route path="/dashboard" element={<ProtectedRoute><TenantLayout><Dashboard/></TenantLayout></ProtectedRoute>} />
+(or match the project’s existing layout structure exactly)
+
+B) Fix login redirect
+- Wherever login success currently navigates to "/orders", change it to "/dashboard".
+- If there is a central redirect function (e.g. afterAuthRedirect), update it to return "/dashboard".
+
+C) Fix sidebar link
+- Sidebar “Tableau de bord” MUST link to "/dashboard" (not /orders).
+- Keep “Commandes / Orders” as a separate nav item linking to "/orders".
+
+D) Fix landing/auth redirect consistency
+- If Landing page redirects authenticated users, redirect them to "/dashboard" (NOT /orders).
+
+PHASE 3 — VERIFY (MANDATORY)
+1) Manual routes:
+- /dashboard loads the dashboard (no 404)
+- /orders loads Orders tool page
+2) After login:
+- user lands on /dashboard automatically
+3) Sidebar:
+- clicking Tableau de bord goes to /dashboard
+4) RTL + locale:
+- switching to Arabic still sets dir="rtl"
+5) Provide the exact files modified + the minimal diffs.
+
+Restart command:
+npm run dev

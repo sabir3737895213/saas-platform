@@ -24,7 +24,7 @@ const NAV_GROUPS = [
   {
     labelKey: "sidebar.coreGroup",
     items: [
-      { key: "dashboard",     url: "/",             icon: LayoutDashboard, labelKey: "nav.dashboard",    exact: true },
+      { key: "dashboard",     url: "/dashboard",    icon: LayoutDashboard, labelKey: "nav.dashboard",    exact: true },
       { key: "whatsapp",      url: "/whatsapp",      icon: Smartphone,      labelKey: "nav.whatsapp",      dot: true },
     ],
   },
