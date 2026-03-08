@@ -13,6 +13,7 @@ import workerRouter from "./routes/worker.js";
 import emailRouter from "./routes/email.js";
 import devisRouter from "./routes/devis.js";
 import devisSettingsRouter from "./routes/devisSettings.js";
+import estimateRouter from "./routes/estimate.js";
 import testRouter from "./routes/test.routes.js";
 import { tenantMiddleware, jwtOnly, type AuthRequest } from "./middleware/tenant.js";
 import { storage } from "@whatsdash/database";
@@ -74,6 +75,9 @@ if (process.env.E2E_MODE === "true") {
 
 // ── WhatsApp Worker webhook (no tenantMiddleware — uses x-worker-secret) ───────
 app.use("/api/worker", workerRouter);
+
+// ── Public: Pricing engine ─────────────────────────────────────────────────────
+app.use("/api/estimate", estimateRouter);
 
 // ── Health check ───────────────────────────────────────────────────────────────
 app.get("/api/health", (_req, res) => res.json({ status: "ok", ts: new Date().toISOString() }));

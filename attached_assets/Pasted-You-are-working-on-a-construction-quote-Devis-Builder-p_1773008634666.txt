@@ -1,0 +1,51 @@
+You are working on a construction quote (“Devis Builder”) project. I will paste 3 JavaScript config files as plain text. Your job is to integrate them into the codebase correctly and make the project run, WITHOUT breaking existing working code.
+
+ABSOLUTE RULES (must follow):
+1) DO NOT rename, transform, or re-case any keys, IDs, or fields anywhere (no camelCase↔snake_case changes, no key rewrites).
+2) Keep the module system consistent with the pasted files. If the pasted configs use CommonJS (module.exports / require), do not convert them to ESM exports/imports. If ESM, keep ESM.
+3) Do not “improve” data or restructure objects. Paste EXACTLY what I provide.
+4) Only add new files or minimal glue code needed to make integration work.
+
+TASKS:
+A) Create/replace these exact paths in the repo with the exact content I paste:
+- apps/api/src/config/countryProfiles.js
+- apps/api/src/config/pricingMatrix.js
+- apps/api/src/config/tradeCatalog.js
+
+B) Ensure the server/backend can import these configs correctly.
+- If codebase expects ESM but configs are CommonJS, add a small adapter wrapper instead of changing the config files.
+- If codebase expects CommonJS, use require().
+
+C) Implement (or fix) a pricing engine utility that uses these configs:
+Create: apps/api/src/utils/pricingEngine.js (or update the existing one if present).
+It must support:
+- Inputs: countryId/countryCode, tradeId/tradeKey, pricePoint (e.g. low|typical|high if present), quantity, cityType (capital|majorCity|midCity|rural), marginPct, vat override optional.
+- Outputs: lines array with per-line calculations, subtotalExclVat, vatRate, vatAmount, totalInclVat, currency.
+- Also compute optional materialQuantityOrdered using wastageFactorPct if present in the pricing config.
+- Also compute duration estimate using timeEstimates (hours per unit) if present, and return totalHours + workingDays (8h/day).
+Important: follow the exact formula style used in the provided construction pricing report:
+lineTotal = quantity * baseRate * cityMultiplier * (1 + marginPct)
+vatAmount = subtotalExclVat * vatRate
+totalInclVat = subtotalExclVat + vatAmount
+
+D) Add a small API endpoint to test the engine quickly:
+- Create route: GET /api/estimate or POST /api/estimate
+- It should accept JSON input with project + lineItems and return pricing engine output.
+
+E) Add a minimal frontend test page/component (only if the project already has frontend):
+- A simple form to pick country, cityType, marginPct, add line items (trade + qty + pricePoint), then show totals.
+- Keep it minimal and do not refactor existing UI.
+
+F) Validation & Safety checks:
+- Validate trade exists in TRADE_CATALOG.
+- Validate country exists in COUNTRY_PROFILES.
+- Validate pricing exists in PRICING_MATRIX for that country & trade & pricePoint (if applicable).
+- If missing, return a clear error message without crashing.
+
+DELIVERABLES:
+1) The 3 config files are placed correctly and unchanged.
+2) pricingEngine works and is testable via an API route.
+3) Project builds/runs without errors.
+4) A short README section explaining how to call the endpoint with an example JSON.
+
+Now I will paste the 3 files. You must confirm each file path you created/updated, then proceed with integration.
