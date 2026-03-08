@@ -420,9 +420,9 @@ export default function Dashboard() {
         {/* ── ROW 3 — ACTIVITY TABLE (8) + SERVICE USAGE + QUICK ACTIONS (4) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-          {/* Recent Conversations — table style, col-span-8 */}
-          <Card className={`lg:col-span-8 ${GLASS}`}>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-0 px-5 pt-4">
+          {/* Recent Conversations — semantic table, col-span-8 */}
+          <Card className={`lg:col-span-8 ${GLASS} overflow-hidden`}>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3 px-5 pt-4 border-b border-white/8">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-100">{t("dashboard.recentActivity")}</CardTitle>
                 <p className="text-[11px] text-slate-500 mt-0.5">{t("dashboard.recentConversations")}</p>
@@ -433,14 +433,6 @@ export default function Dashboard() {
                 </Button>
               </Link>
             </CardHeader>
-
-            {/* Table header */}
-            <div className="grid grid-cols-[1fr_2fr_auto_auto] gap-2 px-5 py-2 mt-1 border-b border-white/8">
-              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("dashboard.tableColUser")}</span>
-              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("dashboard.tableColLastMsg")}</span>
-              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("dashboard.tableColTime")}</span>
-              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("dashboard.tableColSender")}</span>
-            </div>
 
             <CardContent className="p-0">
               {convsLoading ? (
@@ -459,88 +451,108 @@ export default function Dashboard() {
                   </Button>
                 </div>
               ) : (
-                <div className="pb-2">
-                  {feedConvs.map((c) => {
-                    const isBot = c.lastMessage?.sender === "BOT";
-                    return (
-                      <Link key={c.id} to={`/conversations?id=${c.id}`}>
-                        <div
-                          className="grid grid-cols-[1fr_2fr_auto_auto] gap-2 items-center px-5 py-2.5 hover:bg-white/5 border-b border-white/4 transition-colors cursor-pointer"
-                          data-testid={`conv-feed-${c.id}`}
-                        >
-                          {/* Customer */}
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 border ${isBot ? "bg-teal-500/10 border-teal-500/15" : "bg-slate-700/40 border-white/8"}`}>
-                              {isBot ? <Bot className="w-3 h-3 text-teal-400" /> : <User className="w-3 h-3 text-slate-400" />}
-                            </div>
-                            <span className="text-xs font-semibold text-slate-200 truncate">{c.customer.name ?? c.customer.phone}</span>
-                          </div>
-                          {/* Message preview */}
-                          <span className="text-[11px] text-slate-500 truncate">
-                            {c.lastMessage?.content ?? "—"}
-                          </span>
-                          {/* Time */}
-                          <span className="text-[10px] text-slate-600 tabular-nums whitespace-nowrap">
-                            {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: true }) : "—"}
-                          </span>
-                          {/* Type badge */}
-                          <Badge className={`text-[9px] px-1.5 h-4 border-0 font-bold ${isBot ? "bg-teal-500/15 text-teal-400" : "bg-white/8 text-slate-400"}`}>
-                            {isBot ? "AI" : t("dashboard.tableColSenderUser")}
-                          </Badge>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
+                <table className="w-full text-start border-collapse">
+                  <thead className="bg-slate-900/80 border-b border-white/8">
+                    <tr>
+                      <th className="px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 text-start">{t("dashboard.tableColUser")}</th>
+                      <th className="px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 text-start">{t("dashboard.tableColSender")}</th>
+                      <th className="px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 text-start hidden md:table-cell">{t("dashboard.tableColLastMsg")}</th>
+                      <th className="px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 text-start">{t("dashboard.tableColTime")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.04]">
+                    {feedConvs.map((c) => {
+                      const isBot = c.lastMessage?.sender === "BOT";
+                      return (
+                        <tr key={c.id} className="hover:bg-white/5 transition-colors cursor-pointer" data-testid={`conv-feed-${c.id}`}>
+                          <td className="px-5 py-2.5">
+                            <Link to={`/conversations?id=${c.id}`} className="flex items-center gap-2 min-w-0">
+                              <div className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 border ${isBot ? "bg-teal-500/10 border-teal-500/15" : "bg-slate-700/40 border-white/8"}`}>
+                                {isBot ? <Bot className="w-3 h-3 text-teal-400" /> : <User className="w-3 h-3 text-slate-400" />}
+                              </div>
+                              <span className="text-xs font-semibold text-slate-200 truncate max-w-32">{c.customer.name ?? c.customer.phone}</span>
+                            </Link>
+                          </td>
+                          <td className="px-5 py-2.5">
+                            <Badge className={`text-[9px] px-1.5 h-4 border-0 font-bold ${isBot ? "bg-teal-500/15 text-teal-400" : "bg-white/8 text-slate-400"}`}>
+                              {isBot ? "AI" : t("dashboard.tableColSenderUser")}
+                            </Badge>
+                          </td>
+                          <td className="px-5 py-2.5 hidden md:table-cell max-w-xs">
+                            <span className="text-[11px] text-slate-500 truncate block">{c.lastMessage?.content ?? "—"}</span>
+                          </td>
+                          <td className="px-5 py-2.5 whitespace-nowrap">
+                            <span className="text-[10px] text-slate-600 tabular-nums">
+                              {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: true }) : "—"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               )}
             </CardContent>
           </Card>
 
-          {/* Service Usage + Quick Actions — col-span-4 */}
-          <Card className={`lg:col-span-4 ${GLASS} flex flex-col`}>
-            <CardHeader className="pb-2 px-5 pt-4">
-              <CardTitle className="text-sm font-semibold text-slate-100">{t("dashboard.serviceUsage")}</CardTitle>
-              <p className="text-[11px] text-slate-500 mt-0.5">{t("dashboard.serviceUsageDesc")}</p>
-            </CardHeader>
-            <CardContent className="px-5 pb-4 flex-1 flex flex-col">
-              {/* Usage bars */}
-              {metricsLoading ? (
-                <div className="space-y-3 mb-4">
-                  {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-8 w-full bg-white/5 rounded-lg" />)}
-                </div>
-              ) : (
-                <div className="space-y-3 mb-4">
-                  {serviceStats.map((s) => (
-                    <div key={s.labelKey}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-[11px] text-slate-400 font-medium">{t(s.labelKey)}</span>
-                        <span className="text-[11px] font-bold text-slate-200 tabular-nums">{fmt(s.value)}</span>
-                      </div>
-                      <Progress value={s.pct} className={`h-1.5 bg-white/5 ${SVC_PROGRESS_CLS[s.color] ?? "[&>div]:bg-teal-500"}`} />
-                    </div>
-                  ))}
-                </div>
-              )}
+          {/* Service Usage card + Quick Actions card — col-span-4, two stacked cards */}
+          <div className="lg:col-span-4 flex flex-col gap-5">
 
-              {/* Quick Actions */}
-              <div className="border-t border-white/8 pt-3 mt-auto">
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 mb-2">{t("dashboard.quickActions")}</p>
+            {/* Card 1 — Service Usage bars */}
+            <Card className={GLASS}>
+              <CardHeader className="pb-2 px-5 pt-4">
+                <CardTitle className="text-sm font-semibold text-slate-100">{t("dashboard.serviceUsage")}</CardTitle>
+                <p className="text-[11px] text-slate-500 mt-0.5">{t("dashboard.serviceUsageDesc")}</p>
+              </CardHeader>
+              <CardContent className="px-5 pb-5">
+                {metricsLoading ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-8 w-full bg-white/5 rounded-lg" />)}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {serviceStats.map((s) => (
+                      <div key={s.labelKey}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[11px] text-slate-400 font-medium">{t(s.labelKey)}</span>
+                          <span className="text-[11px] font-bold text-slate-200 tabular-nums">{fmt(s.value)}</span>
+                        </div>
+                        <Progress value={s.pct} className={`h-1.5 bg-white/5 ${SVC_PROGRESS_CLS[s.color] ?? "[&>div]:bg-teal-500"}`} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Card 2 — Quick Actions + token bar */}
+            <Card className={GLASS}>
+              <CardHeader className="pb-2 px-5 pt-4">
+                <CardTitle className="text-sm font-semibold text-slate-100">{t("dashboard.quickActions")}</CardTitle>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {t("dashboard.estimatedRevenue")}:{" "}
+                  <span className="text-slate-300 font-semibold">
+                    {metricsLoading ? "…" : `${kpis?.currency ?? "EUR"} ${kpis?.estimatedCost ?? "0.00"}`}
+                  </span>
+                </p>
+              </CardHeader>
+              <CardContent className="px-4 pb-4">
                 <div className="space-y-1.5">
                   {QUICK_ACTIONS.map((action) => (
                     <Button key={action.url} variant="ghost"
-                      className="w-full flex items-center justify-start h-8 gap-2.5 px-2 border border-white/8 hover:border-teal-500/30 hover:bg-teal-500/8 rounded-xl transition-all duration-200"
+                      className="w-full flex items-center justify-start h-9 gap-2.5 px-3 border border-white/8 hover:border-teal-500/30 hover:bg-teal-500/8 rounded-xl transition-all duration-200"
                       onClick={() => navigate(action.url)}
                       data-testid={`quick-action-${action.url.replace("/", "")}`}>
-                      <action.icon className="w-3 h-3 text-teal-400 flex-shrink-0" />
+                      <div className="w-5 h-5 rounded-lg bg-teal-500/10 border border-teal-500/15 flex items-center justify-center flex-shrink-0">
+                        <action.icon className="w-3 h-3 text-teal-400" />
+                      </div>
                       <span className="text-[11px] font-medium text-slate-300 truncate">{t(action.labelKey)}</span>
                       <ArrowRight className="w-3 h-3 text-slate-600 ms-auto flex-shrink-0" />
                     </Button>
                   ))}
                 </div>
-
-                {/* Token mini-bar */}
-                <div className="mt-3 pt-3 border-t border-white/8">
-                  <div className="flex items-center justify-between mb-1">
+                <div className="mt-4 pt-3 border-t border-white/8">
+                  <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[11px] text-slate-500 flex items-center gap-1">
                       <Zap className="w-3 h-3 text-teal-400" />
                       {t("dashboard.tokensRemaining")}
@@ -549,12 +561,13 @@ export default function Dashboard() {
                       {fmt(kpis?.tokensRemaining ?? 0)}
                     </span>
                   </div>
-                  <Progress value={tokenPct} className={`h-1 ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-teal-500"}`} />
+                  <Progress value={tokenPct} className={`h-1.5 ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-teal-500"}`} />
                   <p className="text-[10px] text-slate-600 mt-1 tabular-nums">{tokenPct}% {t("dashboard.ofLimit")}</p>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+
+          </div>
 
         </div>
       </div>
