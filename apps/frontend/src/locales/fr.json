@@ -262,7 +262,8 @@
     "error": "Une erreur s'est produite",
     "coming_soon": "Bientôt disponible",
     "new": "Nouveau",
-    "beta": "Bêta"
+    "beta": "Bêta",
+    "noResults": "Aucun résultat ne correspond à votre recherche."
   },
   "lang": {
     "en": "Anglais",
@@ -292,7 +293,19 @@
       "thinking": "Réflexion en cours…",
       "patchNotice": "Devis mis à jour — totaux recalculés côté serveur.",
       "errorParse": "L'IA a renvoyé une réponse inattendue. Veuillez réessayer.",
-      "send": "Envoyer"
+      "send": "Envoyer",
+      "search_placeholder": "Rechercher dans les messages…",
+      "regenerate_pdf": "Re-télécharger le PDF",
+      "download_pdf": "Télécharger le PDF",
+      "close": "Fermer l'assistant",
+      "totals_server_badge": "Totaux recalculés côté serveur"
+    },
+    "downloads": {
+      "title": "Téléchargements de Devis",
+      "subtitle": "Téléchargez et gérez vos devis. Ouvrez l'assistant IA pour affiner n'importe quel devis.",
+      "empty_title": "Aucun devis pour le moment",
+      "empty_subtitle": "Générez votre premier devis de construction alimenté par l'IA en quelques secondes.",
+      "empty_cta": "Créer votre premier devis"
     }
   },
   "landing": {
@@ -363,14 +376,38 @@
     "services": {
       "title": "Tous Vos Services SaaS, Une Seule Plateforme",
       "subtitle": "Découvrez l'écosystème complet conçu pour les PME modernes en Europe et au Maroc.",
-      "whatsapp": { "title": "WhatsApp", "desc": "Connectez des sessions et gérez toutes les conversations depuis une boîte de réception unifiée." },
-      "automation": { "title": "Automatisation", "desc": "Créez des flux de réponse automatique intelligents qui résolvent les problèmes sans intervention humaine." },
-      "devis_builder": { "title": "Générateur de Devis", "desc": "Génération de devis PDF par IA avec prise en charge multi-corps de métiers et TVA." },
-      "devis_downloads": { "title": "Téléchargements Devis", "desc": "Téléchargez, partagez et archivez chaque devis généré en un clic." },
-      "ai_test": { "title": "Test IA", "desc": "Simulez et affinez les réponses des agents IA avant le lancement avec les clients." },
-      "agents_ai": { "title": "Agents IA", "desc": "Configurez des flux multi-étapes qui qualifient et acheminent les prospects automatiquement." },
-      "email_marketing": { "title": "Email Marketing", "desc": "Envoyez des campagnes segmentées avec suivi du taux d'ouverture et gestion de modèles." },
-      "dashboard_billing": { "title": "Tableau de Bord & Facturation", "desc": "Registre de tokens, journaux d'utilisation et facturation transparente pour chaque interaction IA." }
+      "whatsapp": {
+        "title": "WhatsApp",
+        "desc": "Connectez des sessions et gérez toutes les conversations depuis une boîte de réception unifiée."
+      },
+      "automation": {
+        "title": "Automatisation",
+        "desc": "Créez des flux de réponse automatique intelligents qui résolvent les problèmes sans intervention humaine."
+      },
+      "devis_builder": {
+        "title": "Générateur de Devis",
+        "desc": "Génération de devis PDF par IA avec prise en charge multi-corps de métiers et TVA."
+      },
+      "devis_downloads": {
+        "title": "Téléchargements Devis",
+        "desc": "Téléchargez, partagez et archivez chaque devis généré en un clic."
+      },
+      "ai_test": {
+        "title": "Test IA",
+        "desc": "Simulez et affinez les réponses des agents IA avant le lancement avec les clients."
+      },
+      "agents_ai": {
+        "title": "Agents IA",
+        "desc": "Configurez des flux multi-étapes qui qualifient et acheminent les prospects automatiquement."
+      },
+      "email_marketing": {
+        "title": "Email Marketing",
+        "desc": "Envoyez des campagnes segmentées avec suivi du taux d'ouverture et gestion de modèles."
+      },
+      "dashboard_billing": {
+        "title": "Tableau de Bord & Facturation",
+        "desc": "Registre de tokens, journaux d'utilisation et facturation transparente pour chaque interaction IA."
+      }
     },
     "footer": {
       "rights": "Tous droits réservés."

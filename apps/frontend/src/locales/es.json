@@ -262,7 +262,8 @@
     "error": "Algo salió mal",
     "coming_soon": "Próximamente",
     "new": "Nuevo",
-    "beta": "Beta"
+    "beta": "Beta",
+    "noResults": "Ningún resultado coincide con su búsqueda."
   },
   "lang": {
     "en": "Inglés",
@@ -292,7 +293,19 @@
       "thinking": "Pensando…",
       "patchNotice": "Presupuesto actualizado — totales recalculados en el servidor.",
       "errorParse": "La IA devolvió una respuesta inesperada. Inténtelo de nuevo.",
-      "send": "Enviar"
+      "send": "Enviar",
+      "search_placeholder": "Buscar mensajes…",
+      "regenerate_pdf": "Volver a descargar PDF",
+      "download_pdf": "Descargar PDF",
+      "close": "Cerrar asistente",
+      "totals_server_badge": "Totales recalculados en el servidor"
+    },
+    "downloads": {
+      "title": "Descargas de Presupuestos",
+      "subtitle": "Descargue y gestione sus presupuestos. Abra el asistente IA para perfeccionar cualquier presupuesto.",
+      "empty_title": "Aún no hay presupuestos",
+      "empty_subtitle": "Genere su primer presupuesto de construcción con IA en segundos.",
+      "empty_cta": "Crear su primer presupuesto"
     }
   },
   "landing": {
@@ -363,14 +376,38 @@
     "services": {
       "title": "Todos Tus Servicios SaaS, Una Sola Plataforma",
       "subtitle": "Descubre el ecosistema completo diseñado para PYMEs modernas en Europa y Marruecos.",
-      "whatsapp": { "title": "WhatsApp", "desc": "Conecta sesiones y gestiona todas las conversaciones desde una bandeja de entrada unificada." },
-      "automation": { "title": "Automatización", "desc": "Crea flujos de respuesta automática inteligentes que resuelven problemas sin intervención humana." },
-      "devis_builder": { "title": "Generador de Devis", "desc": "Generación de presupuestos PDF con IA con soporte multi-oficio e IVA." },
-      "devis_downloads": { "title": "Descargas de Devis", "desc": "Descarga, comparte y archiva cada presupuesto generado con un clic." },
-      "ai_test": { "title": "Test IA", "desc": "Simula y ajusta las respuestas de los agentes IA antes de lanzarlos con clientes." },
-      "agents_ai": { "title": "Agentes IA", "desc": "Configura flujos de varios pasos que califican y enrutan leads automáticamente." },
-      "email_marketing": { "title": "Email Marketing", "desc": "Envía campañas segmentadas con seguimiento de tasa de apertura y gestión de plantillas." },
-      "dashboard_billing": { "title": "Panel y Facturación", "desc": "Registro de tokens, registros de uso y facturación transparente para cada interacción IA." }
+      "whatsapp": {
+        "title": "WhatsApp",
+        "desc": "Conecta sesiones y gestiona todas las conversaciones desde una bandeja de entrada unificada."
+      },
+      "automation": {
+        "title": "Automatización",
+        "desc": "Crea flujos de respuesta automática inteligentes que resuelven problemas sin intervención humana."
+      },
+      "devis_builder": {
+        "title": "Generador de Devis",
+        "desc": "Generación de presupuestos PDF con IA con soporte multi-oficio e IVA."
+      },
+      "devis_downloads": {
+        "title": "Descargas de Devis",
+        "desc": "Descarga, comparte y archiva cada presupuesto generado con un clic."
+      },
+      "ai_test": {
+        "title": "Test IA",
+        "desc": "Simula y ajusta las respuestas de los agentes IA antes de lanzarlos con clientes."
+      },
+      "agents_ai": {
+        "title": "Agentes IA",
+        "desc": "Configura flujos de varios pasos que califican y enrutan leads automáticamente."
+      },
+      "email_marketing": {
+        "title": "Email Marketing",
+        "desc": "Envía campañas segmentadas con seguimiento de tasa de apertura y gestión de plantillas."
+      },
+      "dashboard_billing": {
+        "title": "Panel y Facturación",
+        "desc": "Registro de tokens, registros de uso y facturación transparente para cada interacción IA."
+      }
     },
     "footer": {
       "rights": "Todos los derechos reservados."

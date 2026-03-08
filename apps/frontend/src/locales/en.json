@@ -262,7 +262,8 @@
     "error": "Something went wrong",
     "coming_soon": "Coming Soon",
     "new": "New",
-    "beta": "Beta"
+    "beta": "Beta",
+    "noResults": "No results match your search."
   },
   "lang": {
     "en": "English",
@@ -292,7 +293,19 @@
       "thinking": "Thinking…",
       "patchNotice": "Estimate updated — totals recalculated server-side.",
       "errorParse": "AI returned an unexpected response. Please try again.",
-      "send": "Send"
+      "send": "Send",
+      "search_placeholder": "Search messages…",
+      "regenerate_pdf": "Download PDF again",
+      "download_pdf": "Download PDF",
+      "close": "Close assistant",
+      "totals_server_badge": "Totals recalculated server-side"
+    },
+    "downloads": {
+      "title": "Estimate Downloads",
+      "subtitle": "Download and manage your estimates. Open the AI assistant to refine any estimate.",
+      "empty_title": "No estimates yet",
+      "empty_subtitle": "Generate your first AI-powered construction estimate in seconds.",
+      "empty_cta": "Create your first estimate"
     }
   },
   "landing": {
@@ -363,14 +376,38 @@
     "services": {
       "title": "All Your SaaS Services, One Platform",
       "subtitle": "Discover the full ecosystem built for modern SMBs in Europe and Morocco.",
-      "whatsapp": { "title": "WhatsApp", "desc": "Connect sessions and manage all conversations from a unified inbox." },
-      "automation": { "title": "Automation", "desc": "Build intelligent auto-reply flows that resolve issues without human input." },
-      "devis_builder": { "title": "Devis Builder", "desc": "AI-powered PDF estimate generation with multi-trade support and VAT." },
-      "devis_downloads": { "title": "Devis Downloads", "desc": "Download, share, and archive every generated estimate in one click." },
-      "ai_test": { "title": "AI Test", "desc": "Simulate and tune AI agent responses before going live with customers." },
-      "agents_ai": { "title": "AI Agents", "desc": "Configure multi-step flows that qualify and route leads automatically." },
-      "email_marketing": { "title": "Email Marketing", "desc": "Send segmented campaigns with open-rate tracking and template management." },
-      "dashboard_billing": { "title": "Dashboard & Billing", "desc": "Token ledger, usage logs, and transparent billing for every AI interaction." }
+      "whatsapp": {
+        "title": "WhatsApp",
+        "desc": "Connect sessions and manage all conversations from a unified inbox."
+      },
+      "automation": {
+        "title": "Automation",
+        "desc": "Build intelligent auto-reply flows that resolve issues without human input."
+      },
+      "devis_builder": {
+        "title": "Devis Builder",
+        "desc": "AI-powered PDF estimate generation with multi-trade support and VAT."
+      },
+      "devis_downloads": {
+        "title": "Devis Downloads",
+        "desc": "Download, share, and archive every generated estimate in one click."
+      },
+      "ai_test": {
+        "title": "AI Test",
+        "desc": "Simulate and tune AI agent responses before going live with customers."
+      },
+      "agents_ai": {
+        "title": "AI Agents",
+        "desc": "Configure multi-step flows that qualify and route leads automatically."
+      },
+      "email_marketing": {
+        "title": "Email Marketing",
+        "desc": "Send segmented campaigns with open-rate tracking and template management."
+      },
+      "dashboard_billing": {
+        "title": "Dashboard & Billing",
+        "desc": "Token ledger, usage logs, and transparent billing for every AI interaction."
+      }
     },
     "footer": {
       "rights": "All rights reserved."
