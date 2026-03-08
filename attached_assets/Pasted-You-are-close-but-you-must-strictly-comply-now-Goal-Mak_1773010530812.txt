@@ -1,0 +1,64 @@
+You are close, but you must strictly comply now.
+
+Goal:
+Make the project use ONLY the 3 provided config files (countryProfiles.js, pricingMatrix.js, tradeCatalog.js) and wire a clean pricing engine + API + minimal frontend page, WITHOUT changing any data inside those 3 files.
+
+Hard rules (non-negotiable):
+1) Keep Morocco (MA) and Switzerland (CH). They MUST remain if they exist in my provided files.
+2) Do NOT add, remove, or edit ANY country/trade/tier/price values inside the 3 config files. Do NOT generate or extend any matrix. No new countries, no new trades.
+3) Do NOT change ANY key names or casing (example: installedUnitPriceLocal must stay exactly installedUnitPriceLocal).
+4) The 3 files must live EXACTLY at:
+   - apps/api/src/config/countryProfiles.js
+   - apps/api/src/config/pricingMatrix.js
+   - apps/api/src/config/tradeCatalog.js
+5) Do NOT create config/data/ or any duplicate copies of the same data.
+6) Do NOT use vm.runInNewContext. Use Node’s normal interop.
+
+Project reality:
+- The API codebase is ESM TypeScript ("type":"module").
+- The 3 config files are CommonJS (.js with module.exports).
+Required import approach:
+- Use createRequire(import.meta.url) inside the TypeScript engine file to require the CJS configs.
+- If tsx/alias resolution ever tries to redirect .js → .ts, fix via explicit relative paths and ensure there are NO .ts shadow files with the same base name in the same folder.
+
+Implementation tasks:
+A) Ensure the 3 config files exist at the exact paths above and are unchanged byte-for-byte.
+B) Remove any extra datasets you previously added (generated matrix, extra trades list, extra countries not in the provided files). Keep only what comes from the 3 configs.
+C) Implement apps/api/src/utils/pricingEngine.ts that loads:
+   const { COUNTRY_PROFILES } = require("../config/countryProfiles.js")
+   const { PRICING_MATRIX } = require("../config/pricingMatrix.js")
+   const { TRADE_CATALOG } = require("../config/tradeCatalog.js")
+   using createRequire(import.meta.url)
+D) Make the engine work with the actual structures WITHOUT editing data files:
+   - If COUNTRY_PROFILES is an object keyed by country code: use COUNTRY_PROFILES[countryCode]
+   - If it is an array: create a map in code: Object.fromEntries(COUNTRY_PROFILES.map(c=>[c.countryCode,c]))
+   - Same logic for TRADE_CATALOG if it is array vs object.
+E) Pricing formula must be EXACT:
+   lineTotalExclVat = quantity * baseRate * locationMultiplier * (1 + marginPct)
+   vatAmount        = subtotalExclVat * vatRate
+   totalInclVat     = subtotalExclVat + vatAmount
+Where:
+- baseRate comes from PRICING_MATRIX[countryCode][tradeId][pricePoint].installedUnitPriceLocal (or the correct key existing in the file).
+- locationMultiplier comes from countryProfile.locationMultipliers[cityType] (capital/majorCity/midCity/rural).
+- vatRate comes from countryProfile.vat.standard (or reduced if requested).
+- Apply rounding using countryProfile.roundingRules.currencyRounding.
+F) Add API routes:
+   - POST /api/estimate : body { countryId, cityType, marginPct, lineItems:[{tradeId, quantity, pricePoint, wastageFactorPct?}] }
+   - GET  /api/estimate/catalog : returns countries + trades + tiers/pricePoints available from the 3 configs
+Return shape (POST):
+{ lines: [...], subtotalExclVat, vatRate, vatAmount, totalInclVat, currency, fxRate? }
+
+G) Minimal frontend page /estimate-calc that calls POST /api/estimate and renders results. Keep it simple.
+
+Proof of compliance (must show):
+1) git diff --stat
+2) grep showing MA and CH exist in the configs (they must be present):
+   grep -R "MA" -n apps/api/src/config || true
+   grep -R "CH" -n apps/api/src/config || true
+3) grep proving you did NOT add Morocco/Switzerland anywhere else as duplicates:
+   grep -R "\"MA\"" -n apps/api/src | head
+   grep -R "\"CH\"" -n apps/api/src | head
+4) Confirm there is no vm usage:
+   grep -R "runInNewContext" -n apps/api/src || true
+
+Do the work now and keep the existing good parts. Do not refactor unrelated code.

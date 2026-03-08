@@ -4,8 +4,8 @@ import { storage, db } from "@whatsdash/database";
 import type { DevisItem } from "@whatsdash/database";
 import { sql as rawSql } from "drizzle-orm";
 import { callOpenRouterForTenant } from "../services/aiGateway.js";
-import { COUNTRY_PROFILES } from "../config/countryProfiles.js";
-import { buildAdjustedMatrix, getCityMultiplier, TRADE_BASE_RATES } from "../config/pricingMatrix.js";
+import { COUNTRY_PROFILES } from "../lib/countryProfiles.js";
+import { buildAdjustedMatrix, getCityMultiplier, TRADE_BASE_RATES } from "../config/adjustedMatrix.js";
 import type { AuthRequest } from "../middleware/tenant.js";
 
 const router = Router();

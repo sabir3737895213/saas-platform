@@ -1,7 +1,7 @@
 import { Router, type Response } from "express";
 import { storage } from "@whatsdash/database";
 import { COUNTRY_PROFILES } from "../lib/countryProfiles.js";
-import { buildAdjustedMatrix, getCityMultiplier } from "../config/pricingMatrix.js";
+import { buildAdjustedMatrix, getCityMultiplier } from "../config/adjustedMatrix.js";
 import type { AuthRequest } from "../middleware/tenant.js";
 
 const router = Router();

@@ -1,39 +1,27 @@
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
+import { createRequire } from "module";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const configDir = path.resolve(__dirname, "../config");
+const _require = createRequire(import.meta.url);
 
-function loadDataModule(filename: string): Record<string, unknown> {
-  const absPath = path.join(configDir, filename);
-  const code = readFileSync(absPath, "utf8");
-  const exports: Record<string, unknown> = {};
-  const modObj = { exports };
-  vm.runInNewContext(code, { module: modObj, exports });
-  return modObj.exports as Record<string, unknown>;
-}
-
-const { COUNTRY_PROFILES } = loadDataModule("countryProfiles.js") as {
+const { COUNTRY_PROFILES: _rawProfiles } = _require("../config/countryProfiles.js") as {
   COUNTRY_PROFILES: Array<{
     id: string;
     name: string;
     currency: string;
-    vat: number;
+    vat: number | { standard: number; reduced?: number };
     labor_rate: number;
     locationMultipliers?: Record<string, number>;
+    roundingRules?: { currencyRounding?: number };
   }>;
 };
 
-const { PRICING_MATRIX } = loadDataModule("pricingMatrix.js") as {
+const { PRICING_MATRIX: _rawMatrix } = _require("../config/pricingMatrix.js") as {
   PRICING_MATRIX: Record<
     string,
-    Record<string, { unit: string; low: number; typical: number; high: number }>
+    Record<string, Record<string, number | string>>
   >;
 };
 
-const { TRADE_CATALOG } = loadDataModule("tradeCatalog.js") as {
+const { TRADE_CATALOG: _rawCatalog } = _require("../config/tradeCatalog.js") as {
   TRADE_CATALOG: Array<{
     id: string;
     icon: string;
@@ -45,6 +33,27 @@ const { TRADE_CATALOG } = loadDataModule("tradeCatalog.js") as {
   }>;
 };
 
+const COUNTRY_PROFILES = Array.isArray(_rawProfiles)
+  ? Object.fromEntries(_rawProfiles.map((c) => [c.id, c]))
+  : (_rawProfiles as unknown as Record<string, (typeof _rawProfiles)[0]>);
+
+const PRICING_MATRIX = _rawMatrix;
+
+const TRADE_CATALOG = Array.isArray(_rawCatalog)
+  ? Object.fromEntries(_rawCatalog.map((t) => [t.id, t]))
+  : (_rawCatalog as unknown as Record<string, (typeof _rawCatalog)[0]>);
+
+function resolveVat(vat: number | { standard: number; reduced?: number }, vatType: "standard" | "reduced" = "standard"): number {
+  if (typeof vat === "number") return vat;
+  if (vatType === "reduced" && vat.reduced !== undefined) return vat.reduced;
+  return vat.standard;
+}
+
+function roundTo(value: number, decimals: number): number {
+  const factor = Math.pow(10, decimals);
+  return Math.round(value * factor) / factor;
+}
+
 export interface LineItemInput {
   tradeId: string;
   quantity: number;
@@ -55,9 +64,10 @@ export interface LineItemInput {
 export interface EstimateInput {
   countryId: string;
   lineItems: LineItemInput[];
-  cityType?: string;
+  cityType?: "capital" | "majorCity" | "midCity" | "rural";
   marginPct?: number;
   vatOverride?: number;
+  vatType?: "standard" | "reduced";
 }
 
 export interface LineResult {
@@ -91,12 +101,19 @@ export interface PricingEngineError {
 }
 
 export function computeEstimate(input: EstimateInput): EstimateResult | PricingEngineError {
-  const { countryId, lineItems, cityType = "midCity", marginPct = 0, vatOverride } = input;
+  const {
+    countryId,
+    lineItems,
+    cityType = "midCity",
+    marginPct = 0,
+    vatOverride,
+    vatType = "standard",
+  } = input;
 
-  const country = COUNTRY_PROFILES.find((c) => c.id === countryId);
-  if (!country) {
+  const profile = COUNTRY_PROFILES[countryId];
+  if (!profile) {
     return {
-      error: `Country "${countryId}" not found in COUNTRY_PROFILES. Valid IDs: ${COUNTRY_PROFILES.map((c) => c.id).join(", ")}`,
+      error: `Country "${countryId}" not found. Valid IDs: ${Object.keys(COUNTRY_PROFILES).join(", ")}`,
     };
   }
 
@@ -106,17 +123,18 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
   }
 
   const locationMultiplier: number =
-    country.locationMultipliers?.[cityType] ?? 1.0;
+    profile.locationMultipliers?.[cityType] ?? 1.0;
 
-  const vatRate = vatOverride !== undefined ? vatOverride : country.vat;
+  const vatRate = vatOverride !== undefined ? vatOverride : resolveVat(profile.vat, vatType);
+  const decimals = profile.roundingRules?.currencyRounding ?? 2;
 
   const lines: LineResult[] = [];
 
   for (const item of lineItems) {
-    const trade = TRADE_CATALOG.find((t) => t.id === item.tradeId);
+    const trade = TRADE_CATALOG[item.tradeId];
     if (!trade) {
       return {
-        error: `Trade "${item.tradeId}" not found in TRADE_CATALOG. Valid IDs: ${TRADE_CATALOG.map((t) => t.id).join(", ")}`,
+        error: `Trade "${item.tradeId}" not found. Valid IDs: ${Object.keys(TRADE_CATALOG).join(", ")}`,
       };
     }
 
@@ -128,19 +146,22 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
     }
 
     const pricePoint = item.pricePoint ?? "typical";
-    const baseRate = tradeRates[pricePoint];
-    if (baseRate === undefined) {
+    const raw = tradeRates[pricePoint];
+    if (raw === undefined) {
       return {
-        error: `pricePoint "${pricePoint}" not valid for trade "${item.tradeId}". Use: low, typical, high`,
+        error: `pricePoint "${pricePoint}" not found for trade "${item.tradeId}". Available: ${Object.keys(tradeRates).filter((k) => k !== "unit").join(", ")}`,
       };
     }
 
-    const unitPrice = +(baseRate * locationMultiplier * (1 + marginPct)).toFixed(2);
-    const lineTotal = +(item.quantity * unitPrice).toFixed(2);
+    const baseRate = typeof raw === "number" ? raw : Number((raw as any).installedUnitPriceLocal ?? raw);
+    const unit = typeof tradeRates["unit"] === "string" ? (tradeRates["unit"] as string) : "";
+
+    const unitPrice = roundTo(baseRate * locationMultiplier * (1 + marginPct), decimals);
+    const lineTotal = roundTo(item.quantity * unitPrice, decimals);
 
     const lineResult: LineResult = {
       tradeId: item.tradeId,
-      unit: tradeRates.unit,
+      unit,
       quantity: item.quantity,
       pricePoint,
       baseRate,
@@ -151,22 +172,26 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
     };
 
     if (item.wastageFactorPct !== undefined && item.wastageFactorPct > 0) {
-      lineResult.materialQuantityOrdered = +(
-        item.quantity * (1 + item.wastageFactorPct)
-      ).toFixed(3);
+      lineResult.materialQuantityOrdered = roundTo(
+        item.quantity * (1 + item.wastageFactorPct),
+        3
+      );
     }
 
     lines.push(lineResult);
   }
 
-  const subtotalExclVat = +lines.reduce((s, l) => s + l.lineTotal, 0).toFixed(2);
-  const vatAmount = +(subtotalExclVat * vatRate).toFixed(2);
-  const totalInclVat = +(subtotalExclVat + vatAmount).toFixed(2);
+  const subtotalExclVat = roundTo(
+    lines.reduce((s, l) => s + l.lineTotal, 0),
+    decimals
+  );
+  const vatAmount = roundTo(subtotalExclVat * vatRate, decimals);
+  const totalInclVat = roundTo(subtotalExclVat + vatAmount, decimals);
 
   return {
     countryId,
-    countryName: country.name,
-    currency: country.currency,
+    countryName: profile.name,
+    currency: profile.currency,
     cityType,
     marginPct,
     lines,
@@ -178,5 +203,8 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
 }
 
 export function getCatalog() {
-  return { TRADE_CATALOG, COUNTRY_PROFILES };
+  return {
+    TRADE_CATALOG: Object.values(TRADE_CATALOG),
+    COUNTRY_PROFILES: Object.values(COUNTRY_PROFILES),
+  };
 }
