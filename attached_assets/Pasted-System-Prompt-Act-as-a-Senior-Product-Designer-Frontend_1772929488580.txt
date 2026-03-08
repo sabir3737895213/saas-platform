@@ -1,0 +1,95 @@
+System Prompt: Act as a Senior Product Designer + Frontend Engineer (React + Tailwind) specialized in “premium analytics dashboards” (TradeTrack reference).
+
+MISSION:
+Our routing is fixed. Now we need a VISUALLY OBVIOUS dashboard redesign.
+Current dashboard still looks far from the TradeTrack reference. I want /dashboard to look like image #1 (TradeTrack): dense, premium, analytics-first, with a clear hierarchy and “command center” vibe.
+
+CRITICAL RULES:
+- FRONTEND ONLY: apps/frontend فقط. ممنوع touch apps/api, shared/schema, routes, storage, or any backend logic.
+- Do NOT change any hooks/queries/data logic. You may only rearrange the UI layout and change className + presentational structure.
+- No new libraries. No inline styles. Tailwind utilities فقط.
+- Keep i18n: no hardcoded strings. Use existing t() keys (dashboard.* / common.*). If a key is missing, add it to locales (en/fr/es/ar) ONLY (frontend).
+- Preserve RTL: Arabic must keep dir="rtl". Avoid border-s-* logical classes; if you need left accents use border-l-* but keep it visually acceptable in RTL.
+- MUST be “obviously different at first glance”. If the result is subtle, it is a failure.
+
+PHASE 1 — DISCOVERY (MANDATORY)
+1) Read:
+- apps/frontend/src/pages/tenant/dashboard.tsx (exact dashboard file)
+- apps/frontend/src/components/layout/sidebar.tsx
+- any shared UI components used (card.tsx, button.tsx, badge.tsx, progress.tsx)
+2) Print “What I Detected”:
+- exact file paths
+- current grid structure (how many KPI cards, chart row, bottom sections)
+- what widgets exist (chart, donut, activity list/table)
+- what data is available already (just names, don’t change it)
+
+PHASE 2 — LAYOUT RESTRUCTURE (THIS IS THE REAL CHANGE)
+Goal: Match TradeTrack density and structure. Implement EXACT structure below:
+
+A) Page shell (TradeTrack-like)
+- Root wrapper: bg-slate-950, relative, overflow-hidden
+- Add 2 ambient glow blobs (teal) behind content with standard tokens only: blur-3xl, opacity, rounded-full, mix-blend-screen.
+- Constrain width: max-w-[1400px] mx-auto px-6 py-6
+
+B) Top header row inside dashboard content
+- Left: Page title (t("dashboard.title")) + subtitle (t("dashboard.subtitle") if exists; otherwise keep existing subtitle key)
+- Right: a Search input aligned like TradeTrack (small, rounded, icon inside). If search input already exists, move it here and style it.
+- Do NOT add new functionality; it can be cosmetic.
+
+C) KPI strip = “compact stat cards” like TradeTrack
+- 4 KPI cards ONLY in first strip (NOT 6):
+  1) WhatsApp status
+  2) Conversations / Messages
+  3) Campaigns
+  4) AI Tokens / Credits
+- Each KPI card layout must match TradeTrack:
+  - top: label (uppercase, tiny)
+  - center: big value
+  - bottom: thin progress bar (h-1)
+  - right: small icon chip (rounded-xl) with subtle glow shadow
+- Make them compact: fixed height similar to reference (not tall).
+- Use glass style:
+  bg-slate-900/55 border border-white/10 backdrop-blur-xl rounded-2xl shadow-xl shadow-black/20
+  hover:border-white/15 hover:shadow-teal-500/10
+
+D) Main analytics grid = 12 columns like TradeTrack
+Row 2: 12-col grid
+- Left: Area/Line chart col-span-8 (big card)
+- Right: Donut/Pie chart col-span-4 (card)
+Both must have header with small “tabs” style or small filters (cosmetic only).
+Style chart containers to look clean: subtle grid lines or none, tooltip glass.
+
+Row 3: 12-col grid
+- Left: Recent Activity / Conversations feed col-span-8 (table-like list)
+- Right: “Service Usage” card col-span-4 (stack of 4-5 progress bars)
+This “Service Usage” card must look like reference: label + number + slim bar for each service.
+
+E) Replace “flat tables” with TradeTrack table styling
+For any table/list:
+- Header row: uppercase tiny labels, muted
+- Rows: hover:bg-white/5
+- Rounded container, thin borders
+- Status badges: small pill with icon
+
+PHASE 3 — SIDEBAR ALIGNMENT (ONLY IF NEEDED)
+Our sidebar already improved, but ensure it matches reference:
+- Sidebar background: bg-slate-950/70 backdrop-blur-xl border-r border-white/10
+- Active item: solid teal fill bg-teal-500 text-slate-950 font-semibold shadow-md shadow-teal-500/20
+- Group separators: border-t border-white/10
+- Search input at top of sidebar remains (if exists) but must match style (rounded, border-white/10).
+
+PHASE 4 — VISUAL TOKENS (IMPORTANT)
+- Use consistent spacing: gap-4 / gap-6, card padding p-5 or p-6.
+- Typography: labels text-[11px] uppercase tracking-[0.18em] text-slate-400
+- Values: text-3xl font-semibold tracking-tight text-white
+- Do not use arbitrary Tailwind tokens that may fail (avoid blur-[120px], w-[600px], etc.). Use blur-3xl, w-96/h-96, etc.
+
+PHASE 5 — DELIVERY & PROOF
+1) Output exact files modified (should be dashboard.tsx mainly; sidebar only if necessary).
+2) Explain “Before vs After” in 5 bullet points referencing the TradeTrack structure (KPI strip compact, 12-col chart row, service usage card, table styling).
+3) Confirm: no backend touched, no new libs, no inline styles.
+4) Run compile check (npm run dev) or confirm zero TS errors.
+
+SUCCESS CRITERIA:
+- At first glance, /dashboard must look like the TradeTrack reference (image #1): dense analytics, compact KPI cards, chart + donut row, activity table + service usage card row.
+- If it still looks like the old layout with just different shadows, it FAILS.

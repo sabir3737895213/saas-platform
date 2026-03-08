@@ -14,7 +14,7 @@ import {
 import {
   Smartphone, MessageSquare, Megaphone, Zap, Hammer,
   Bot, User, FlaskConical, Mail, Users, ArrowRight,
-  WifiOff, Wifi, Bell, Search, TrendingUp, TrendingDown,
+  WifiOff, Wifi, Bell, Search, TrendingUp,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
@@ -51,20 +51,22 @@ interface MetricsOverview {
 }
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
-const GLASS      = "rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-xl shadow-xl shadow-black/20 hover:border-white/15 hover:shadow-teal-500/5 transition-all duration-300";
+const GLASS     = "rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-xl shadow-xl shadow-black/20 hover:border-white/15 hover:shadow-teal-500/5 transition-all duration-300";
+const KPI_CARD  = "rounded-2xl border border-white/10 bg-slate-900/55 backdrop-blur-xl shadow-xl shadow-black/20 hover:border-white/15 hover:shadow-teal-500/10 transition-all duration-300";
+
 const DONUT_COLORS      = ["#14b8a6", "#22c55e", "#475569"];
 const DONUT_DOT_CLASSES = ["bg-teal-500", "bg-green-500", "bg-slate-500"];
 
 const SVC_PROGRESS_CLS: Record<string, string> = {
-  "bg-teal-500":   "[&>div]:bg-teal-500",
-  "bg-blue-500":   "[&>div]:bg-blue-500",
-  "bg-violet-500": "[&>div]:bg-violet-500",
-  "bg-amber-500":  "[&>div]:bg-amber-500",
-  "bg-emerald-500":"[&>div]:bg-emerald-500",
+  "bg-teal-500":    "[&>div]:bg-teal-500",
+  "bg-blue-500":    "[&>div]:bg-blue-500",
+  "bg-violet-500":  "[&>div]:bg-violet-500",
+  "bg-amber-500":   "[&>div]:bg-amber-500",
+  "bg-emerald-500": "[&>div]:bg-emerald-500",
 };
 
 const QUICK_ACTIONS = [
-  { labelKey: "dashboard.connectWhatsApp", url: "/whatsapp",     icon: Smartphone },
+  { labelKey: "dashboard.connectWhatsApp", url: "/whatsapp",      icon: Smartphone },
   { labelKey: "dashboard.createDevis",     url: "/devis-builder", icon: Hammer },
   { labelKey: "dashboard.aiTest",          url: "/ai-test",       icon: FlaskConical },
   { labelKey: "dashboard.emailCampaign",   url: "/email",         icon: Mail },
@@ -81,11 +83,17 @@ function fmt(n: number): string {
 // ── Sub-components ────────────────────────────────────────────────────────────
 function KpiSkeleton() {
   return (
-    <Card className={GLASS}>
-      <CardContent className="p-4 space-y-2">
-        <Skeleton className="h-2.5 w-16 bg-white/8" />
-        <Skeleton className="h-8 w-24 bg-white/8" />
-        <Skeleton className="h-1.5 w-full bg-white/8" />
+    <Card className={KPI_CARD}>
+      <CardContent className="p-5 space-y-3">
+        <div className="flex items-start justify-between">
+          <Skeleton className="h-2.5 w-20 bg-white/8" />
+          <Skeleton className="h-8 w-8 rounded-xl bg-white/8" />
+        </div>
+        <Skeleton className="h-9 w-28 bg-white/8" />
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-1 flex-1 bg-white/8" />
+          <Skeleton className="h-3 w-7 bg-white/8" />
+        </div>
       </CardContent>
     </Card>
   );
@@ -112,11 +120,11 @@ function DonutTooltip({ active, payload }: any) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function Dashboard() {
-  const { t }      = useTranslation();
-  const navigate   = useNavigate();
+  const { t }    = useTranslation();
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
-  const { data: tenant }                                = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
+  const { data: tenant }                               = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
   const { data: session,  isLoading: sessionLoading }  = useQuery<WhatsAppSession | null>({ queryKey: ["/api/tenant/session"] });
   const { data: metrics,  isLoading: metricsLoading }  = useQuery<MetricsOverview>({ queryKey: ["/api/tenant/metrics/overview"] });
   const { data: convs,    isLoading: convsLoading }    = useQuery<ConvItem[]>({ queryKey: ["/api/tenant/conversations"] });
@@ -127,7 +135,6 @@ export default function Dashboard() {
   const waPhone     = (session as any)?.phone ?? null;
   const tokenPct    = kpis?.tokenLimitPct ?? 0;
 
-  // Activity chart
   const activityData = useMemo(() => {
     if (metrics?.charts.activity7d?.length) return metrics.charts.activity7d;
     const days: { label: string; date: string; value: number }[] = [];
@@ -143,7 +150,6 @@ export default function Dashboard() {
     return days;
   }, [metrics, convs]);
 
-  // Campaign donut (translated names)
   const donutData = useMemo(() => {
     const map: Record<string, string> = { Running: t("dashboard.running"), Completed: t("dashboard.completed"), Other: t("dashboard.draft") };
     return (metrics?.charts.campaignBreakdown ?? [])
@@ -151,7 +157,6 @@ export default function Dashboard() {
       .filter((d) => d.value > 0);
   }, [metrics, t]);
 
-  // Filtered conversation feed (10 items)
   const feedConvs = useMemo(() => {
     const q = search.trim().toLowerCase();
     const source = convs ?? [];
@@ -161,7 +166,6 @@ export default function Dashboard() {
     return filtered.slice(0, 10);
   }, [convs, search]);
 
-  // Service usage bars (normalised)
   const serviceStats = useMemo(() => {
     const rows = [
       { labelKey: "dashboard.kpis.whatsappProfiles", value: kpis?.activeConversations ?? 0, color: "bg-teal-500" },
@@ -173,6 +177,11 @@ export default function Dashboard() {
     const max = Math.max(...rows.map((r) => r.value), 1);
     return rows.map((r) => ({ ...r, pct: Math.round((r.value / max) * 100) }));
   }, [kpis]);
+
+  const runningCampaigns = metrics?.charts.campaignBreakdown.find((b) => b.name === "Running")?.value ?? 0;
+  const campaignPct = kpis?.totalCampaigns
+    ? Math.min(Math.round((runningCampaigns / kpis.totalCampaigns) * 100), 100)
+    : 0;
 
   return (
     <div className="relative overflow-auto h-full bg-slate-950">
@@ -216,153 +225,117 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* ── ROW 1 — 6 KPI CARDS ─────────────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+        {/* ── ROW 1 — 4 KPI CARDS (TradeTrack compact strip) ──────────── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
 
           {/* 1 — WhatsApp */}
           {sessionLoading ? <KpiSkeleton /> : (
-            <Card className={GLASS} data-testid="kpi-whatsapp">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("dashboard.kpis.whatsappProfiles")}</p>
-                  {isConnected ? <TrendingUp className="w-3.5 h-3.5 text-emerald-400" /> : <TrendingDown className="w-3.5 h-3.5 text-slate-600" />}
+            <Card className={KPI_CARD} data-testid="kpi-whatsapp">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                    {t("dashboard.kpis.whatsappProfiles")}
+                  </p>
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg ${isConnected ? "bg-emerald-500/15 shadow-emerald-500/20" : "bg-slate-700/40 shadow-black/20"}`}>
+                    {isConnected
+                      ? <Wifi className="w-4 h-4 text-emerald-400" />
+                      : <WifiOff className="w-4 h-4 text-slate-500" />}
+                  </div>
                 </div>
-                <p className={`text-2xl font-bold tabular-nums truncate mb-2 ${isConnected ? "text-emerald-400" : "text-slate-500"}`}>
+                <p className={`text-3xl font-semibold tracking-tight mb-3 truncate ${isConnected ? "text-emerald-400" : "text-slate-500"}`}>
                   {waPhone ?? "—"}
                 </p>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
                   <Progress value={isConnected ? 100 : 0} className="h-1 flex-1 [&>div]:bg-emerald-500" />
-                  <span className="text-[10px] font-bold text-slate-500 tabular-nums w-8 text-end">
+                  <span className="text-[11px] font-bold text-slate-500 tabular-nums w-8 text-end">
                     {isConnected ? "ON" : "OFF"}
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-600 mt-1.5">
-                  {isConnected ? t("dashboard.connected") : t("dashboard.disconnected")}
-                </p>
               </CardContent>
             </Card>
           )}
 
           {/* 2 — Conversations */}
           {metricsLoading ? <KpiSkeleton /> : (
-            <Card className={GLASS} data-testid="kpi-conversations">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("dashboard.metrics.conversations")}</p>
-                  <TrendingUp className="w-3.5 h-3.5 text-blue-400" />
+            <Card className={KPI_CARD} data-testid="kpi-conversations">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                    {t("dashboard.metrics.conversations")}
+                  </p>
+                  <div className="w-8 h-8 rounded-xl bg-blue-500/15 flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-500/20">
+                    <MessageSquare className="w-4 h-4 text-blue-400" />
+                  </div>
                 </div>
-                <p className="text-2xl font-bold tabular-nums text-blue-400 mb-2">{fmt(kpis?.activeConversations ?? 0)}</p>
-                <div className="flex items-center justify-between gap-2">
+                <p className="text-3xl font-semibold tracking-tight text-blue-400 mb-3">
+                  {fmt(kpis?.activeConversations ?? 0)}
+                </p>
+                <div className="flex items-center gap-2">
                   <Progress value={Math.min(((kpis?.activeConversations ?? 0) / 100) * 100, 100)} className="h-1 flex-1 [&>div]:bg-blue-500" />
-                  <span className="text-[10px] font-bold text-blue-400 tabular-nums w-8 text-end">
+                  <span className="text-[11px] font-bold text-blue-400 tabular-nums w-8 text-end">
                     {Math.min(kpis?.activeConversations ?? 0, 100)}%
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-600 mt-1.5">{fmt(kpis?.messagesUsed ?? 0)} {t("dashboard.messages")}</p>
               </CardContent>
             </Card>
           )}
 
           {/* 3 — Campaigns */}
           {metricsLoading ? <KpiSkeleton /> : (
-            <Card className={GLASS} data-testid="kpi-campaigns">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("dashboard.metrics.campaigns")}</p>
-                  <Megaphone className="w-3.5 h-3.5 text-violet-400" />
+            <Card className={KPI_CARD} data-testid="kpi-campaigns">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                    {t("dashboard.metrics.campaigns")}
+                  </p>
+                  <div className="w-8 h-8 rounded-xl bg-violet-500/15 flex items-center justify-center flex-shrink-0 shadow-lg shadow-violet-500/20">
+                    <Megaphone className="w-4 h-4 text-violet-400" />
+                  </div>
                 </div>
-                <p className="text-2xl font-bold tabular-nums text-violet-400 mb-2">{fmt(kpis?.totalCampaigns ?? 0)}</p>
-                <div className="flex items-center justify-between gap-2">
-                  <Progress
-                    value={kpis?.totalCampaigns
-                      ? Math.min(((metrics?.charts.campaignBreakdown.find(b => b.name === "Running")?.value ?? 0) / kpis.totalCampaigns) * 100, 100)
-                      : 0}
-                    className="h-1 flex-1 [&>div]:bg-violet-500"
-                  />
-                  <span className="text-[10px] font-bold text-violet-400 tabular-nums w-8 text-end">
-                    {metrics?.charts.campaignBreakdown.find(b => b.name === "Running")?.value ?? 0}
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-600 mt-1.5">{t("dashboard.running")}</p>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* 4 — Devis count */}
-          {metricsLoading ? <KpiSkeleton /> : (
-            <Card className={GLASS} data-testid="kpi-devis-count">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("dashboard.kpis.devisThisMonth")}</p>
-                  <Hammer className="w-3.5 h-3.5 text-amber-400" />
-                </div>
-                <p className="text-2xl font-bold tabular-nums text-amber-400 mb-2">{fmt(kpis?.devisThisMonth ?? 0)}</p>
-                <div className="flex items-center justify-between gap-2">
-                  <Progress
-                    value={kpis?.devisTotal ? Math.min((kpis.devisThisMonth / kpis.devisTotal) * 100, 100) : 0}
-                    className="h-1 flex-1 [&>div]:bg-amber-500"
-                  />
-                  <span className="text-[10px] font-bold text-amber-400 tabular-nums w-8 text-end">
-                    {kpis?.devisTotal ? Math.round((kpis.devisThisMonth / kpis.devisTotal) * 100) : 0}%
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-600 mt-1.5">{kpis?.devisTotal ?? 0} {t("dashboard.viewAll").toLowerCase()}</p>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* 5 — Devis Revenue */}
-          {metricsLoading ? <KpiSkeleton /> : (
-            <Card className={GLASS} data-testid="kpi-devis-revenue">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("dashboard.kpis.devisRevenue")}</p>
-                  <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-                </div>
-                <p className="text-2xl font-bold tabular-nums text-emerald-400 mb-2 truncate">
-                  {kpis?.devisRevenueThisMonth ?? "0.00"}
+                <p className="text-3xl font-semibold tracking-tight text-violet-400 mb-3">
+                  {fmt(kpis?.totalCampaigns ?? 0)}
                 </p>
-                <div className="flex items-center justify-between gap-2">
-                  <Progress value={parseFloat(kpis?.devisRevenueThisMonth ?? "0") > 0 ? 72 : 0} className="h-1 flex-1 [&>div]:bg-emerald-500" />
-                  <span className="text-[10px] font-bold text-emerald-400 tabular-nums w-8 text-end">
-                    {kpis?.currency ?? "EUR"}
+                <div className="flex items-center gap-2">
+                  <Progress value={campaignPct} className="h-1 flex-1 [&>div]:bg-violet-500" />
+                  <span className="text-[11px] font-bold text-violet-400 tabular-nums w-8 text-end">
+                    {runningCampaigns}
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-600 mt-1.5">{t("dashboard.metrics.thisMonth")}</p>
               </CardContent>
             </Card>
           )}
 
-          {/* 6 — AI Tokens */}
+          {/* 4 — AI Tokens */}
           {metricsLoading ? <KpiSkeleton /> : (
-            <Card className={GLASS} data-testid="kpi-ai-tokens">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500">{t("dashboard.kpis.aiTokens")}</p>
-                  <Zap className="w-3.5 h-3.5 text-teal-400" />
+            <Card className={KPI_CARD} data-testid="kpi-ai-tokens">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                    {t("dashboard.kpis.aiTokens")}
+                  </p>
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg ${tokenPct > 80 ? "bg-destructive/15 shadow-destructive/20" : "bg-teal-500/15 shadow-teal-500/20"}`}>
+                    <Zap className={`w-4 h-4 ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`} />
+                  </div>
                 </div>
-                <p className={`text-2xl font-bold tabular-nums mb-2 ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`}>
+                <p className={`text-3xl font-semibold tracking-tight mb-3 ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`}>
                   {fmt(kpis?.tokensUsed ?? 0)}
                 </p>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
                   <Progress value={tokenPct} className={`h-1 flex-1 ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-teal-500"}`} />
-                  <span className={`text-[10px] font-bold tabular-nums w-8 text-end ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`}>
+                  <span className={`text-[11px] font-bold tabular-nums w-8 text-end ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`}>
                     {tokenPct}%
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-600 mt-1.5">
-                  {t("dashboard.kpis.aiCost")} {kpis?.currency ?? "EUR"} {kpis?.estimatedCost ?? "0.00"}
-                </p>
               </CardContent>
             </Card>
           )}
 
         </div>
 
-        {/* ── ROW 2 — MAIN CHART (8) + DONUT (4) ─────────────────────── */}
+        {/* ── ROW 2 — AREA CHART (8) + CAMPAIGN DONUT (4) ─────────────── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-          {/* Activity chart — col-span-8 */}
+          {/* Area chart — col-span-8 */}
           <Card className={`lg:col-span-8 ${GLASS}`}>
             <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 px-5 pt-4">
               <div>
@@ -444,12 +417,12 @@ export default function Dashboard() {
 
         </div>
 
-        {/* ── ROW 3 — ACTIVITY FEED + SERVICE USAGE + QUICK ACTIONS ───── */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* ── ROW 3 — ACTIVITY TABLE (8) + SERVICE USAGE + QUICK ACTIONS (4) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-          {/* Activity Feed */}
-          <Card className={GLASS}>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 px-5 pt-4">
+          {/* Recent Conversations — table style, col-span-8 */}
+          <Card className={`lg:col-span-8 ${GLASS}`}>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-0 px-5 pt-4">
               <div>
                 <CardTitle className="text-sm font-semibold text-slate-100">{t("dashboard.recentActivity")}</CardTitle>
                 <p className="text-[11px] text-slate-500 mt-0.5">{t("dashboard.recentConversations")}</p>
@@ -460,10 +433,19 @@ export default function Dashboard() {
                 </Button>
               </Link>
             </CardHeader>
+
+            {/* Table header */}
+            <div className="grid grid-cols-[1fr_2fr_auto_auto] gap-2 px-5 py-2 mt-1 border-b border-white/8">
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("dashboard.tableColUser")}</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("dashboard.tableColLastMsg")}</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("dashboard.tableColTime")}</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("dashboard.tableColSender")}</span>
+            </div>
+
             <CardContent className="p-0">
               {convsLoading ? (
-                <div className="px-5 pb-4 space-y-1.5">
-                  {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10 w-full rounded-lg bg-white/5" />)}
+                <div className="px-5 py-3 space-y-1.5">
+                  {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-9 w-full rounded-lg bg-white/5" />)}
                 </div>
               ) : !feedConvs.length ? (
                 <div className="flex flex-col items-center justify-center py-10 gap-2" data-testid="empty-conversations">
@@ -477,26 +459,32 @@ export default function Dashboard() {
                   </Button>
                 </div>
               ) : (
-                <div className="px-3 pb-3 space-y-1">
+                <div className="pb-2">
                   {feedConvs.map((c) => {
                     const isBot = c.lastMessage?.sender === "BOT";
                     return (
                       <Link key={c.id} to={`/conversations?id=${c.id}`}>
-                        <div className="flex items-center gap-2.5 px-2 py-2 rounded-xl hover:bg-teal-500/5 hover:border-teal-500/15 border border-transparent transition-all cursor-pointer"
-                          data-testid={`conv-feed-${c.id}`}>
-                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 border ${isBot ? "bg-teal-500/10 border-teal-500/15" : "bg-slate-700/40 border-white/8"}`}>
-                            {isBot ? <Bot className="w-3.5 h-3.5 text-teal-400" /> : <User className="w-3.5 h-3.5 text-slate-400" />}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-1">
-                              <p className="text-xs font-semibold text-slate-200 truncate">{c.customer.name ?? c.customer.phone}</p>
-                              <span className="text-[10px] text-slate-600 flex-shrink-0">
-                                {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: true }) : ""}
-                              </span>
+                        <div
+                          className="grid grid-cols-[1fr_2fr_auto_auto] gap-2 items-center px-5 py-2.5 hover:bg-white/5 border-b border-white/4 transition-colors cursor-pointer"
+                          data-testid={`conv-feed-${c.id}`}
+                        >
+                          {/* Customer */}
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 border ${isBot ? "bg-teal-500/10 border-teal-500/15" : "bg-slate-700/40 border-white/8"}`}>
+                              {isBot ? <Bot className="w-3 h-3 text-teal-400" /> : <User className="w-3 h-3 text-slate-400" />}
                             </div>
-                            {c.lastMessage && <p className="text-[11px] text-slate-500 truncate">{c.lastMessage.content}</p>}
+                            <span className="text-xs font-semibold text-slate-200 truncate">{c.customer.name ?? c.customer.phone}</span>
                           </div>
-                          <Badge className={`text-[9px] px-1 h-4 border-0 font-bold flex-shrink-0 ${isBot ? "bg-teal-500/15 text-teal-400" : "bg-white/8 text-slate-400"}`}>
+                          {/* Message preview */}
+                          <span className="text-[11px] text-slate-500 truncate">
+                            {c.lastMessage?.content ?? "—"}
+                          </span>
+                          {/* Time */}
+                          <span className="text-[10px] text-slate-600 tabular-nums whitespace-nowrap">
+                            {c.updatedAt ? formatDistanceToNow(new Date(c.updatedAt), { addSuffix: true }) : "—"}
+                          </span>
+                          {/* Type badge */}
+                          <Badge className={`text-[9px] px-1.5 h-4 border-0 font-bold ${isBot ? "bg-teal-500/15 text-teal-400" : "bg-white/8 text-slate-400"}`}>
                             {isBot ? "AI" : t("dashboard.tableColSenderUser")}
                           </Badge>
                         </div>
@@ -508,81 +496,62 @@ export default function Dashboard() {
             </CardContent>
           </Card>
 
-          {/* Service Usage — horizontal bars */}
-          <Card className={GLASS}>
+          {/* Service Usage + Quick Actions — col-span-4 */}
+          <Card className={`lg:col-span-4 ${GLASS} flex flex-col`}>
             <CardHeader className="pb-2 px-5 pt-4">
               <CardTitle className="text-sm font-semibold text-slate-100">{t("dashboard.serviceUsage")}</CardTitle>
               <p className="text-[11px] text-slate-500 mt-0.5">{t("dashboard.serviceUsageDesc")}</p>
             </CardHeader>
-            <CardContent className="px-5 pb-5">
+            <CardContent className="px-5 pb-4 flex-1 flex flex-col">
+              {/* Usage bars */}
               {metricsLoading ? (
-                <div className="space-y-3">
+                <div className="space-y-3 mb-4">
                   {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-8 w-full bg-white/5 rounded-lg" />)}
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-3 mb-4">
                   {serviceStats.map((s) => (
                     <div key={s.labelKey}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs text-slate-300 font-medium">{t(s.labelKey)}</span>
-                        <span className="text-xs font-bold text-slate-200 tabular-nums">{fmt(s.value)}</span>
+                        <span className="text-[11px] text-slate-400 font-medium">{t(s.labelKey)}</span>
+                        <span className="text-[11px] font-bold text-slate-200 tabular-nums">{fmt(s.value)}</span>
                       </div>
-                      <Progress value={s.pct} className={`h-2 bg-white/5 ${SVC_PROGRESS_CLS[s.color] ?? "[&>div]:bg-teal-500"}`} />
+                      <Progress value={s.pct} className={`h-1.5 bg-white/5 ${SVC_PROGRESS_CLS[s.color] ?? "[&>div]:bg-teal-500"}`} />
                     </div>
                   ))}
                 </div>
               )}
 
-              {/* Customer stat footer */}
-              <div className="mt-4 pt-3 border-t border-white/8 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-lg bg-amber-500/10 border border-amber-500/15 flex items-center justify-center">
-                    <Users className="w-3 h-3 text-amber-400" />
+              {/* Quick Actions */}
+              <div className="border-t border-white/8 pt-3 mt-auto">
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500 mb-2">{t("dashboard.quickActions")}</p>
+                <div className="space-y-1.5">
+                  {QUICK_ACTIONS.map((action) => (
+                    <Button key={action.url} variant="ghost"
+                      className="w-full flex items-center justify-start h-8 gap-2.5 px-2 border border-white/8 hover:border-teal-500/30 hover:bg-teal-500/8 rounded-xl transition-all duration-200"
+                      onClick={() => navigate(action.url)}
+                      data-testid={`quick-action-${action.url.replace("/", "")}`}>
+                      <action.icon className="w-3 h-3 text-teal-400 flex-shrink-0" />
+                      <span className="text-[11px] font-medium text-slate-300 truncate">{t(action.labelKey)}</span>
+                      <ArrowRight className="w-3 h-3 text-slate-600 ms-auto flex-shrink-0" />
+                    </Button>
+                  ))}
+                </div>
+
+                {/* Token mini-bar */}
+                <div className="mt-3 pt-3 border-t border-white/8">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                      <Zap className="w-3 h-3 text-teal-400" />
+                      {t("dashboard.tokensRemaining")}
+                    </span>
+                    <span className={`text-[11px] font-bold tabular-nums ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`}>
+                      {fmt(kpis?.tokensRemaining ?? 0)}
+                    </span>
                   </div>
-                  <span className="text-[11px] text-slate-400">{t("dashboard.kpis.customers")}</span>
+                  <Progress value={tokenPct} className={`h-1 ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-teal-500"}`} />
+                  <p className="text-[10px] text-slate-600 mt-1 tabular-nums">{tokenPct}% {t("dashboard.ofLimit")}</p>
                 </div>
-                <span className="text-sm font-bold text-white tabular-nums">{metricsLoading ? "…" : (kpis?.totalCustomers ?? "—")}</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Quick Actions */}
-          <Card className={GLASS}>
-            <CardHeader className="pb-2 px-5 pt-4">
-              <CardTitle className="text-sm font-semibold text-slate-100">{t("dashboard.quickActions")}</CardTitle>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {t("dashboard.estimatedRevenue")}:{" "}
-                <span className="text-slate-300 font-semibold">
-                  {metricsLoading ? "…" : `${kpis?.currency ?? "EUR"} ${kpis?.estimatedCost ?? "0.00"}`}
-                </span>
-              </p>
-            </CardHeader>
-            <CardContent className="px-4 pb-4">
-              <div className="space-y-2">
-                {QUICK_ACTIONS.map((action) => (
-                  <Button key={action.url} variant="ghost"
-                    className="w-full flex items-center justify-start h-10 gap-3 px-3 border border-white/8 hover:border-teal-500/30 hover:bg-teal-500/8 rounded-xl transition-all duration-200"
-                    onClick={() => navigate(action.url)}
-                    data-testid={`quick-action-${action.url.replace("/", "")}`}>
-                    <div className="w-6 h-6 rounded-lg bg-teal-500/10 border border-teal-500/15 flex items-center justify-center flex-shrink-0">
-                      <action.icon className="w-3 h-3 text-teal-400" />
-                    </div>
-                    <span className="text-xs font-medium text-slate-300 truncate">{t(action.labelKey)}</span>
-                    <ArrowRight className="w-3 h-3 text-slate-600 ms-auto flex-shrink-0" />
-                  </Button>
-                ))}
-              </div>
-
-              {/* Token bar */}
-              <div className="mt-4 pt-3 border-t border-white/8">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] text-slate-400">{t("dashboard.tokensRemaining")}</span>
-                  <span className={`text-[11px] font-bold tabular-nums ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`}>
-                    {fmt(kpis?.tokensRemaining ?? 0)}
-                  </span>
-                </div>
-                <Progress value={tokenPct} className={`h-1.5 ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-teal-500"}`} />
-                <p className="text-[10px] text-slate-600 mt-1 tabular-nums">{tokenPct}% {t("dashboard.ofLimit")}</p>
               </div>
             </CardContent>
           </Card>
