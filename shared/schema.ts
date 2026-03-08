@@ -264,6 +264,8 @@ export const quotes = pgTable("quotes", {
   totalInclVat: real("total_incl_vat").notNull(),
   currency: text("currency").notNull(),
   data: jsonb("data").notNull(),
+  publicId: text("public_id").unique(),
+  isPublic: integer("is_public").default(0),
 });
 
 export const insertQuoteSchema = createInsertSchema(quotes).omit({ id: true, createdAt: true });

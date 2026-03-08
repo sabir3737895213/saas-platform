@@ -1,0 +1,59 @@
+Implement Milestone 3: Export + Public Share for saved quotes, WITHOUT breaking existing features.
+
+STRICT RULES:
+- Do NOT edit these files:
+  - apps/api/src/config/countryProfiles.js
+  - apps/api/src/config/pricingMatrix.js
+  - apps/api/src/config/tradeCatalog.js
+- Do NOT change any key casing in data.
+- Do NOT refactor pricing engine logic. Only consume stored quotes.
+
+BACKEND TASKS:
+1) Add PDF export:
+   - Endpoint: GET /api/quotes/:id/pdf
+   - Fetch quote from DB by id (same as GET /api/quotes/:id)
+   - Generate a clean professional PDF (A4) using a Node PDF library available in the project (prefer pdfkit; if not available use another lightweight lib).
+   - PDF must include:
+     - Title: "Devis / Quote"
+     - Quote ID, Date
+     - Client name, Project name, Country
+     - Line items table: Trade label (tradeId is OK if no label), Quantity, Unit price, Line subtotal
+     - Totals section: subtotalExclVat, vatRate, vatAmount, totalInclVat, currency
+     - Notes if present
+     - Footer: "Valid for 30 days" + signature placeholders
+   - Return as application/pdf with Content-Disposition attachment.
+
+2) Add Excel export:
+   - Endpoint: GET /api/quotes/:id/xlsx
+   - Use exceljs (or any available xlsx lib).
+   - 1 worksheet with:
+     - Header rows (client/project/date/country)
+     - Table of line items
+     - Totals at bottom
+   - Return as application/vnd.openxmlformats-officedocument.spreadsheetml.sheet with attachment.
+
+3) Public share link:
+   - Add columns to quotes table:
+     - publicId TEXT UNIQUE
+     - isPublic INTEGER default 0
+   - On quote creation (POST /api/quotes) generate a random publicId and save it.
+   - Endpoint: GET /api/public/quotes/:publicId
+     - Returns quote data read-only (same shape as normal quote read, but no private DB id exposure beyond what’s needed).
+   - Frontend page: /q/:publicId
+     - Displays quote read-only (same layout as /quotes/:id but no edit and no save).
+   - Add a "Share link" section in /quotes/:id page:
+     - Shows the public URL and a copy button.
+
+FRONTEND TASKS:
+- In quote detail page (/quotes/:id), add buttons:
+  - "Download PDF" → calls /api/quotes/:id/pdf
+  - "Download Excel" → calls /api/quotes/:id/xlsx
+- Add "Copy Share Link" button.
+
+TESTS / SMOKE:
+- Create a quote → open detail → download PDF and XLSX (confirm files download)
+- Open the public link in browser and confirm it renders.
+
+After finishing, output:
+- List of files created/modified
+- Exact manual test steps

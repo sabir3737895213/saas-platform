@@ -1,10 +1,11 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, FileText, FileSpreadsheet, Share2, Check } from "lucide-react";
 
 interface LineResult {
   tradeId: string;
@@ -17,6 +18,7 @@ interface LineResult {
 
 interface QuoteDetail {
   quoteId: string;
+  publicId?: string;
   createdAt: string;
   countryName: string;
   currency: string;
@@ -35,8 +37,18 @@ interface QuoteDetail {
   };
 }
 
+function downloadFile(url: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
 export default function QuoteDetail() {
   const { id } = useParams<{ id: string }>();
+  const [copied, setCopied] = useState(false);
 
   const { data: quote, isLoading, isError } = useQuery<QuoteDetail>({
     queryKey: ["/api/quotes", id],
@@ -46,6 +58,15 @@ export default function QuoteDetail() {
       return res.json();
     },
   });
+
+  function copyShareLink() {
+    if (!quote?.publicId) return;
+    const url = `${window.location.origin}/q/${quote.publicId}`;
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
 
   if (isLoading) {
     return (
@@ -66,15 +87,37 @@ export default function QuoteDetail() {
     );
   }
 
+  const shareUrl = quote.publicId ? `${window.location.origin}/q/${quote.publicId}` : null;
+
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
         <Button asChild variant="ghost" size="icon" data-testid="button-back">
           <Link to="/quotes"><ArrowLeft className="w-4 h-4" /></Link>
         </Button>
-        <div>
+        <div className="flex-1">
           <h1 className="text-2xl font-bold" data-testid="text-project-name">{quote.inputs.projectName}</h1>
           <p className="text-muted-foreground text-sm">{quote.inputs.clientName}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => downloadFile(`/api/quotes/${id}/pdf`)}
+            data-testid="button-download-pdf"
+          >
+            <FileText className="w-4 h-4 mr-1.5" />
+            PDF
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => downloadFile(`/api/quotes/${id}/xlsx`)}
+            data-testid="button-download-xlsx"
+          >
+            <FileSpreadsheet className="w-4 h-4 mr-1.5" />
+            Excel
+          </Button>
         </div>
       </div>
 
@@ -107,6 +150,36 @@ export default function QuoteDetail() {
           )}
         </CardContent>
       </Card>
+
+      {shareUrl && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Share2 className="w-4 h-4" />
+              Share Link
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-2">
+              <code
+                className="flex-1 text-xs bg-muted rounded px-3 py-2 overflow-auto whitespace-nowrap"
+                data-testid="text-share-url"
+              >
+                {shareUrl}
+              </code>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={copyShareLink}
+                data-testid="button-copy-link"
+              >
+                {copied ? <Check className="w-4 h-4 text-green-500" /> : <Share2 className="w-4 h-4" />}
+                {copied ? "Copied!" : "Copy"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

@@ -4,8 +4,15 @@ import { db } from "@whatsdash/database";
 import { quotes } from "../../../../shared/schema.js";
 import { computeEstimate } from "../utils/pricingEngine.js";
 import { eq, desc } from "drizzle-orm";
+import crypto from "node:crypto";
+import PDFDocument from "pdfkit";
+import ExcelJS from "exceljs";
 
 const router = Router();
+
+function genPublicId(): string {
+  return crypto.randomBytes(9).toString("base64url");
+}
 
 const lineItemSchema = z.object({
   tradeId: z.string(),
@@ -23,6 +30,11 @@ const createQuoteSchema = z.object({
   notes: z.string().optional(),
   lineItems: z.array(lineItemSchema).min(1),
 });
+
+async function fetchQuoteRow(id: string) {
+  const [row] = await db.select().from(quotes).where(eq(quotes.id, id));
+  return row ?? null;
+}
 
 router.post("/", async (req: Request, res: Response) => {
   const parsed = createQuoteSchema.safeParse(req.body);
@@ -51,10 +63,12 @@ router.post("/", async (req: Request, res: Response) => {
       totalInclVat: computed.totalInclVat,
       currency: computed.currency,
       data: fullData,
+      publicId: genPublicId(),
+      isPublic: 1,
     })
     .returning();
 
-  return res.status(201).json({ quoteId: row.id, ...fullData, createdAt: row.createdAt });
+  return res.status(201).json({ quoteId: row.id, publicId: row.publicId, ...fullData, createdAt: row.createdAt });
 });
 
 router.get("/", async (_req: Request, res: Response) => {
@@ -67,6 +81,7 @@ router.get("/", async (_req: Request, res: Response) => {
       totalInclVat: quotes.totalInclVat,
       currency: quotes.currency,
       createdAt: quotes.createdAt,
+      publicId: quotes.publicId,
     })
     .from(quotes)
     .orderBy(desc(quotes.createdAt));
@@ -75,9 +90,159 @@ router.get("/", async (_req: Request, res: Response) => {
 });
 
 router.get("/:id", async (req: Request, res: Response) => {
-  const [row] = await db.select().from(quotes).where(eq(quotes.id, req.params.id));
+  const row = await fetchQuoteRow(req.params.id);
   if (!row) return res.status(404).json({ error: "Quote not found" });
-  return res.json({ quoteId: row.id, createdAt: row.createdAt, ...(row.data as object) });
+  return res.json({ quoteId: row.id, publicId: row.publicId, createdAt: row.createdAt, ...(row.data as object) });
+});
+
+router.get("/:id/pdf", async (req: Request, res: Response) => {
+  const row = await fetchQuoteRow(req.params.id);
+  if (!row) return res.status(404).json({ error: "Quote not found" });
+
+  const d = row.data as any;
+  const fmt = (n: number) => `${row.currency} ${n.toFixed(2)}`;
+  const dateStr = new Date(row.createdAt!).toLocaleDateString("en-GB");
+  const shortId = row.id.slice(0, 8).toUpperCase();
+
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="quote-${shortId}.pdf"`);
+
+  const doc = new PDFDocument({ margin: 50, size: "A4" });
+  doc.pipe(res);
+
+  doc.fontSize(22).font("Helvetica-Bold").fillColor("#000000").text("Devis / Quote", { align: "left" });
+  doc.moveDown(0.3);
+  doc.fontSize(9).font("Helvetica").fillColor("#666666")
+    .text(`Quote ID: ${shortId}  |  Date: ${dateStr}`, { align: "left" });
+  doc.moveDown(0.8);
+
+  doc.moveTo(50, doc.y).lineTo(545, doc.y).strokeColor("#e2e8f0").stroke();
+  doc.moveDown(0.6);
+
+  doc.fontSize(10).font("Helvetica-Bold").fillColor("#000000").text("Client Details");
+  doc.moveDown(0.3);
+  doc.fontSize(9).font("Helvetica").fillColor("#333333");
+  doc.text(`Client:   ${d.inputs?.clientName ?? row.clientName}`);
+  doc.text(`Project:  ${d.inputs?.projectName ?? row.projectName}`);
+  doc.text(`Country:  ${d.countryName ?? row.countryId}`);
+  if (d.inputs?.notes) doc.text(`Notes:    ${d.inputs.notes}`);
+  doc.moveDown(1);
+
+  doc.fontSize(11).font("Helvetica-Bold").fillColor("#000000").text("Line Items");
+  doc.moveDown(0.4);
+
+  const tableTop = doc.y;
+  const cols = { trade: 50, qty: 230, unit: 280, unitPrice: 340, total: 440 };
+
+  doc.fontSize(8).font("Helvetica-Bold").fillColor("#ffffff");
+  doc.rect(50, tableTop - 4, 495, 16).fill("#1e293b");
+  doc.text("Trade", cols.trade, tableTop, { width: 175 });
+  doc.text("Qty", cols.qty, tableTop, { width: 44 });
+  doc.text("Unit", cols.unit, tableTop, { width: 54 });
+  doc.text("Unit Price", cols.unitPrice, tableTop, { width: 90 });
+  doc.text("Line Total", cols.total, tableTop, { width: 95, align: "right" });
+
+  let rowY = tableTop + 16;
+  for (let i = 0; i < (d.lines ?? []).length; i++) {
+    const l = d.lines[i];
+    const bg = i % 2 === 0 ? "#f8fafc" : "#ffffff";
+    doc.rect(50, rowY - 2, 495, 16).fill(bg);
+    doc.fontSize(8).font("Helvetica").fillColor("#000000");
+    doc.text(l.tradeId, cols.trade, rowY, { width: 175 });
+    doc.text(String(l.quantity), cols.qty, rowY, { width: 44 });
+    doc.text(l.unit, cols.unit, rowY, { width: 54 });
+    doc.text(fmt(l.unitPrice), cols.unitPrice, rowY, { width: 90 });
+    doc.text(fmt(l.lineTotal), cols.total, rowY, { width: 95, align: "right" });
+    rowY += 16;
+  }
+
+  doc.moveTo(50, rowY + 4).lineTo(545, rowY + 4).strokeColor("#e2e8f0").stroke();
+  rowY += 14;
+
+  const tx = 360;
+  doc.fontSize(9).font("Helvetica").fillColor("#000000");
+  doc.text("Subtotal (excl. VAT):", tx, rowY, { width: 130 });
+  doc.text(fmt(d.subtotalExclVat), tx + 135, rowY, { width: 60, align: "right" });
+  rowY += 14;
+  doc.text(`VAT (${(d.vatRate * 100).toFixed(1)}%):`, tx, rowY, { width: 130 });
+  doc.text(fmt(d.vatAmount), tx + 135, rowY, { width: 60, align: "right" });
+  rowY += 6;
+  doc.rect(tx, rowY, 195, 18).fill("#1e293b");
+  doc.fontSize(10).font("Helvetica-Bold").fillColor("#ffffff");
+  doc.text("TOTAL:", tx + 4, rowY + 4, { width: 125 });
+  doc.text(fmt(d.totalInclVat), tx + 130, rowY + 4, { width: 60, align: "right" });
+  rowY += 36;
+
+  doc.fillColor("#888888").fontSize(8).font("Helvetica");
+  doc.text("Valid for 30 days from the date above.", 50, rowY);
+  rowY += 30;
+  doc.fontSize(9).font("Helvetica").fillColor("#000000");
+  doc.text("Client signature:", 50, rowY, { width: 200 });
+  doc.text("Provider signature:", 310, rowY, { width: 200 });
+  doc.moveTo(50, rowY + 30).lineTo(230, rowY + 30).strokeColor("#999999").stroke();
+  doc.moveTo(310, rowY + 30).lineTo(490, rowY + 30).strokeColor("#999999").stroke();
+
+  doc.end();
+});
+
+router.get("/:id/xlsx", async (req: Request, res: Response) => {
+  const row = await fetchQuoteRow(req.params.id);
+  if (!row) return res.status(404).json({ error: "Quote not found" });
+
+  const d = row.data as any;
+  const shortId = row.id.slice(0, 8).toUpperCase();
+  const dateStr = new Date(row.createdAt!).toLocaleDateString("en-GB");
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "WhatsDash";
+  const sheet = workbook.addWorksheet("Quote");
+
+  const hdrStyle: Partial<ExcelJS.Style> = {
+    font: { bold: true },
+    fill: { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } },
+    font: { bold: true, color: { argb: "FFFFFFFF" } } as any,
+  };
+
+  sheet.getColumn("A").width = 22;
+  sheet.getColumn("B").width = 14;
+  sheet.getColumn("C").width = 10;
+  sheet.getColumn("D").width = 16;
+  sheet.getColumn("E").width = 18;
+
+  sheet.addRow(["Devis / Quote", "", "", "", ""]).eachCell((c) => { c.font = { bold: true, size: 14 }; });
+  sheet.addRow(["Quote ID:", shortId]);
+  sheet.addRow(["Date:", dateStr]);
+  sheet.addRow(["Client:", d.inputs?.clientName ?? row.clientName]);
+  sheet.addRow(["Project:", d.inputs?.projectName ?? row.projectName]);
+  sheet.addRow(["Country:", d.countryName ?? row.countryId]);
+  if (d.inputs?.notes) sheet.addRow(["Notes:", d.inputs.notes]);
+  sheet.addRow([]);
+
+  const headerRow = sheet.addRow(["Trade", "Quantity", "Unit", "Unit Price", "Line Total"]);
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } };
+  });
+
+  for (const l of d.lines ?? []) {
+    const r = sheet.addRow([l.tradeId, l.quantity, l.unit, l.unitPrice, l.lineTotal]);
+    r.getCell(4).numFmt = `"${row.currency} "#,##0.00`;
+    r.getCell(5).numFmt = `"${row.currency} "#,##0.00`;
+  }
+
+  sheet.addRow([]);
+  const subRow = sheet.addRow(["Subtotal (excl. VAT)", "", "", "", d.subtotalExclVat]);
+  subRow.getCell(5).numFmt = `"${row.currency} "#,##0.00`;
+  const vatRow = sheet.addRow([`VAT (${(d.vatRate * 100).toFixed(1)}%)`, "", "", "", d.vatAmount]);
+  vatRow.getCell(5).numFmt = `"${row.currency} "#,##0.00`;
+  const totRow = sheet.addRow(["TOTAL incl. VAT", "", "", "", d.totalInclVat]);
+  totRow.eachCell((c) => { c.font = { bold: true }; });
+  totRow.getCell(5).numFmt = `"${row.currency} "#,##0.00`;
+
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="quote-${shortId}.xlsx"`);
+  await workbook.xlsx.write(res);
+  res.end();
 });
 
 export default router;

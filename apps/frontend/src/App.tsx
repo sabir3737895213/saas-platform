@@ -43,6 +43,7 @@ import DevisDownloads from "@/pages/tenant/devis-downloads";
 import EstimateCalc from "@/pages/tenant/estimate-calc";
 import QuotesList from "@/pages/tenant/quotes";
 import QuoteDetail from "@/pages/tenant/quote-detail";
+import QuotePublic from "@/pages/public/quote-public";
 import Landing from "@/pages/landing";
 import NotFound from "@/pages/not-found";
 
@@ -150,6 +151,7 @@ export default function App() {
             <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/admin/*"    element={<AdminLayout />} />
+            <Route path="/q/:publicId" element={<QuotePublic />} />
             <Route path="/*"          element={<TenantLayout />} />
           </Routes>
           <Toaster />
