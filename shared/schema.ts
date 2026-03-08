@@ -254,3 +254,17 @@ export const users = pgTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = { username: string; password: string };
 export const insertUserSchema = createInsertSchema(users).pick({ username: true, password: true });
+
+export const quotes = pgTable("quotes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  createdAt: timestamp("created_at").defaultNow(),
+  clientName: text("client_name").notNull(),
+  projectName: text("project_name").notNull(),
+  countryId: text("country_id").notNull(),
+  totalInclVat: real("total_incl_vat").notNull(),
+  currency: text("currency").notNull(),
+  data: jsonb("data").notNull(),
+});
+
+export const insertQuoteSchema = createInsertSchema(quotes).omit({ id: true, createdAt: true });
+export type Quote = typeof quotes.$inferSelect;

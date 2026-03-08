@@ -41,6 +41,8 @@ import DevisBuilder from "@/pages/tenant/devis-builder";
 import DevisSettingsPage from "@/pages/tenant/devis-settings";
 import DevisDownloads from "@/pages/tenant/devis-downloads";
 import EstimateCalc from "@/pages/tenant/estimate-calc";
+import QuotesList from "@/pages/tenant/quotes";
+import QuoteDetail from "@/pages/tenant/quote-detail";
 import Landing from "@/pages/landing";
 import NotFound from "@/pages/not-found";
 
@@ -98,6 +100,8 @@ function TenantLayout() {
               <Route path="/devis-builder"   element={<ProtectedRoute><DevisBuilder /></ProtectedRoute>} />
               <Route path="/devis-settings"  element={<ProtectedRoute><DevisSettingsPage /></ProtectedRoute>} />
               <Route path="/estimate-calc"   element={<ProtectedRoute><EstimateCalc /></ProtectedRoute>} />
+              <Route path="/quotes"          element={<ProtectedRoute><QuotesList /></ProtectedRoute>} />
+              <Route path="/quotes/:id"      element={<ProtectedRoute><QuoteDetail /></ProtectedRoute>} />
               <Route path="*"             element={<NotFound />} />
             </Routes>
           </main>

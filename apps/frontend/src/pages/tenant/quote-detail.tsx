@@ -1,0 +1,168 @@
+import { useQuery } from "@tanstack/react-query";
+import { useParams, Link } from "react-router-dom";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { ArrowLeft, Loader2 } from "lucide-react";
+
+interface LineResult {
+  tradeId: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  pricePoint: string;
+}
+
+interface QuoteDetail {
+  quoteId: string;
+  createdAt: string;
+  countryName: string;
+  currency: string;
+  cityType: string;
+  marginPct: number;
+  lines: LineResult[];
+  subtotalExclVat: number;
+  vatRate: number;
+  vatAmount: number;
+  totalInclVat: number;
+  inputs: {
+    clientName: string;
+    projectName: string;
+    notes?: string;
+    countryId: string;
+  };
+}
+
+export default function QuoteDetail() {
+  const { id } = useParams<{ id: string }>();
+
+  const { data: quote, isLoading, isError } = useQuery<QuoteDetail>({
+    queryKey: ["/api/quotes", id],
+    queryFn: async () => {
+      const res = await fetch(`/api/quotes/${id}`);
+      if (!res.ok) throw new Error("Quote not found");
+      return res.json();
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (isError || !quote) {
+    return (
+      <div className="p-6 max-w-4xl mx-auto">
+        <p className="text-destructive">Quote not found.</p>
+        <Button asChild variant="outline" className="mt-4">
+          <Link to="/quotes">Back to Quotes</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center gap-3">
+        <Button asChild variant="ghost" size="icon" data-testid="button-back">
+          <Link to="/quotes"><ArrowLeft className="w-4 h-4" /></Link>
+        </Button>
+        <div>
+          <h1 className="text-2xl font-bold" data-testid="text-project-name">{quote.inputs.projectName}</h1>
+          <p className="text-muted-foreground text-sm">{quote.inputs.clientName}</p>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Quote Details</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+          <div>
+            <p className="text-muted-foreground text-xs">Country</p>
+            <p className="font-medium" data-testid="text-country">{quote.countryName}</p>
+          </div>
+          <div>
+            <p className="text-muted-foreground text-xs">City Type</p>
+            <p className="font-medium capitalize" data-testid="text-city-type">{quote.cityType}</p>
+          </div>
+          <div>
+            <p className="text-muted-foreground text-xs">Margin</p>
+            <p className="font-medium" data-testid="text-margin">{(quote.marginPct * 100).toFixed(0)}%</p>
+          </div>
+          <div>
+            <p className="text-muted-foreground text-xs">Date</p>
+            <p className="font-medium">{new Date(quote.createdAt).toLocaleDateString()}</p>
+          </div>
+          {quote.inputs.notes && (
+            <div className="col-span-2 md:col-span-4">
+              <p className="text-muted-foreground text-xs">Notes</p>
+              <p className="font-medium" data-testid="text-notes">{quote.inputs.notes}</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Line Items</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="rounded-md border overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50">
+                <tr>
+                  <th className="text-start px-3 py-2">Trade</th>
+                  <th className="text-end px-3 py-2">Qty</th>
+                  <th className="text-end px-3 py-2">Unit</th>
+                  <th className="text-end px-3 py-2">
+                    <Badge variant="outline" className="text-xs font-normal">price point</Badge>
+                  </th>
+                  <th className="text-end px-3 py-2">Unit Price</th>
+                  <th className="text-end px-3 py-2">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {quote.lines.map((l, i) => (
+                  <tr key={i} className="border-t" data-testid={`row-line-${i}`}>
+                    <td className="px-3 py-2 font-medium">{l.tradeId}</td>
+                    <td className="px-3 py-2 text-end">{l.quantity}</td>
+                    <td className="px-3 py-2 text-end text-muted-foreground">{l.unit}</td>
+                    <td className="px-3 py-2 text-end">
+                      <Badge variant="secondary" className="text-xs">{l.pricePoint}</Badge>
+                    </td>
+                    <td className="px-3 py-2 text-end">{l.unitPrice.toFixed(2)}</td>
+                    <td className="px-3 py-2 text-end font-semibold">{l.lineTotal.toFixed(2)} {quote.currency}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-1 text-sm max-w-xs ml-auto">
+            <div className="flex justify-between gap-8">
+              <span className="text-muted-foreground">Subtotal (excl. VAT)</span>
+              <span data-testid="text-subtotal">{quote.subtotalExclVat.toFixed(2)} {quote.currency}</span>
+            </div>
+            <div className="flex justify-between gap-8">
+              <span className="text-muted-foreground">VAT ({(quote.vatRate * 100).toFixed(1)}%)</span>
+              <span data-testid="text-vat">{quote.vatAmount.toFixed(2)} {quote.currency}</span>
+            </div>
+            <Separator />
+            <div className="flex justify-between gap-8 font-bold text-base">
+              <span>Total incl. VAT</span>
+              <span data-testid="text-total-incl-vat">{quote.totalInclVat.toFixed(2)} {quote.currency}</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

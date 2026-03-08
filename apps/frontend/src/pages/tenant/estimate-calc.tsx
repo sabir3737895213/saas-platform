@@ -1,18 +1,20 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Trash2, Calculator } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Plus, Trash2, Calculator, Save, Loader2 } from "lucide-react";
 
 interface TradeCatalogItem { id: string; group: string; unitKey: string; titleKey: string }
 interface CountryProfile { id: string; name: string; currency: string; vat: number }
-
 interface LineItem { tradeId: string; quantity: number; pricePoint: "low" | "typical" | "high" }
 
 interface EstimateResult {
@@ -26,12 +28,18 @@ interface EstimateResult {
 }
 
 export default function EstimateCalc() {
+  const navigate = useNavigate();
   const [countryId, setCountryId] = useState("FR");
   const [cityType, setCityType] = useState<string>("midCity");
   const [marginPct, setMarginPct] = useState(0.1);
   const [lineItems, setLineItems] = useState<LineItem[]>([
     { tradeId: "tiling", quantity: 50, pricePoint: "typical" },
   ]);
+
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [clientName, setClientName] = useState("");
+  const [projectName, setProjectName] = useState("");
+  const [notes, setNotes] = useState("");
 
   const { data: catalog } = useQuery<{ TRADE_CATALOG: TradeCatalogItem[]; COUNTRY_PROFILES: CountryProfile[] }>({
     queryKey: ["/api/estimate/catalog"],
@@ -41,6 +49,25 @@ export default function EstimateCalc() {
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/estimate", { countryId, cityType, marginPct, lineItems });
       return res.json();
+    },
+  });
+
+  const saveQuoteMutation = useMutation<{ quoteId: string }>({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/quotes", {
+        countryId,
+        cityType,
+        marginPct,
+        lineItems,
+        clientName,
+        projectName,
+        notes: notes || undefined,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setShowSaveDialog(false);
+      navigate(`/quotes/${data.quoteId}`);
     },
   });
 
@@ -180,7 +207,11 @@ export default function EstimateCalc() {
         data-testid="button-calculate"
         className="w-full"
       >
-        <Calculator className="w-4 h-4 me-2" />
+        {estimateMutation.isPending ? (
+          <Loader2 className="w-4 h-4 me-2 animate-spin" />
+        ) : (
+          <Calculator className="w-4 h-4 me-2" />
+        )}
         {estimateMutation.isPending ? "Calculating…" : "Calculate Estimate"}
       </Button>
 
@@ -195,7 +226,18 @@ export default function EstimateCalc() {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>Results — {result.countryName}</span>
-              <Badge variant="outline">{result.currency}</Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline">{result.currency}</Badge>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowSaveDialog(true)}
+                  data-testid="button-save-quote"
+                >
+                  <Save className="w-4 h-4 me-1" />
+                  Save Quote
+                </Button>
+              </div>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -244,6 +286,69 @@ export default function EstimateCalc() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
+        <DialogContent data-testid="dialog-save-quote">
+          <DialogHeader>
+            <DialogTitle>Save Quote</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="input-client-name">Client Name</Label>
+              <Input
+                id="input-client-name"
+                data-testid="input-client-name"
+                placeholder="e.g. Dupont SAS"
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="input-project-name">Project Name</Label>
+              <Input
+                id="input-project-name"
+                data-testid="input-project-name"
+                placeholder="e.g. Kitchen Renovation 2026"
+                value={projectName}
+                onChange={(e) => setProjectName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="input-notes">Notes (optional)</Label>
+              <Textarea
+                id="input-notes"
+                data-testid="input-notes"
+                placeholder="Any additional notes…"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={3}
+              />
+            </div>
+            {saveQuoteMutation.isError && (
+              <p className="text-destructive text-sm">
+                {(saveQuoteMutation.error as any)?.message ?? "Failed to save quote"}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowSaveDialog(false)} data-testid="button-cancel-save">
+              Cancel
+            </Button>
+            <Button
+              onClick={() => saveQuoteMutation.mutate()}
+              disabled={saveQuoteMutation.isPending || !clientName.trim() || !projectName.trim()}
+              data-testid="button-confirm-save"
+            >
+              {saveQuoteMutation.isPending ? (
+                <Loader2 className="w-4 h-4 me-2 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4 me-2" />
+              )}
+              {saveQuoteMutation.isPending ? "Saving…" : "Save Quote"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

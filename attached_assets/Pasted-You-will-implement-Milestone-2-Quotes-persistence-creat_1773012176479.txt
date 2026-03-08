@@ -1,0 +1,44 @@
+You will implement Milestone 2: Quotes persistence (create/read/list) WITHOUT breaking or refactoring the existing pricing engine, existing config files, or changing any key casing.
+
+STRICT RULES:
+- Do NOT edit these three files at all:
+  - apps/api/src/config/countryProfiles.js
+  - apps/api/src/config/pricingMatrix.js
+  - apps/api/src/config/tradeCatalog.js
+- Do NOT rename any keys inside pricing/country/trade objects.
+- Do NOT change the pricing algorithm already implemented in apps/api/src/utils/pricingEngine.ts (or current engine path). Only import and call it.
+- Keep existing routes working (especially /api/estimate and /api/estimate/catalog and the calculator page).
+
+GOAL:
+Add a Quote model with persistence and API endpoints:
+1) POST /api/quotes
+   - Body includes: countryId, cityType, marginPct, clientName, projectName, notes (optional), lineItems[]
+   - Validate with Zod.
+   - Use existing pricing engine to compute: lines breakdown + subtotalExclVat + vatRate + vatAmount + totalInclVat + currency
+   - Persist the full quote (inputs + computed outputs) in SQLite (preferred) or a JSON file if SQLite is not available.
+   - Return: { quoteId, ...fullQuote }
+
+2) GET /api/quotes/:id
+   - Return the stored quote exactly as saved.
+
+3) GET /api/quotes
+   - Return a list of saved quotes (id, clientName, projectName, countryId, totalInclVat, currency, createdAt) sorted newest first.
+
+FRONTEND:
+- Add a minimal page /quotes:
+  - List quotes from GET /api/quotes
+  - Click item opens /quotes/:id
+- Add a page /quotes/:id:
+  - Fetch quote by id and render: header (client/project/country/date), line items table, totals.
+- In the existing estimate calculator page, add a “Save Quote” button:
+  - Sends current calculator state to POST /api/quotes
+  - On success, navigates to /quotes/:id
+
+IMPLEMENTATION DETAILS:
+- Use a small SQLite schema:
+  - quotes table: id TEXT PK, createdAt TEXT, updatedAt TEXT, data JSON TEXT
+- Keep code minimal, readable, and tested:
+  - Add a few basic tests (or simple runtime checks) to ensure create/read/list works.
+- After finishing, run the server and do a quick smoke test:
+  - Create quote -> list -> open quote page.
+Return a short summary of files created/modified and how to test.
