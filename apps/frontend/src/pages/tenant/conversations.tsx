@@ -117,7 +117,7 @@ export default function Conversations() {
   };
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex h-[calc(100vh-3.5rem)] overflow-hidden">
       {/* Sidebar */}
       <div className="w-80 flex-shrink-0 border-r flex flex-col bg-background">
         <div className="p-3 border-b">

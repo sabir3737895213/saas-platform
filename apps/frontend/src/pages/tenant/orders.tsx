@@ -55,7 +55,7 @@ export default function Orders() {
   ];
 
   return (
-    <div className="relative overflow-auto h-full bg-slate-950">
+    <div className="relative bg-slate-950">
 
       {/* ── Ambient glow blobs ─────────────────────────────────────────── */}
       <div aria-hidden="true" className="pointer-events-none absolute -top-32 -left-24 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl opacity-60" />

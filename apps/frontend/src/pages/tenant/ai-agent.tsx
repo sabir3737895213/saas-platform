@@ -117,7 +117,7 @@ export default function AiAgent() {
   };
 
   return (
-    <div className="h-full overflow-auto">
+    <div className="min-h-full">
       <div className="p-6 space-y-6 max-w-6xl mx-auto">
         {/* Header */}
         <div className="flex items-start gap-3">

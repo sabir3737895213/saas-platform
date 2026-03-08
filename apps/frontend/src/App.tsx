@@ -73,7 +73,7 @@ function TenantLayout() {
             <AppHeader />
           </header>
           <ActivationWall />
-          <main className="flex-1 overflow-hidden">
+          <main className="flex-1 min-h-0 tenant-scroll">
             <Routes>
               <Route path="/"             element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard"    element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />

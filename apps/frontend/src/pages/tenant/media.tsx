@@ -30,7 +30,7 @@ export default function Media() {
   const filtered = MEDIA_ITEMS.filter(m => m.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <div className="p-6 space-y-6 overflow-auto h-full">
+    <div className="p-6 space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Media Library</h1>

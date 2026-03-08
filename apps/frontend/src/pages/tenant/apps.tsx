@@ -22,7 +22,7 @@ const catColor: Record<string, string> = {
 
 export default function Apps() {
   return (
-    <div className="p-6 space-y-6 overflow-auto h-full">
+    <div className="p-6 space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">App Marketplace</h1>
         <p className="text-muted-foreground text-sm mt-1">Extend WhatsDash with powerful add-on apps</p>

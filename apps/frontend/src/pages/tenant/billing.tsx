@@ -49,7 +49,7 @@ export default function Billing() {
   const usagePct = usage ? Math.min(100, Math.round((usage.tokensUsed / usage.planLimit) * 100)) : 0;
 
   return (
-    <div className="p-6 space-y-6 overflow-auto h-full max-w-3xl">
+    <div className="p-6 space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Billing & Usage</h1>
         <p className="text-muted-foreground text-sm mt-1">Manage your subscription and monitor AI token consumption</p>
