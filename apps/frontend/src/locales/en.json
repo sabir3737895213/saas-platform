@@ -279,6 +279,22 @@
   "actions": {
     "search_estimates": "Search by number or title…"
   },
+  "devis": {
+    "downloadsSubtitle": "Download and manage your generated estimates. Open the AI assistant to refine any estimate.",
+    "noEstimates": "No estimates yet. Generate one from Devis Builder.",
+    "assistant": {
+      "title": "AI Devis Assistant",
+      "subtitle": "Ask me to add items, adjust quantities, change materials, or explain any line.",
+      "placeholder": "e.g. Add 15m² of tiling at baseline cost…",
+      "openBtn": "Open Assistant",
+      "closeBtn": "Close",
+      "emptyHint": "Select an estimate to start a conversation.",
+      "thinking": "Thinking…",
+      "patchNotice": "Estimate updated — totals recalculated server-side.",
+      "errorParse": "AI returned an unexpected response. Please try again.",
+      "send": "Send"
+    }
+  },
   "landing": {
     "hero_title": "The WhatsApp SaaS Platform Built for Growth",
     "hero_subtitle": "Manage WhatsApp sessions, generate AI construction estimates, and send targeted email campaigns — all in one multi-tenant dashboard.",

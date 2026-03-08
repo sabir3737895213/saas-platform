@@ -279,6 +279,22 @@
   "actions": {
     "search_estimates": "Rechercher par numéro ou titre…"
   },
+  "devis": {
+    "downloadsSubtitle": "Téléchargez et gérez vos devis générés. Ouvrez l'assistant IA pour affiner n'importe quel devis.",
+    "noEstimates": "Aucun devis pour le moment. Générez-en un depuis le Générateur de Devis.",
+    "assistant": {
+      "title": "Assistant IA Devis",
+      "subtitle": "Demandez-moi d'ajouter des postes, d'ajuster des quantités ou d'expliquer une ligne.",
+      "placeholder": "ex. Ajouter 15m² de carrelage au coût de base…",
+      "openBtn": "Ouvrir l'assistant",
+      "closeBtn": "Fermer",
+      "emptyHint": "Sélectionnez un devis pour commencer.",
+      "thinking": "Réflexion en cours…",
+      "patchNotice": "Devis mis à jour — totaux recalculés côté serveur.",
+      "errorParse": "L'IA a renvoyé une réponse inattendue. Veuillez réessayer.",
+      "send": "Envoyer"
+    }
+  },
   "landing": {
     "badge_tagline": "Plateforme SaaS Multi-Locataires",
     "footer_rights": "Tous droits réservés.",

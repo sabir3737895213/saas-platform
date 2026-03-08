@@ -279,6 +279,22 @@
   "actions": {
     "search_estimates": "Buscar por número o título…"
   },
+  "devis": {
+    "downloadsSubtitle": "Descargue y gestione sus presupuestos generados. Abra el asistente IA para perfeccionar cualquier presupuesto.",
+    "noEstimates": "Aún no hay presupuestos. Genere uno desde el Constructor de Presupuestos.",
+    "assistant": {
+      "title": "Asistente IA de Presupuestos",
+      "subtitle": "Pídame añadir partidas, ajustar cantidades, cambiar materiales o explicar cualquier línea.",
+      "placeholder": "ej. Añadir 15m² de alicatado al coste base…",
+      "openBtn": "Abrir asistente",
+      "closeBtn": "Cerrar",
+      "emptyHint": "Seleccione un presupuesto para iniciar una conversación.",
+      "thinking": "Pensando…",
+      "patchNotice": "Presupuesto actualizado — totales recalculados en el servidor.",
+      "errorParse": "La IA devolvió una respuesta inesperada. Inténtelo de nuevo.",
+      "send": "Enviar"
+    }
+  },
   "landing": {
     "badge_tagline": "Plataforma SaaS Multi-Tenant",
     "footer_rights": "Todos los derechos reservados.",

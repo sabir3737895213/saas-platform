@@ -561,4 +561,107 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// POST /:id/assistant — AI chat assistant for an existing estimate
+router.post("/:id/assistant", async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { message } = req.body;
+
+    if (!message?.trim()) {
+      return res.status(400).json({ error: "message is required" });
+    }
+
+    const d = await storage.getDevis(id);
+    if (!d || d.tenantId !== req.tenant!.id) {
+      return res.status(404).json({ error: "Not found" });
+    }
+
+    const items = d.items as DevisItem[];
+    const profile = COUNTRY_PROFILES[d.countryCode];
+
+    const systemPrompt = `You are "Devis Assistant", a professional construction estimator helping contractors refine existing estimates.
+
+Respond in valid JSON only — no markdown, no extra keys.
+
+Schema:
+{
+  "action": "PATCH_ESTIMATE" | "INFO",
+  "text": "string — your message to the contractor",
+  "patch": { "items": [ ...full updated item array... ] }
+}
+
+Rules:
+- Use "PATCH_ESTIMATE" only when the user asks to add, remove, or modify line items or quantities.
+- Use "INFO" for questions, explanations, or advice that does not modify the estimate.
+- When patching, return the FULL items array (existing + new/modified), never a partial list.
+- Each item must include: title, description, category (materials|labor|other), unit, quantity (number), unitPrice (number|null), assumption (string|null).
+- DO NOT compute totals — the server recalculates subtotal, VAT, and total.
+- Respond in the same language as the estimate: "${d.language}".
+
+Current estimate:
+${JSON.stringify({
+  title: d.title,
+  countryCode: d.countryCode,
+  currency: d.currency,
+  vatRate: d.vatRate,
+  marginPct: d.marginPct ?? 0,
+  subtotal: d.subtotal,
+  total: d.total,
+  city: d.city ?? "not specified",
+  items: items.map((it, i) => ({
+    n: i + 1, title: it.title, category: it.category,
+    unit: it.unit, quantity: it.quantity, unitPrice: it.unitPrice,
+  })),
+}, null, 2)}
+
+Pricing context: ${profile ? `${profile.name} (${d.countryCode}), currency ${profile.currency}, VAT ${d.vatRate}%${d.city ? ", city: " + d.city : ""}` : d.countryCode}`;
+
+    const { replyText } = await callOpenRouterForTenant({
+      tenant: req.tenant!,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: message },
+      ],
+      purpose: "devis_assistant",
+    });
+
+    let data: any;
+    try {
+      const clean = replyText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+      data = JSON.parse(clean);
+    } catch {
+      return res.json({ replyText: replyText.slice(0, 600), estimate: d });
+    }
+
+    if (data.action === "PATCH_ESTIMATE" && Array.isArray(data.patch?.items)) {
+      const updatedItems: DevisItem[] = data.patch.items.map((item: any) => ({
+        title: String(item.title ?? ""),
+        description: String(item.description ?? ""),
+        category: ["materials", "labor", "other"].includes(item.category) ? item.category : "other",
+        unit: String(item.unit ?? "unit"),
+        quantity: Number(item.quantity ?? 0),
+        unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
+        assumption: item.assumption ? String(item.assumption) : null,
+      }));
+
+      const { subtotal, vatAmount, total } = computeTotals(updatedItems, Number(d.vatRate), d.marginPct ?? 0);
+
+      const updated = await storage.updateDevis(id, {
+        items: updatedItems,
+        subtotal,
+        vatAmount,
+        total,
+      });
+
+      return res.json({ replyText: data.text || "Estimate updated.", estimate: updated });
+    }
+
+    return res.json({ replyText: data.text || replyText.slice(0, 600), estimate: d });
+  } catch (e: any) {
+    console.error("[Devis Assistant]", e.message);
+    const status = e.response?.status ?? 500;
+    res.status(status).json({ error: e.response?.data?.error?.message ?? e.message });
+  }
+});
+
 export default router;
