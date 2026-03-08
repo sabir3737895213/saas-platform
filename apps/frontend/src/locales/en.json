@@ -94,7 +94,12 @@
     "tableColLastMsg": "Last Message",
     "tableColTime": "Time",
     "tableColSender": "Sender",
-    "tableColSenderUser": "User"
+    "tableColSenderUser": "User",
+    "kpis": {
+      "devisThisMonth": "Devis This Month",
+      "devisRevenue": "Revenue",
+      "customers": "Customers"
+    }
   },
   "orders": {
     "title": "Orders",

@@ -324,6 +324,81 @@ router.patch("/settings/locale", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// ── Metrics overview (dashboard analytics hub) ──────────────────────────────
+router.get("/metrics/overview", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenantId = req.tenant!.id;
+    const [stats, devisList, campaigns, conversations, adminSettings] = await Promise.all([
+      storage.getStats(tenantId),
+      storage.getDevisList(tenantId),
+      storage.getCampaigns(tenantId),
+      storage.getConversations(tenantId),
+      storage.getAdminSettings(),
+    ]);
+
+    const plan = req.tenant!.plan ?? "FREE";
+    const LIMITS: Record<string, number> = { FREE: 100_000, PRO: 10_000_000, BUSINESS: 100_000_000 };
+    const planLimit      = LIMITS[plan] ?? LIMITS.FREE;
+    const tokensUsed     = stats.tokensUsed;
+    const tokensRemaining = Math.max(0, planLimit - tokensUsed);
+    const tokenLimitPct  = planLimit > 0 ? Math.min(Math.round((tokensUsed / planLimit) * 100), 100) : 0;
+
+    const sellPricePer1M = parseFloat(adminSettings?.sellTokenPricePer1M ?? "0.75");
+    const currency       = adminSettings?.currency ?? "EUR";
+    const estimatedCost  = (tokensUsed * (sellPricePer1M / 1_000_000)).toFixed(2);
+
+    const now            = new Date();
+    const firstOfMonth   = new Date(now.getFullYear(), now.getMonth(), 1);
+    const devisThisMo    = devisList.filter((d: any) => d.createdAt && new Date(d.createdAt) >= firstOfMonth);
+    const devisRevenue   = devisThisMo.reduce((s: number, d: any) => s + parseFloat(String(d.total ?? "0")), 0);
+
+    // 7-day conversation chart
+    const days: { label: string; date: string; value: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      days.push({ date: d.toISOString().slice(0, 10), label: d.toLocaleDateString("en", { weekday: "short" }), value: 0 });
+    }
+    conversations.forEach((c: any) => {
+      const key  = new Date(c.updatedAt ?? "").toISOString().slice(0, 10);
+      const slot = days.find((d) => d.date === key);
+      if (slot) slot.value++;
+    });
+
+    const running   = campaigns.filter((c: any) => c.status === "RUNNING").length;
+    const completed = campaigns.filter((c: any) => c.status === "COMPLETED").length;
+    const other     = campaigns.length - running - completed;
+
+    res.json({
+      kpis: {
+        totalCustomers:        stats.totalCustomers,
+        activeConversations:   stats.activeConversations,
+        totalCampaigns:        stats.totalCampaigns,
+        messagesUsed:          stats.messagesUsed,
+        tokensUsed,
+        tokensRemaining,
+        tokenLimitPct,
+        planLimit,
+        devisTotal:            devisList.length,
+        devisThisMonth:        devisThisMo.length,
+        devisRevenueThisMonth: devisRevenue.toFixed(2),
+        estimatedCost,
+        currency,
+      },
+      charts: {
+        activity7d:        days,
+        campaignBreakdown: [
+          { name: "Running",   value: running },
+          { name: "Completed", value: completed },
+          { name: "Other",     value: other },
+        ],
+      },
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Token usage billing summary ─────────────────────────────────────────────
 router.get("/billing/usage-summary", async (req: AuthRequest, res: Response) => {
   try {

@@ -94,7 +94,12 @@
     "tableColLastMsg": "Dernier message",
     "tableColTime": "Heure",
     "tableColSender": "Émetteur",
-    "tableColSenderUser": "Utilisateur"
+    "tableColSenderUser": "Utilisateur",
+    "kpis": {
+      "devisThisMonth": "Devis ce mois",
+      "devisRevenue": "Chiffre d'affaires",
+      "customers": "Clients"
+    }
   },
   "orders": {
     "title": "Commandes",

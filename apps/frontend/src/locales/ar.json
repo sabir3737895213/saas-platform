@@ -94,7 +94,12 @@
     "tableColLastMsg": "آخر رسالة",
     "tableColTime": "الوقت",
     "tableColSender": "المُرسِل",
-    "tableColSenderUser": "مستخدم"
+    "tableColSenderUser": "مستخدم",
+    "kpis": {
+      "devisThisMonth": "عروض الأسعار هذا الشهر",
+      "devisRevenue": "الإيرادات",
+      "customers": "العملاء"
+    }
   },
   "orders": {
     "title": "الطلبات",
