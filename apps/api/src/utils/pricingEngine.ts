@@ -1,22 +1,48 @@
-import { createRequire } from "module";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 
-const require = createRequire(import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const configDir = path.resolve(__dirname, "../config");
 
-const { COUNTRY_PROFILES } = require("../config/data/countryProfiles.js") as {
-  COUNTRY_PROFILES: Array<{ id: string; name: string; currency: string; vat: number; labor_rate: number }>;
-};
-const { PRICING_MATRIX } = require("../config/data/pricingMatrix.js") as {
-  PRICING_MATRIX: Record<string, Record<string, { unit: string; low: number; typical: number; high: number }>>;
-};
-const { TRADE_CATALOG } = require("../config/data/tradeCatalog.js") as {
-  TRADE_CATALOG: Array<{ id: string; icon: string; group: string; uiOrder: number; titleKey: string; descKey: string; unitKey: string }>;
+function loadDataModule(filename: string): Record<string, unknown> {
+  const absPath = path.join(configDir, filename);
+  const code = readFileSync(absPath, "utf8");
+  const exports: Record<string, unknown> = {};
+  const modObj = { exports };
+  vm.runInNewContext(code, { module: modObj, exports });
+  return modObj.exports as Record<string, unknown>;
+}
+
+const { COUNTRY_PROFILES } = loadDataModule("countryProfiles.js") as {
+  COUNTRY_PROFILES: Array<{
+    id: string;
+    name: string;
+    currency: string;
+    vat: number;
+    labor_rate: number;
+    locationMultipliers?: Record<string, number>;
+  }>;
 };
 
-const CITY_MULTIPLIERS: Record<string, number> = {
-  capital: 1.25,
-  majorCity: 1.10,
-  midCity: 1.00,
-  rural: 0.88,
+const { PRICING_MATRIX } = loadDataModule("pricingMatrix.js") as {
+  PRICING_MATRIX: Record<
+    string,
+    Record<string, { unit: string; low: number; typical: number; high: number }>
+  >;
+};
+
+const { TRADE_CATALOG } = loadDataModule("tradeCatalog.js") as {
+  TRADE_CATALOG: Array<{
+    id: string;
+    icon: string;
+    group: string;
+    uiOrder: number;
+    titleKey: string;
+    descKey: string;
+    unitKey: string;
+  }>;
 };
 
 export interface LineItemInput {
@@ -29,7 +55,7 @@ export interface LineItemInput {
 export interface EstimateInput {
   countryId: string;
   lineItems: LineItemInput[];
-  cityType?: "capital" | "majorCity" | "midCity" | "rural";
+  cityType?: string;
   marginPct?: number;
   vatOverride?: number;
 }
@@ -40,7 +66,7 @@ export interface LineResult {
   quantity: number;
   pricePoint: string;
   baseRate: number;
-  cityMultiplier: number;
+  locationMultiplier: number;
   marginPct: number;
   unitPrice: number;
   lineTotal: number;
@@ -69,15 +95,19 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
 
   const country = COUNTRY_PROFILES.find((c) => c.id === countryId);
   if (!country) {
-    return { error: `Country "${countryId}" not found in COUNTRY_PROFILES. Valid IDs: ${COUNTRY_PROFILES.map((c) => c.id).join(", ")}` };
+    return {
+      error: `Country "${countryId}" not found in COUNTRY_PROFILES. Valid IDs: ${COUNTRY_PROFILES.map((c) => c.id).join(", ")}`,
+    };
   }
 
   const countryMatrix = PRICING_MATRIX[countryId];
   if (!countryMatrix) {
-    return { error: `No pricing data found in PRICING_MATRIX for country "${countryId}"` };
+    return { error: `No pricing data in PRICING_MATRIX for country "${countryId}"` };
   }
 
-  const cityMultiplier = CITY_MULTIPLIERS[cityType] ?? 1.0;
+  const locationMultiplier: number =
+    country.locationMultipliers?.[cityType] ?? 1.0;
+
   const vatRate = vatOverride !== undefined ? vatOverride : country.vat;
 
   const lines: LineResult[] = [];
@@ -85,21 +115,27 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
   for (const item of lineItems) {
     const trade = TRADE_CATALOG.find((t) => t.id === item.tradeId);
     if (!trade) {
-      return { error: `Trade "${item.tradeId}" not found in TRADE_CATALOG. Valid IDs: ${TRADE_CATALOG.map((t) => t.id).join(", ")}` };
+      return {
+        error: `Trade "${item.tradeId}" not found in TRADE_CATALOG. Valid IDs: ${TRADE_CATALOG.map((t) => t.id).join(", ")}`,
+      };
     }
 
     const tradeRates = countryMatrix[item.tradeId];
     if (!tradeRates) {
-      return { error: `No pricing data in PRICING_MATRIX["${countryId}"]["${item.tradeId}"]` };
+      return {
+        error: `No pricing data in PRICING_MATRIX["${countryId}"]["${item.tradeId}"]`,
+      };
     }
 
     const pricePoint = item.pricePoint ?? "typical";
     const baseRate = tradeRates[pricePoint];
     if (baseRate === undefined) {
-      return { error: `pricePoint "${pricePoint}" not valid for trade "${item.tradeId}". Use: low, typical, high` };
+      return {
+        error: `pricePoint "${pricePoint}" not valid for trade "${item.tradeId}". Use: low, typical, high`,
+      };
     }
 
-    const unitPrice = +(baseRate * cityMultiplier * (1 + marginPct)).toFixed(2);
+    const unitPrice = +(baseRate * locationMultiplier * (1 + marginPct)).toFixed(2);
     const lineTotal = +(item.quantity * unitPrice).toFixed(2);
 
     const lineResult: LineResult = {
@@ -108,20 +144,22 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
       quantity: item.quantity,
       pricePoint,
       baseRate,
-      cityMultiplier,
+      locationMultiplier,
       marginPct,
       unitPrice,
       lineTotal,
     };
 
     if (item.wastageFactorPct !== undefined && item.wastageFactorPct > 0) {
-      lineResult.materialQuantityOrdered = +(item.quantity * (1 + item.wastageFactorPct)).toFixed(3);
+      lineResult.materialQuantityOrdered = +(
+        item.quantity * (1 + item.wastageFactorPct)
+      ).toFixed(3);
     }
 
     lines.push(lineResult);
   }
 
-  const subtotalExclVat = +lines.reduce((sum, l) => sum + l.lineTotal, 0).toFixed(2);
+  const subtotalExclVat = +lines.reduce((s, l) => s + l.lineTotal, 0).toFixed(2);
   const vatAmount = +(subtotalExclVat * vatRate).toFixed(2);
   const totalInclVat = +(subtotalExclVat + vatAmount).toFixed(2);
 
