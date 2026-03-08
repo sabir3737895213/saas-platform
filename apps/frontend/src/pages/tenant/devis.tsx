@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuthStore } from "@/store/auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,7 +23,7 @@ import {
 interface CountryOption { code: string; name: string; currency: string; vatRate: number; languages: string[] }
 interface DevisItem { title: string; description: string; category: string; unit: string; quantity: number; unitPrice: number | null; assumption: string | null }
 interface Devis {
-  id: string; title: string; countryCode: string; currency: string; language: string; vatRate: number;
+  id: string; estimateNumber: string | null; title: string; countryCode: string; currency: string; language: string; vatRate: number;
   items: DevisItem[]; globalAssumptions: string[]; clientQuestions: string[]; exclusions: string[];
   pricingNotes: string | null; subtotal: number | null; vatAmount: number | null; total: number | null;
   status: string; createdAt: string; userRequest: any;
@@ -55,10 +56,12 @@ function hasTBD(items: DevisItem[]) {
 
 export default function DevisAI() {
   const { toast } = useToast();
+  const token = useAuthStore((s) => s.token);
   const qc = useQueryClient();
   const [showGenerate, setShowGenerate] = useState(false);
   const [selectedDevis, setSelectedDevis] = useState<Devis | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [downloadingPdf, setDownloadingPdf] = useState<string | null>(null);
 
   const { data: countries = [], isLoading: countriesLoading } = useQuery<CountryOption[]>({
     queryKey: ["/api/tenant/devis/countries"],
@@ -100,6 +103,29 @@ export default function DevisAI() {
   });
 
   const onGenerate = (values: GenerateFormValues) => generateMutation.mutate(values);
+
+  async function downloadPdf(id: string, estimateNumber: number | string | null) {
+    setDownloadingPdf(id);
+    try {
+      const resp = await fetch(`/api/tenant/devis/${id}/pdf`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok) throw new Error("Download failed");
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `devis-${estimateNumber ?? id.slice(0, 8)}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast({ variant: "destructive", title: "PDF download failed" });
+    } finally {
+      setDownloadingPdf(null);
+    }
+  }
 
   const toggleSection = (key: string) =>
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -328,16 +354,18 @@ export default function DevisAI() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <a
-                    href={`/api/tenant/devis/${selectedDevis.id}/pdf`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     data-testid="button-download-pdf"
+                    disabled={downloadingPdf === selectedDevis.id}
+                    onClick={() => downloadPdf(selectedDevis.id, selectedDevis.estimateNumber)}
                   >
-                    <Button variant="outline" size="sm">
-                      <Download className="w-4 h-4 mr-2" />PDF
-                    </Button>
-                  </a>
+                    {downloadingPdf === selectedDevis.id
+                      ? <Loader2 className="w-4 h-4 me-2 animate-spin" />
+                      : <Download className="w-4 h-4 me-2" />}
+                    PDF
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
