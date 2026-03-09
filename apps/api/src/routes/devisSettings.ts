@@ -34,8 +34,8 @@ router.put("/", async (req: AuthRequest, res: Response) => {
       locale: locale ?? "fr-FR",
       vatRateDefault: vatRateDefault !== undefined ? Number(vatRateDefault) : (profile?.vatRate ?? 20),
       defaultMarginPct: defaultMarginPct !== undefined ? Number(defaultMarginPct) : 10,
-      laborIndexOverride: laborIndexOverride !== undefined ? Number(laborIndexOverride) : null,
-      materialIndexOverride: materialIndexOverride !== undefined ? Number(materialIndexOverride) : null,
+      laborIndexOverride: laborIndexOverride !== undefined && Number(laborIndexOverride) > 0 ? Number(laborIndexOverride) : null,
+      materialIndexOverride: materialIndexOverride !== undefined && Number(materialIndexOverride) > 0 ? Number(materialIndexOverride) : null,
       region: region ?? null,
       city: city ?? null,
       paymentTermsText: paymentTermsText ?? null,
@@ -59,8 +59,8 @@ router.get("/preview-rates", async (req: AuthRequest, res: Response) => {
     if (!profile) return res.status(400).json({ error: `Unknown country: ${country}` });
 
     const settings = await storage.getDevisSettings(tenantId);
-    const laborMult = (settings?.laborIndexOverride ?? 1.0) * profile.laborMultiplier;
-    const matMult = (settings?.materialIndexOverride ?? 1.0) *
+    const laborMult = (settings?.laborIndexOverride || 1.0) * profile.laborMultiplier;
+    const matMult = (settings?.materialIndexOverride || 1.0) *
       (quality === "premium" ? profile.materialsMultiplierPremium : profile.materialsMultiplierStandard);
     const cityMult = getCityMultiplier(city);
 
