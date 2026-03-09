@@ -1,0 +1,79 @@
+You are working inside this Replit project. Goal: fix the issue where settings changes only reflect in a “back/admin” area but NOT on the /dashboard UI, and flags/country badges don’t show on dashboard while they show elsewhere.
+
+CRITICAL CONSTRAINTS
+- Do NOT change naming casing of any existing keys anywhere (keep keys exactly as-is; no camelCase→snake_case etc).
+- Do NOT modify the content/shape of these 3 config data files unless explicitly instructed: 
+  apps/api/src/config/countryProfiles.js
+  apps/api/src/config/pricingMatrix.js
+  apps/api/src/config/tradeCatalog.js
+- Do NOT break existing working pages (estimate-calc, quotes pages, public quote page, etc).
+- Prefer minimal, safe, incremental changes.
+- If you need shared state, add new files (Context/Store) rather than refactoring everything.
+
+STEP 0 — AUDIT & EXTRACT (must output a clear report first)
+1) Find the frontend router file(s) and list routes relevant to:
+   - /dashboard
+   - the settings page(s) (tenant settings, devis settings, etc)
+   - any “backoffice/admin” page where changes show correctly
+   Provide file paths and the exact component names for each route.
+2) Locate the dashboard component file. Identify how it loads data:
+   - Where it gets current country/tenant settings (API call? localStorage? context? props?)
+   - Whether it uses React Query/SWR or raw fetch.
+   - Whether it caches values at mount (useEffect with empty deps).
+3) Locate the settings save logic:
+   - which API endpoint is called
+   - whether it updates local state, localStorage, or invalidates query caches
+   - whether it triggers navigation or reload
+4) Locate where flags/country badges are rendered correctly (the “back/admin” area).
+   - Which component displays flags correctly?
+   - What data it uses for flags (emoji field? mapping? countryProfiles? CSS flags?).
+5) Summarize root cause candidates (top 3) based on the findings.
+
+Only after outputting the audit report, proceed to fix.
+
+STEP 1 — IMPLEMENT A ROBUST, PRO FIX
+Target behavior:
+- When user changes settings, /dashboard updates immediately (no manual refresh).
+- Country flag/badge appears on dashboard exactly like the area where it already works.
+- Works reliably even if user changes language or navigates away/back.
+
+Preferred solution hierarchy (choose the smallest that fits):
+A) If the app already uses React Query or SWR for tenant settings:
+   - Ensure settings are fetched via a single query key (e.g. ["tenantSettings"]).
+   - After saving settings, invalidate/refetch the relevant queries:
+     - tenant settings query
+     - dashboard summary query (if separate)
+   - Ensure dashboard uses the same query source rather than localStorage snapshots.
+B) If the app uses localStorage for settings:
+   - Keep localStorage but add a small event-based sync:
+     - After save: update localStorage AND dispatch a custom event "tenantSettingsUpdated".
+     - On dashboard: subscribe to that event and refresh its settings state.
+   - Avoid heavy refactors.
+C) If neither is clean:
+   - Introduce a tiny TenantSettingsContext (apps/frontend/src/contexts/TenantSettingsContext.tsx)
+     - Provider loads from API once (or from existing source)
+     - exposes settings + refresh() + updateLocal()
+     - dashboard and settings pages consume the same context
+   - Keep integration minimal.
+
+STEP 2 — FIX FLAGS/COUNTRY BADGE
+- Do NOT change countryProfiles data shape.
+- Reuse the same logic/component that already renders flags correctly.
+- If no reusable component exists, implement a small helper:
+  - getCountryDisplay(countryId) -> { name, currency, flagOrFallback }
+  - flag fallback can be emoji mapping (in a NEW helper file) without touching config data.
+- Make dashboard use this same helper/component so it matches the working area.
+
+STEP 3 — DELIVERABLES
+- Provide a list of exact files changed/added, with brief reason.
+- Provide a short manual test checklist:
+  1) Open /dashboard, note country badge/flag.
+  2) Go to settings, change country (e.g. FR→MA), save.
+  3) Return to /dashboard (or auto-redirect) and confirm badge/flag + currency change instantly.
+  4) Reload browser to confirm persistence.
+- Ensure TypeScript/ESM/CJS constraints remain correct. Do not add hacks like vm unless absolutely necessary.
+
+NOW DO IT:
+- First output the AUDIT REPORT.
+- Then implement the fix with minimal changes.
+- Keep the existing working routes untouched.

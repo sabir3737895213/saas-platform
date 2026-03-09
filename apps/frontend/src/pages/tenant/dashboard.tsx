@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { countryFlag } from "@/lib/countryFlag";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,7 @@ interface ConvItem {
   lastMessage?: { sender: string; content: string };
 }
 interface WhatsAppSession { connected?: boolean; phone?: string | null }
+interface DevisSettings { country: string; currency: string; vatRateDefault: number; defaultMarginPct: number }
 interface MetricsOverview {
   kpis: {
     totalCustomers: number;
@@ -128,6 +130,7 @@ export default function Dashboard() {
   const { data: session,  isLoading: sessionLoading }  = useQuery<WhatsAppSession | null>({ queryKey: ["/api/tenant/session"] });
   const { data: metrics,  isLoading: metricsLoading }  = useQuery<MetricsOverview>({ queryKey: ["/api/tenant/metrics/overview"] });
   const { data: convs,    isLoading: convsLoading }    = useQuery<ConvItem[]>({ queryKey: ["/api/tenant/conversations"] });
+  const { data: devisSettings }                        = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
 
   const plan        = tenant?.plan ?? "PRO";
   const kpis        = metrics?.kpis;
@@ -222,6 +225,17 @@ export default function Dashboard() {
             <Badge className="bg-teal-500/15 text-teal-400 border border-teal-500/25 px-2.5 py-0.5 text-[10px] font-bold tracking-widest">
               {plan}
             </Badge>
+            {devisSettings?.country && (
+              <Badge
+                className="bg-slate-800/60 text-slate-300 border border-white/10 px-2.5 py-0.5 text-[10px] font-semibold gap-1.5"
+                data-testid="badge-country"
+              >
+                <span>{countryFlag(devisSettings.country)}</span>
+                <span>{devisSettings.country}</span>
+                <span className="text-slate-500">·</span>
+                <span>{devisSettings.currency}</span>
+              </Badge>
+            )}
           </div>
         </div>
 
