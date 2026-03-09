@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -65,6 +65,8 @@ export default function DevisBuilderPage() {
   const [marginPct, setMarginPct] = useState<string>("10");
 
   const [generatedId, setGeneratedId] = useState<string | null>(null);
+  const [showDescError, setShowDescError] = useState(false);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
   const { data: countries = [] } = useQuery<Country[]>({ queryKey: ["/api/tenant/devis/countries"] });
   const { data: allTrades = [] } = useQuery<Trade[]>({ queryKey: ["/api/tenant/devis/trades"] });
@@ -146,6 +148,20 @@ export default function DevisBuilderPage() {
 
   const canNext1 = country.length === 2 && !!language;
   const canNext3 = projectDescription.trim().length >= 20;
+
+  const handleGenerateClick = useCallback(() => {
+    console.debug("[DevisBuilder] Generate clicked — valid:", canNext3, "pending:", generateMutation.isPending);
+    if (generateMutation.isPending) return;
+    if (!canNext3) {
+      setShowDescError(true);
+      descriptionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      descriptionRef.current?.focus();
+      return;
+    }
+    setShowDescError(false);
+    setStep(4);
+    generateMutation.mutate();
+  }, [canNext3, generateMutation]);
 
   const stepDetails = [
     { label: "Country", value: selectedCountryProfile?.name ?? country },
@@ -589,13 +605,29 @@ export default function DevisBuilderPage() {
             <div className="space-y-2">
               <Label>Project Description * <span className="text-muted-foreground text-xs">(min 20 chars)</span></Label>
               <Textarea
+                ref={descriptionRef}
                 value={projectDescription}
-                onChange={(e) => setProjectDescription(e.target.value)}
+                onChange={(e) => {
+                  setProjectDescription(e.target.value);
+                  if (showDescError && e.target.value.trim().length >= 20) setShowDescError(false);
+                }}
                 data-testid="textarea-builder-description"
                 rows={5}
                 placeholder="Describe all the work to be done in as much detail as possible: surfaces, materials, existing conditions, special requirements…"
+                className={showDescError && !canNext3 ? "border-destructive focus-visible:ring-destructive" : ""}
               />
-              <p className="text-xs text-muted-foreground">{projectDescription.length} chars · min 20 required</p>
+              <div className="flex items-center justify-between">
+                <p className={`text-xs ${showDescError && !canNext3 ? "text-destructive font-medium" : "text-muted-foreground"}`}>
+                  {projectDescription.trim().length} / 20 chars minimum
+                  {!canNext3 && ` — add ${20 - projectDescription.trim().length} more character${20 - projectDescription.trim().length === 1 ? "" : "s"}`}
+                </p>
+                {canNext3 && <p className="text-xs text-teal-500">✓ Description ready</p>}
+              </div>
+              {showDescError && !canNext3 && (
+                <p className="text-xs text-destructive" data-testid="error-desc-short">
+                  Please write at least 20 characters so the AI can generate an accurate estimate.
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -650,23 +682,37 @@ export default function DevisBuilderPage() {
               </div>
             </div>
 
-            <div className="flex justify-between">
-              <Button variant="outline" onClick={() => setStep(2)} data-testid="button-step3-back">
-                <ChevronLeft className="h-4 w-4 mr-1" />
-                Back
-              </Button>
-              <Button
-                onClick={() => {
-                  setStep(4);
-                  generateMutation.mutate();
-                }}
-                disabled={!canNext3}
-                data-testid="button-generate-estimate"
-                className="bg-teal-600 hover:bg-teal-700"
-              >
-                <Sparkles className="h-4 w-4 mr-2" />
-                Generate Estimate
-              </Button>
+            <div className="flex flex-col gap-2">
+              {!canNext3 && (
+                <p className="text-xs text-amber-500 text-right" data-testid="hint-generate-blocked">
+                  Add {20 - projectDescription.trim().length} more character{20 - projectDescription.trim().length === 1 ? "" : "s"} to the description to continue
+                </p>
+              )}
+              <div className="flex justify-between">
+                <Button variant="outline" onClick={() => setStep(2)} data-testid="button-step3-back">
+                  <ChevronLeft className="h-4 w-4 mr-1" />
+                  Back
+                </Button>
+                <Button
+                  onClick={handleGenerateClick}
+                  disabled={generateMutation.isPending}
+                  data-testid="button-generate-estimate"
+                  className={`${canNext3 ? "bg-teal-600 hover:bg-teal-700" : "bg-muted text-muted-foreground border border-border hover:bg-amber-500/10 hover:text-amber-500 hover:border-amber-500/30"} transition-colors`}
+                  aria-label={canNext3 ? "Generate Estimate" : `Generate Estimate — add ${20 - projectDescription.trim().length} more characters to description first`}
+                >
+                  {generateMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Generating…
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4 mr-2" />
+                      Generate Estimate
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
