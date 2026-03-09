@@ -6,6 +6,9 @@ import { sql as rawSql } from "drizzle-orm";
 import { callOpenRouterForTenant } from "../services/aiGateway.js";
 import { COUNTRY_PROFILES } from "../lib/countryProfiles.js";
 import { buildAdjustedMatrix, getCityMultiplier, TRADE_BASE_RATES } from "../config/adjustedMatrix.js";
+import { createRequire } from "module";
+const _devisRequire = createRequire(import.meta.url);
+const { WORK_STAGES } = _devisRequire("../config/workStages.js") as { WORK_STAGES: Record<string, any[]> };
 import type { AuthRequest } from "../middleware/tenant.js";
 
 const router = Router();
@@ -108,15 +111,22 @@ router.get("/countries", (_req: Request, res: Response) => {
   res.json(countries);
 });
 
-// GET /trades — list of supported trades with base rates
+// GET /trades — list of supported trades with base rates, grouping, and stages
 router.get("/trades", (_req: Request, res: Response) => {
-  const trades = Object.entries(TRADE_BASE_RATES).map(([key, t]) => ({
-    key,
-    label: t.label,
-    unit: t.unit,
-    description: t.description,
-    baseTotal: +(t.laborRate + t.materialRate).toFixed(2),
-  }));
+  const trades = Object.entries(TRADE_BASE_RATES).map(([key, t]) => {
+    const parentKey = (t as any).parentKey ?? null;
+    const stageKey = parentKey ?? key;
+    return {
+      key,
+      label: t.label,
+      unit: t.unit,
+      description: t.description,
+      baseTotal: +(t.laborRate + t.materialRate).toFixed(2),
+      parentKey,
+      group: (t as any).group ?? null,
+      stages: WORK_STAGES[key] ?? WORK_STAGES[stageKey] ?? [],
+    };
+  });
   res.json(trades);
 });
 

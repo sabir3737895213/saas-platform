@@ -186,6 +186,49 @@ router.get("/:id/pdf", async (req: Request, res: Response) => {
   doc.text("Provider signature:", 310, rowY, { width: 200 });
   doc.moveTo(50, rowY + 30).lineTo(230, rowY + 30).strokeColor("#999999").stroke();
   doc.moveTo(310, rowY + 30).lineTo(490, rowY + 30).strokeColor("#999999").stroke();
+  rowY += 50;
+
+  const linesWithStages = (d.lines ?? []).filter((l: any) => Array.isArray(l.stages) && l.stages.length > 0);
+  if (linesWithStages.length > 0) {
+    if (rowY > 680) { doc.addPage(); rowY = 50; }
+    doc.rect(50, rowY, 495, 20).fill("#1e293b");
+    doc.fontSize(11).font("Helvetica-Bold").fillColor("#ffffff");
+    doc.text("Appendix — Work Stages", 55, rowY + 4);
+    rowY += 26;
+
+    for (const l of linesWithStages) {
+      if (rowY > 720) { doc.addPage(); rowY = 50; }
+      doc.fontSize(10).font("Helvetica-Bold").fillColor("#1e293b");
+      doc.text(l.tradeId.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()), 50, rowY);
+      rowY += 14;
+
+      for (const stage of l.stages) {
+        if (rowY > 720) { doc.addPage(); rowY = 50; }
+        doc.fontSize(9).font("Helvetica-Bold").fillColor("#334155");
+        doc.text(`${stage.title}`, 60, rowY);
+        rowY += 12;
+        doc.fontSize(8).font("Helvetica").fillColor("#475569");
+        const wrapped = doc.heightOfString(stage.description, { width: 460 });
+        doc.text(stage.description, 68, rowY, { width: 460 });
+        rowY += wrapped + 2;
+        if (stage.notes) {
+          doc.fontSize(8).font("Helvetica-Oblique").fillColor("#64748b");
+          doc.text(`Note: ${stage.notes}`, 68, rowY, { width: 460 });
+          rowY += doc.heightOfString(`Note: ${stage.notes}`, { width: 460 }) + 2;
+        }
+        if (Array.isArray(stage.qualityChecks) && stage.qualityChecks.length > 0) {
+          doc.fontSize(8).font("Helvetica").fillColor("#0f766e");
+          for (const qc of stage.qualityChecks) {
+            if (rowY > 720) { doc.addPage(); rowY = 50; }
+            doc.text(`✓ ${qc}`, 72, rowY, { width: 458 });
+            rowY += 10;
+          }
+        }
+        rowY += 4;
+      }
+      rowY += 8;
+    }
+  }
 
   doc.end();
 });
@@ -246,6 +289,41 @@ router.get("/:id/xlsx", async (req: Request, res: Response) => {
   const totRow = sheet.addRow(["TOTAL incl. VAT", "", "", "", d.totalInclVat]);
   totRow.eachCell((c) => { c.font = { bold: true }; });
   totRow.getCell(5).numFmt = `"${xlsCurrency} "#,##0.00`;
+
+  const stageLines = (d.lines ?? []).filter((l: any) => Array.isArray(l.stages) && l.stages.length > 0);
+  if (stageLines.length > 0) {
+    const stageSheet = workbook.addWorksheet("Work Stages");
+    stageSheet.columns = [
+      { key: "trade",       width: 20 },
+      { key: "stageNum",    width: 6 },
+      { key: "title",       width: 30 },
+      { key: "description", width: 55 },
+      { key: "notes",       width: 40 },
+      { key: "checks",      width: 45 },
+    ];
+    const sh = stageSheet.addRow(["Trade", "#", "Stage Title", "Description", "Notes / Tips", "Quality Checks"]);
+    sh.eachCell((c) => {
+      c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } };
+    });
+    for (const l of stageLines) {
+      const tradeName = (l.tradeId as string).replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
+      (l.stages as any[]).forEach((stage, idx) => {
+        const sr = stageSheet.addRow([
+          idx === 0 ? tradeName : "",
+          idx + 1,
+          stage.title,
+          stage.description,
+          stage.notes ?? "",
+          Array.isArray(stage.qualityChecks) ? stage.qualityChecks.join(" | ") : "",
+        ]);
+        sr.alignment = { wrapText: true, vertical: "top" };
+        if (idx === 0) sr.getCell(1).font = { bold: true };
+      });
+      stageSheet.addRow([]);
+    }
+    stageSheet.eachRow((row) => { row.height = 22; });
+  }
 
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="quote-${shortId}.xlsx"`);

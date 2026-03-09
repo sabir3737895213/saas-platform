@@ -1,0 +1,42 @@
+We already fixed pricing to be non-zero and location-aware. Now we need PRO trade coverage and work stages so quotes look like real construction company devis.
+
+DO NOT break existing pricing engine, routes, PDF, or XLSX. Keep current configs and keep MA + CH.
+
+GOAL (Milestone A + B):
+1) Expand trade catalog into detailed trades + sub-trades:
+   - Target: 120–200 entries total.
+   - Keep the existing 12 parent trades, but add child keys for:
+     Painting (prep, primer, 2 coats matte/satin, anti-humidity, exterior, decorative stucco)
+     Placo/Drywall (partitions simple/double, acoustic, fire-rated, ceilings, joints/taping, insulation integration)
+     Tiling (ceramic, porcelain, mosaic, large format, marble, bathroom waterproofing, skirting, adhesives)
+     Flooring (laminate, parquet, vinyl, epoxy)
+     Plumbing (rough-in, fixtures install, bathroom set)
+     Electricity (panel, sockets, lighting points, low current)
+     etc.
+   - Each entry must have:
+     key, label, description, unit, group, parentKey(optional)
+
+2) Add a NEW config file:
+   apps/api/src/config/workStages.js (CommonJS)
+   It must export WORK_STAGES keyed by tradeKey.
+   For every trade/sub-trade provide 3–8 stages.
+   Each stage has:
+     id, title, description, unit(optional), notes(optional), qualityChecks(optional)
+
+3) Backend: extend quote context so each line item includes stages:
+   - In pricingEngine/buildQuoteContext, when generating a line, attach:
+     stages: WORK_STAGES[line.tradeKey] || WORK_STAGES[parentKey] || []
+   - Do not change pricing math.
+   - Ensure PDF and XLSX include the stages section under each line item.
+
+4) Frontend:
+   - In devis-builder Step 2 and estimate results pages, show sub-trades (grouped under parent).
+   - Add a toggle: “Show advanced trades” (default OFF so UI stays clean).
+   - When a trade is selected, show its stages in the summary panel.
+
+VALIDATION:
+- No stages => render nothing (no crash).
+- Must work for MA and CH too (pricing already works).
+- Keep the app compiling with Vite/TSX.
+
+Deliver changed files only and keep them minimal.

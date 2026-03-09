@@ -2,6 +2,16 @@ import { createRequire } from "module";
 
 const _require = createRequire(import.meta.url);
 
+const { WORK_STAGES: _rawStages } = _require("../config/workStages.js") as {
+  WORK_STAGES: Record<string, Array<{ id: string; title: string; description: string; unit?: string; notes?: string; qualityChecks?: string[] }>>;
+};
+const WORK_STAGES = _rawStages;
+
+const TRADE_STAGE_ALIASES: Record<string, string> = {
+  plaster_drywall: "placo",
+  kitchen_install: "kitchen",
+};
+
 const { COUNTRY_PROFILES: _rawProfiles } = _require("../config/countryProfiles.js") as {
   COUNTRY_PROFILES: Array<{
     id: string;
@@ -71,6 +81,15 @@ export interface EstimateInput {
   vatType?: "standard" | "reduced";
 }
 
+export interface WorkStage {
+  id: string;
+  title: string;
+  description: string;
+  unit?: string;
+  notes?: string;
+  qualityChecks?: string[];
+}
+
 export interface LineTrace {
   formula: string;
   baseRate: number;
@@ -93,6 +112,7 @@ export interface LineResult {
   lineTotal: number;
   materialQuantityOrdered?: number;
   trace: LineTrace;
+  stages: WorkStage[];
 }
 
 export interface EstimateResult {
@@ -233,6 +253,9 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
       wastageFactorPct: item.wastageFactorPct,
     };
 
+    const stageKey = TRADE_STAGE_ALIASES[item.tradeId] ?? item.tradeId;
+    const stages: WorkStage[] = WORK_STAGES[stageKey] ?? [];
+
     const lineResult: LineResult = {
       tradeId: item.tradeId,
       unit,
@@ -244,6 +267,7 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
       unitPrice,
       lineTotal,
       trace,
+      stages,
     };
 
     if (item.wastageFactorPct !== undefined && item.wastageFactorPct > 0) {

@@ -23,10 +23,12 @@ import {
 import {
   Hammer, ChevronRight, ChevronLeft, Check, Loader2,
   MapPin, Wrench, FileText, Sparkles, ArrowRight, Settings,
+  ChevronDown, ChevronUp, ListChecks,
 } from "lucide-react";
 
 interface Country { code: string; name: string; currency: string; vatRate: number; languages: string[] }
-interface Trade { key: string; label: string; unit: string; description: string; baseTotal: number }
+interface WorkStage { id: string; title: string; description: string; unit?: string; notes?: string; qualityChecks?: string[] }
+interface Trade { key: string; label: string; unit: string; description: string; baseTotal: number; parentKey?: string | null; group?: string | null; stages?: WorkStage[] }
 interface DevisSettings { country: string; city: string | null; defaultMarginPct: number; vatRateDefault: number; locale: string }
 interface RatePreview {
   country: string; city: string | null; currency: string; vatRate: number;
@@ -53,6 +55,8 @@ export default function DevisBuilderPage() {
   const [vatOverride, setVatOverride] = useState<string>("");
 
   const [selectedTrades, setSelectedTrades] = useState<string[]>([]);
+  const [showAdvancedTrades, setShowAdvancedTrades] = useState(false);
+  const [expandedStages, setExpandedStages] = useState<string | null>(null);
 
   const [projectTitle, setProjectTitle] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
@@ -314,21 +318,43 @@ export default function DevisBuilderPage() {
           )}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Wrench className="h-4 w-4 text-teal-400" />
-                Select Trades
-              </CardTitle>
-              <CardDescription>
-                Choose the trades involved. Leave all unchecked to let the AI determine them from your description.
-              </CardDescription>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Wrench className="h-4 w-4 text-teal-400" />
+                    Select Trades
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    Choose the trades involved. Leave all unchecked to let the AI determine them from your description.
+                  </CardDescription>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedTrades((v) => !v)}
+                  className="shrink-0 flex items-center gap-1.5 text-xs text-muted-foreground border border-border rounded-md px-2.5 py-1.5 hover:bg-accent transition-colors"
+                  data-testid="toggle-advanced-trades"
+                >
+                  {showAdvancedTrades ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                  {showAdvancedTrades ? "Simple view" : "Advanced trades"}
+                </button>
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {allTrades.map((trade) => {
+              {(() => {
+                const parentTrades = allTrades.filter((t) => !t.parentKey);
+                const tradesByParent: Record<string, Trade[]> = {};
+                allTrades.filter((t) => t.parentKey).forEach((t) => {
+                  const pk = t.parentKey!;
+                  if (!tradesByParent[pk]) tradesByParent[pk] = [];
+                  tradesByParent[pk].push(t);
+                });
+
+                const renderTradeCard = (trade: Trade) => {
                   const checked = selectedTrades.includes(trade.key);
                   const preview = ratePreview?.rates?.[trade.key] ?? null;
                   const notPriced = !!ratePreview && !ratesLoading && !preview;
                   const displayedRate = preview?.totalRate ?? null;
+                  const isSubTrade = !!trade.parentKey;
                   return (
                     <div
                       key={trade.key}
@@ -337,6 +363,8 @@ export default function DevisBuilderPage() {
                           ? "opacity-40 cursor-not-allowed border-border"
                           : checked
                           ? "border-teal-500/50 bg-teal-500/5 cursor-pointer"
+                          : isSubTrade
+                          ? "border-border/50 hover:border-teal-500/30 cursor-pointer bg-muted/20"
                           : "border-border hover:border-teal-500/30 cursor-pointer"
                       }`}
                       onClick={() => !notPriced && toggleTrade(trade.key)}
@@ -349,8 +377,8 @@ export default function DevisBuilderPage() {
                         data-testid={`checkbox-trade-${trade.key}`}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium">{trade.label}</p>
-                        <p className="text-xs text-muted-foreground truncate">{trade.description}</p>
+                        <p className={`text-sm font-medium ${isSubTrade ? "text-muted-foreground" : ""}`}>{trade.label}</p>
+                        <p className="text-xs text-muted-foreground/70 truncate">{trade.description}</p>
                         {ratesLoading ? (
                           <Skeleton className="h-3 w-24 mt-1 rounded" data-testid={`skeleton-rate-${trade.key}`} />
                         ) : notPriced ? (
@@ -367,14 +395,104 @@ export default function DevisBuilderPage() {
                       </div>
                     </div>
                   );
-                })}
-              </div>
+                };
+
+                if (!showAdvancedTrades) {
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {parentTrades.map(renderTradeCard)}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-5">
+                    {parentTrades.map((parent) => {
+                      const children = tradesByParent[parent.key] ?? [];
+                      return (
+                        <div key={parent.key}>
+                          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+                            {parent.label}
+                            <span className="text-[10px] font-normal text-muted-foreground/50">({children.length} sub-trades)</span>
+                          </p>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                            {[parent, ...children].map(renderTradeCard)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
 
               {selectedTrades.length === 0 && (
                 <p className="text-sm text-amber-400 mt-3 flex items-center gap-1">
                   No trades selected — AI will infer all relevant trades from your project description.
                 </p>
               )}
+
+              {/* Stages panel for selected trades */}
+              {selectedTrades.length > 0 && (() => {
+                const withStages = allTrades.filter(
+                  (t) => selectedTrades.includes(t.key) && (t.stages?.length ?? 0) > 0
+                );
+                if (!withStages.length) return null;
+                return (
+                  <div className="mt-5 border border-border/50 rounded-lg overflow-hidden" data-testid="stages-panel">
+                    <div className="bg-muted/40 px-4 py-2.5 flex items-center gap-2">
+                      <ListChecks className="h-4 w-4 text-teal-400" />
+                      <p className="text-sm font-medium">Work Stages</p>
+                      <span className="text-xs text-muted-foreground">for {withStages.length} selected trade(s)</span>
+                    </div>
+                    <div className="divide-y divide-border/30">
+                      {withStages.map((trade) => (
+                        <div key={trade.key}>
+                          <button
+                            type="button"
+                            className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-muted/20 transition-colors text-left"
+                            onClick={() => setExpandedStages((v) => v === trade.key ? null : trade.key)}
+                            data-testid={`toggle-stages-${trade.key}`}
+                          >
+                            <span className="text-sm font-medium">{trade.label}</span>
+                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                              {trade.stages!.length} stages
+                              {expandedStages === trade.key ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                            </span>
+                          </button>
+                          {expandedStages === trade.key && (
+                            <ol className="px-4 pb-3 space-y-3">
+                              {trade.stages!.map((stage, i) => (
+                                <li key={stage.id} className="flex gap-3" data-testid={`stage-item-${stage.id}`}>
+                                  <span className="shrink-0 w-5 h-5 rounded-full bg-teal-500/10 text-teal-400 text-[10px] font-bold flex items-center justify-center mt-0.5">
+                                    {i + 1}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-medium text-foreground">{stage.title}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">{stage.description}</p>
+                                    {stage.notes && (
+                                      <p className="text-xs text-slate-500 italic mt-1">📌 {stage.notes}</p>
+                                    )}
+                                    {stage.qualityChecks && stage.qualityChecks.length > 0 && (
+                                      <ul className="mt-1.5 space-y-0.5">
+                                        {stage.qualityChecks.map((qc, qi) => (
+                                          <li key={qi} className="text-[11px] text-teal-600 flex items-start gap-1">
+                                            <span className="shrink-0 mt-0.5">✓</span> {qc}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    )}
+                                  </div>
+                                </li>
+                              ))}
+                            </ol>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <p className="text-[10px] text-slate-600 mt-3" data-testid="debug-rate-context">
                 Country: {country || "—"} · Currency: {ratePreview?.currency ?? "…"} · Preview: {ratesLoading ? "loading…" : ratePreview ? "loaded ✓" : "pending"}
               </p>

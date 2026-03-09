@@ -146,7 +146,9 @@ export default function Dashboard() {
       days.push({ date: d.toISOString().slice(0, 10), label: d.toLocaleDateString("en", { weekday: "short" }), value: 0 });
     }
     (convs ?? []).forEach((c) => {
-      const key = new Date(c.updatedAt).toISOString().slice(0, 10);
+      const d = c.updatedAt ? new Date(c.updatedAt) : null;
+      if (!d || isNaN(d.getTime())) return;
+      const key = d.toISOString().slice(0, 10);
       const slot = days.find((d) => d.date === key);
       if (slot) slot.value++;
     });
