@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
-import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, ensureSpace, type CompanyProfile } from "../services/pdf.js";
+import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, ensureSpace, drawLineItemsTable, type LineItemRow, type CompanyProfile } from "../services/pdf.js";
 
 const router = Router();
 
@@ -125,6 +125,9 @@ router.get("/:id/pdf", async (req: Request, res: Response) => {
   if (!row) return res.status(404).json({ error: "Quote not found" });
 
   const company = await getCompanyForRequest(req);
+  if (!company.companyName) {
+    return res.status(422).json({ error: "Company profile incomplete: add a company name before generating a PDF." });
+  }
   const d = row.data as any;
   const dataCurrency: string = d.currency ?? row.currency;
   const dataLocale: string = d.locale ?? "en-GB";
@@ -160,35 +163,15 @@ router.get("/:id/pdf", async (req: Request, res: Response) => {
   doc.fontSize(11).font("Helvetica-Bold").fillColor("#0f172a").text("Line Items");
   doc.moveDown(0.4);
 
-  const tableTop = doc.y;
-  const L = 50;
-  const cols = { trade: L, qty: L + 210, unit: L + 256, unitPrice: L + 306, total: L + 380 };
-
-  doc.fontSize(8).font("Helvetica-Bold").fillColor("#ffffff");
-  doc.rect(L, tableTop - 4, 495, 16).fill("#0f172a");
-  doc.text("Trade / Description", cols.trade, tableTop, { width: 205 });
-  doc.text("Qty", cols.qty, tableTop, { width: 40 });
-  doc.text("Unit", cols.unit, tableTop, { width: 46 });
-  doc.text("Unit Price", cols.unitPrice, tableTop, { width: 68 });
-  doc.text("Line Total", cols.total, tableTop, { width: 65, align: "right" });
-
-  let rowY = tableTop + 16;
-  for (let i = 0; i < (d.lines ?? []).length; i++) {
-    doc.y = rowY; ensureSpace(doc, 20); rowY = doc.y;
-    const l = d.lines[i];
-    const bg = i % 2 === 0 ? "#f8fafc" : "#ffffff";
-    doc.rect(L, rowY - 2, 495, 16).fill(bg);
-    doc.fontSize(8).font("Helvetica").fillColor("#0f172a");
-    const tradeName = String(l.tradeId).replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
-    doc.text(tradeName, cols.trade, rowY, { width: 205 });
-    doc.text(String(l.quantity), cols.qty, rowY, { width: 40 });
-    doc.text(l.unit, cols.unit, rowY, { width: 46 });
-    doc.text(fmt(l.unitPrice), cols.unitPrice, rowY, { width: 68 });
-    doc.text(fmt(l.lineTotal), cols.total, rowY, { width: 65, align: "right" });
-    rowY += 16;
-  }
-
-  doc.y = rowY + 8;
+  drawLineItemsTable(doc, (d.lines ?? []).map((l: any): LineItemRow => ({
+    trade: String(l.tradeId).replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()),
+    description: null,
+    qty: String(l.quantity),
+    unit: l.unit,
+    unitPrice: fmt(l.unitPrice),
+    lineTotal: fmt(l.lineTotal),
+  })));
+  doc.y += 8;
   drawTotalsBlock(doc, {
     subtotalExclVat: d.subtotalExclVat,
     vatRateDisplay: dataVatRate,

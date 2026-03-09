@@ -432,9 +432,6 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
     const fmt = (n: number | null | undefined, cur: string) =>
       n == null ? "TBD" : `${cur} ${n.toLocaleString("fr-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="devis-${d.estimateNumber ?? d.id.slice(0, 8)}.pdf"`);
-
     const tenantSettings = await storage.getDevisSettings(d.tenantId);
     const company = {
       companyName: tenantSettings?.companyName ?? null,
@@ -443,6 +440,12 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       companyEmail: tenantSettings?.companyEmail ?? null,
       companyTaxId: tenantSettings?.companyTaxId ?? null,
     };
+    if (!company.companyName) {
+      return res.status(422).json({ error: "Company profile incomplete: add a company name before generating a PDF." });
+    }
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="devis-${d.estimateNumber ?? d.id.slice(0, 8)}.pdf"`);
 
     const doc = new PDFDocument({ margin: 50, size: "A4", bufferPages: true });
     doc.pipe(res);
