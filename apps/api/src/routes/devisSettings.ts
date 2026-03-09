@@ -59,8 +59,8 @@ router.get("/preview-rates", async (req: AuthRequest, res: Response) => {
     if (!profile) return res.status(400).json({ error: `Unknown country: ${country}` });
 
     const settings = await storage.getDevisSettings(tenantId);
-    const laborMult = (settings?.laborIndexOverride || 1.0) * profile.laborMultiplier;
-    const matMult = (settings?.materialIndexOverride || 1.0) *
+    const laborMult = (settings?.laborIndexOverride ?? 1.0) * profile.laborMultiplier;
+    const matMult = (settings?.materialIndexOverride ?? 1.0) *
       (quality === "premium" ? profile.materialsMultiplierPremium : profile.materialsMultiplierStandard);
     const cityMult = getCityMultiplier(city);
 
