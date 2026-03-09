@@ -206,10 +206,11 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
         if (bookEntry && typeof bookEntry === "object") {
           const companyRate = bookEntry[resolvedPlan] ?? bookEntry.standard ?? 0;
           if (companyRate > 0) {
+            const share = (adjustedMatrix as any)[tradeKey]?.laborShare ?? 0.7;
             (adjustedMatrix as any)[tradeKey] = {
               ...(adjustedMatrix as any)[tradeKey],
-              laborRate: +(companyRate * 0.6).toFixed(2),
-              materialRate: +(companyRate * 0.4).toFixed(2),
+              laborRate: +(companyRate * share).toFixed(2),
+              materialRate: +(companyRate * (1 - share)).toFixed(2),
               totalRate: companyRate,
               unit: bookEntry.unit || (adjustedMatrix as any)[tradeKey]?.unit,
               _source: "company",
