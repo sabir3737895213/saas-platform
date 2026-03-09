@@ -108,7 +108,9 @@ export default function QuoteDetail() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => downloadFile(`/api/quotes/${id}/pdf`)}
+            onClick={() => !missingCompany && downloadFile(`/api/quotes/${id}/pdf`)}
+            disabled={missingCompany}
+            title={missingCompany ? "Set up your Company Profile first" : undefined}
             data-testid="button-download-pdf"
           >
             <FileText className="w-4 h-4 mr-1.5" />
@@ -133,11 +135,11 @@ export default function QuoteDetail() {
         >
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>
-            Your downloaded PDF won't include company branding.{" "}
+            PDF download is disabled — company name is required for branding.{" "}
             <Link to="/company-profile" className="underline font-medium hover:text-amber-500">
               Set up your Company Profile
             </Link>{" "}
-            to show your name, address, and tax ID on documents.
+            to unlock PDF export.
           </span>
         </div>
       )}

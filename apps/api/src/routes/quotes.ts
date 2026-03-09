@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
-import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, type CompanyProfile } from "../services/pdf.js";
+import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, ensureSpace, type CompanyProfile } from "../services/pdf.js";
 
 const router = Router();
 
@@ -174,7 +174,7 @@ router.get("/:id/pdf", async (req: Request, res: Response) => {
 
   let rowY = tableTop + 16;
   for (let i = 0; i < (d.lines ?? []).length; i++) {
-    if (rowY > 720) { doc.addPage(); rowY = 50; }
+    doc.y = rowY; ensureSpace(doc, 20); rowY = doc.y;
     const l = d.lines[i];
     const bg = i % 2 === 0 ? "#f8fafc" : "#ffffff";
     doc.rect(L, rowY - 2, 495, 16).fill(bg);
@@ -219,28 +219,30 @@ router.get("/:id/pdf", async (req: Request, res: Response) => {
     stY += 26;
 
     for (const l of linesWithStages) {
-      if (stY > 720) { doc.addPage(); stY = 50; }
+      doc.y = stY; ensureSpace(doc, 24); stY = doc.y;
       doc.fontSize(10).font("Helvetica-Bold").fillColor("#0f172a");
       const tradeName = String(l.tradeId).replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
       doc.text(tradeName, 50, stY);
       stY += 14;
       for (const stage of l.stages) {
-        if (stY > 720) { doc.addPage(); stY = 50; }
+        doc.y = stY; ensureSpace(doc, 28); stY = doc.y;
         doc.fontSize(9).font("Helvetica-Bold").fillColor("#334155").text(stage.title, 60, stY);
         stY += 12;
         doc.fontSize(8).font("Helvetica").fillColor("#475569");
         const h = doc.heightOfString(stage.description, { width: 460 });
+        doc.y = stY; ensureSpace(doc, h + 4); stY = doc.y;
         doc.text(stage.description, 68, stY, { width: 460 });
         stY += h + 2;
         if (stage.notes) {
           const nh = doc.heightOfString(`Note: ${stage.notes}`, { width: 460 });
+          doc.y = stY; ensureSpace(doc, nh + 4); stY = doc.y;
           doc.fontSize(8).font("Helvetica-Oblique").fillColor("#64748b").text(`Note: ${stage.notes}`, 68, stY, { width: 460 });
           stY += nh + 2;
         }
         if (Array.isArray(stage.qualityChecks) && stage.qualityChecks.length > 0) {
           doc.fontSize(8).font("Helvetica").fillColor("#0f766e");
           for (const qc of stage.qualityChecks) {
-            if (stY > 720) { doc.addPage(); stY = 50; }
+            doc.y = stY; ensureSpace(doc, 14); stY = doc.y;
             doc.text(`✓ ${qc}`, 72, stY, { width: 458 });
             stY += 10;
           }

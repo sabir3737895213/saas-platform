@@ -10,7 +10,7 @@ import { createRequire } from "module";
 const _devisRequire = createRequire(import.meta.url);
 const { WORK_STAGES } = _devisRequire("../config/workStages.js") as { WORK_STAGES: Record<string, any[]> };
 import type { AuthRequest } from "../middleware/tenant.js";
-import { drawPdfHeader, drawTotalsBlock, drawPdfFooter } from "../services/pdf.js";
+import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, ensureSpace } from "../services/pdf.js";
 
 const router = Router();
 
@@ -497,9 +497,10 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const itemTotal = item.unitPrice != null ? item.quantity * item.unitPrice : null;
-      const rowBg = i % 2 === 0 ? "#f8fafc" : "#ffffff";
       const descLines = doc.heightOfString(item.title + (item.assumption ? "\n→ " + item.assumption : ""), { width: 196, fontSize: 8 });
       const rowH = Math.max(16, descLines + 8);
+      doc.y = rowY; ensureSpace(doc, rowH + 6); rowY = doc.y;
+      const rowBg = i % 2 === 0 ? "#f8fafc" : "#ffffff";
 
       doc.rect(50, rowY - 2, 495, rowH).fill(rowBg);
       doc.fillColor("#000000").fontSize(8).font("Helvetica");
@@ -517,7 +518,6 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       doc.text(itemTotal != null ? `${d.currency} ${itemTotal.toFixed(2)}` : "—", cols.total, rowY, { width: 66, align: "right" });
 
       rowY += rowH;
-      if (rowY > 740) { doc.addPage(); rowY = 50; }
     }
 
     doc.y = rowY + 8;
@@ -536,19 +536,20 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
 
     const section = (label: string, sectionItems: string[]) => {
       if (!sectionItems || sectionItems.length === 0) return;
-      if (rowY > 700) { doc.addPage(); rowY = 50; }
+      doc.y = rowY; ensureSpace(doc, 30); rowY = doc.y;
       doc.fontSize(10).font("Helvetica-Bold").fillColor("#000000").text(label, 50, rowY);
       rowY += 14;
       for (const item of sectionItems) {
-        if (rowY > 740) { doc.addPage(); rowY = 50; }
+        const itemH = doc.heightOfString(`• ${item}`, { width: 487 });
+        doc.y = rowY; ensureSpace(doc, itemH + 6); rowY = doc.y;
         doc.fontSize(9).font("Helvetica").fillColor("#444444").text(`• ${item}`, 58, rowY, { width: 487 });
-        rowY += doc.heightOfString(item, { width: 487 }) + 4;
+        rowY += itemH + 4;
       }
       rowY += 6;
     };
 
     if (d.marginPct && d.marginPct > 0) {
-      if (rowY > 700) { doc.addPage(); rowY = 50; }
+      doc.y = rowY; ensureSpace(doc, 20); rowY = doc.y;
       doc.fontSize(8).font("Helvetica").fillColor("#64748b")
         .text(`Margin applied: ${d.marginPct}% (included in subtotal)`, 50, rowY);
       rowY += 14;

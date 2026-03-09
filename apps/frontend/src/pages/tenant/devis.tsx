@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -70,6 +71,11 @@ export default function DevisAI() {
   const { data: list = [], isLoading: listLoading } = useQuery<Devis[]>({
     queryKey: ["/api/tenant/devis"],
   });
+
+  const { data: companyProfile } = useQuery<{ companyName?: string | null }>({
+    queryKey: ["/api/tenant/devis-settings/company-profile"],
+  });
+  const missingCompany = companyProfile !== undefined && !companyProfile?.companyName;
 
   const form = useForm<GenerateFormValues>({
     resolver: zodResolver(generateSchema),
@@ -152,6 +158,22 @@ export default function DevisAI() {
           New Estimate
         </Button>
       </div>
+
+      {missingCompany && (
+        <div
+          data-testid="banner-missing-company-profile-devis"
+          className="flex items-center gap-3 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-sm"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>
+            PDF download is disabled — company name is required.{" "}
+            <Link to="/company-profile" className="underline font-medium hover:text-amber-500">
+              Set up your Company Profile
+            </Link>{" "}
+            to unlock PDF export.
+          </span>
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-4">
@@ -358,7 +380,8 @@ export default function DevisAI() {
                     variant="outline"
                     size="sm"
                     data-testid="button-download-pdf"
-                    disabled={downloadingPdf === selectedDevis.id}
+                    disabled={downloadingPdf === selectedDevis.id || missingCompany}
+                    title={missingCompany ? "Set up Company Profile to enable PDF download" : undefined}
                     onClick={() => downloadPdf(selectedDevis.id, selectedDevis.estimateNumber)}
                   >
                     {downloadingPdf === selectedDevis.id
