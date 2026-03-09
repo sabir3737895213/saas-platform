@@ -1,0 +1,42 @@
+You must fix the Devis Builder page so that pricing actually uses the tenant’s devis-settings country (MA/CH/etc), not just the UI language.
+
+CONTEXT / BUG:
+- I set devis country to Morocco (MA) in /devis-settings.
+- On /devis-builder (step “Trades”), all trade cards still show EUR and “base …” values like France.
+- So the pricing config files exist but are NOT being used by the Devis Builder UI.
+
+HARD CONSTRAINTS:
+1) DO NOT change any key casing inside the config data objects (no installedUnitPriceLocal -> installed_unit_price_local, etc).
+2) DO NOT modify the 3 data files content (countryProfiles.js, pricingMatrix.js, tradeCatalog.js). Treat them as read-only.
+3) Keep MA and CH (Morocco + Switzerland) enabled (they are part of the SaaS).
+4) Make the fix minimal and safe: do not break any working routes/features.
+
+WHAT YOU MUST DO (STEP BY STEP):
+A) Identify the actual Devis Builder UI entry file(s) for route /devis-builder (React page/component).
+B) Make /devis-builder subscribe to the tenant devis settings API:
+   - Fetch /api/tenant/devis-settings using the same query system used elsewhere (TanStack Query or existing apiRequest hooks).
+   - Use queryKey EXACTLY ["/api/tenant/devis-settings"] so cache invalidation works.
+C) Use devisSettings.countryId (or devisSettings.country) as the selected pricing country for the Devis Builder flow:
+   - If devisSettings is null/empty, show a small “Devis not configured →” pill linking to /devis-settings (do NOT block the UI).
+D) Update the Trades cards display:
+   - For each trade card, display currency + base price using PRICING_MATRIX for the selected country.
+   - Example: base label must use the selected country currency (MA -> MAD, CH -> CHF).
+   - Do NOT hardcode EUR.
+   - Do NOT use adminSettings currency.
+   - If you have tiers/pricePoints (typical/economy/premium), pick the same default that the engine uses today, but the displayed base must come from the matrix for that country.
+E) Ensure reactivity:
+   - After saving /devis-settings, navigating to /devis-builder must show updated country + currency + base prices automatically (no manual refresh).
+   - This must work via query invalidation (because devis-settings already invalidates its query on save).
+
+DELIVERABLES:
+1) List the exact files you changed (keep it minimal).
+2) Explain briefly (2-3 bullets) why the old UI stayed in EUR and how your fix makes it use MA/CH correctly.
+3) Add a quick manual test checklist:
+   - Set MA in /devis-settings -> /devis-builder shows MAD base prices
+   - Set CH -> shows CHF base prices
+   - Set FR -> shows EUR base prices
+
+IMPORTANT:
+- Do NOT delete/rename existing .ts files unless you prove they are shadowing the .js data files and breaking imports.
+- Prefer clean ESM-safe imports (createRequire if needed) but avoid “vm hacks” unless absolutely necessary.
+- Keep existing routes working.

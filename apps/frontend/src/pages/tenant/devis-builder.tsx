@@ -63,7 +63,7 @@ export default function DevisBuilderPage() {
 
   const { data: countries = [] } = useQuery<Country[]>({ queryKey: ["/api/tenant/devis/countries"] });
   const { data: allTrades = [] } = useQuery<Trade[]>({ queryKey: ["/api/tenant/devis/trades"] });
-  const { data: settings } = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
+  const { data: settings, isLoading: settingsLoading } = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
 
   useEffect(() => {
     if (settings) {
@@ -287,6 +287,17 @@ export default function DevisBuilderPage() {
 
       {step === 2 && (
         <div className="space-y-4">
+          {!settingsLoading && !settings && (
+            <button
+              onClick={() => navigate("/devis-settings")}
+              data-testid="badge-devis-not-configured"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-[11px] font-medium text-amber-400 hover:bg-amber-500/20 transition-colors cursor-pointer"
+            >
+              <Settings className="w-3 h-3" />
+              <span>Devis not configured — using FR defaults</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -320,7 +331,10 @@ export default function DevisBuilderPage() {
                         <p className="text-sm font-medium">{trade.label}</p>
                         <p className="text-xs text-muted-foreground truncate">{trade.description}</p>
                         <p className="text-xs text-teal-400 mt-0.5">
-                          ~{trade.baseTotal} EUR/{trade.unit} base
+                          ~{ratePreview?.rates?.[trade.key] !== undefined
+                            ? Math.round(ratePreview.rates[trade.key].totalRate)
+                            : trade.baseTotal}{" "}
+                          {ratePreview?.currency ?? selectedCountryProfile?.currency ?? "EUR"}/{trade.unit}
                         </p>
                       </div>
                     </div>
