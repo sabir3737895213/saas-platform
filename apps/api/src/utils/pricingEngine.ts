@@ -65,9 +65,20 @@ export interface EstimateInput {
   countryId: string;
   lineItems: LineItemInput[];
   cityType?: "capital" | "majorCity" | "midCity" | "rural";
+  city?: string;
   marginPct?: number;
   vatOverride?: number;
   vatType?: "standard" | "reduced";
+}
+
+export interface LineTrace {
+  formula: string;
+  baseRate: number;
+  locationMultiplier: number;
+  marginPct: number;
+  unitPrice: number;
+  lineTotal: number;
+  wastageFactorPct?: number;
 }
 
 export interface LineResult {
@@ -81,6 +92,7 @@ export interface LineResult {
   unitPrice: number;
   lineTotal: number;
   materialQuantityOrdered?: number;
+  trace: LineTrace;
 }
 
 export interface EstimateResult {
@@ -88,10 +100,12 @@ export interface EstimateResult {
   countryName: string;
   currency: string;
   cityType: string;
+  locale: string;
   marginPct: number;
   lines: LineResult[];
   subtotalExclVat: number;
   vatRate: number;
+  vatRateApplied: number;
   vatAmount: number;
   totalInclVat: number;
 }
@@ -100,15 +114,65 @@ export interface PricingEngineError {
   error: string;
 }
 
+const COUNTRY_LOCALE: Record<string, string> = {
+  AT: "de-AT", BE: "fr-BE", BG: "bg-BG", CH: "de-CH", CZ: "cs-CZ",
+  DE: "de-DE", DK: "da-DK", ES: "es-ES", FI: "fi-FI", FR: "fr-FR",
+  GB: "en-GB", GR: "el-GR", HR: "hr-HR", HU: "hu-HU", IE: "en-IE",
+  IT: "it-IT", LU: "fr-LU", MA: "fr-MA", NL: "nl-NL", NO: "nb-NO",
+  PL: "pl-PL", PT: "pt-PT", RO: "ro-RO", RS: "sr-RS", SE: "sv-SE",
+  SI: "sl-SI", SK: "sk-SK", TR: "tr-TR", US: "en-US",
+};
+
+const COUNTRY_CAPITALS: Record<string, string> = {
+  AT: "vienna", BE: "brussels", BG: "sofia", CH: "bern", CZ: "prague",
+  DE: "berlin", DK: "copenhagen", ES: "madrid", FI: "helsinki", FR: "paris",
+  GB: "london", GR: "athens", HR: "zagreb", HU: "budapest", IE: "dublin",
+  IT: "rome", LU: "luxembourg", MA: "rabat", NL: "amsterdam", NO: "oslo",
+  PL: "warsaw", PT: "lisbon", RO: "bucharest", RS: "belgrade", SE: "stockholm",
+  SI: "ljubljana", SK: "bratislava", TR: "ankara", US: "washington",
+};
+
+const MAJOR_CITIES = new Set<string>([
+  "barcelona", "valencia", "seville", "bilbao", "zaragoza", "malaga",
+  "lyon", "marseille", "toulouse", "nice", "nantes", "bordeaux", "strasbourg",
+  "munich", "hamburg", "frankfurt", "cologne", "stuttgart", "düsseldorf",
+  "milan", "naples", "turin", "palermo", "genoa",
+  "casablanca", "fes", "marrakech", "tangier",
+  "zurich", "geneva", "lausanne", "basel",
+  "rotterdam", "antwerp", "ghent",
+  "porto", "braga",
+  "krakow", "wroclaw", "poznan", "lodz",
+  "constanta", "cluj-napoca", "timisoara",
+  "gothenburg", "malmo",
+  "birmingham", "manchester", "leeds", "glasgow", "edinburgh", "bristol",
+  "los angeles", "chicago", "houston", "phoenix", "philadelphia",
+]);
+
+export function resolveCityType(
+  cityName: string,
+  countryId: string,
+): "capital" | "majorCity" | "midCity" | "rural" {
+  const lower = cityName.toLowerCase().trim();
+  if (!lower) return "midCity";
+  const capital = COUNTRY_CAPITALS[countryId.toUpperCase()];
+  if (capital && lower === capital) return "capital";
+  if (MAJOR_CITIES.has(lower)) return "majorCity";
+  return "midCity";
+}
+
 export function computeEstimate(input: EstimateInput): EstimateResult | PricingEngineError {
   const {
     countryId,
     lineItems,
-    cityType = "midCity",
+    cityType: cityTypeInput,
+    city,
     marginPct = 0,
     vatOverride,
     vatType = "standard",
   } = input;
+
+  const cityType: "capital" | "majorCity" | "midCity" | "rural" =
+    cityTypeInput ?? (city ? resolveCityType(city, countryId) : "midCity");
 
   const profile = COUNTRY_PROFILES[countryId];
   if (!profile) {
@@ -159,6 +223,16 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
     const unitPrice = roundTo(baseRate * locationMultiplier * (1 + marginPct), decimals);
     const lineTotal = roundTo(item.quantity * unitPrice, decimals);
 
+    const trace: LineTrace = {
+      formula: `unitPrice = baseRate(${baseRate}) × locMult(${locationMultiplier}) × (1 + margin(${marginPct})) = ${unitPrice}; lineTotal = qty(${item.quantity}) × unitPrice(${unitPrice}) = ${lineTotal}`,
+      baseRate,
+      locationMultiplier,
+      marginPct,
+      unitPrice,
+      lineTotal,
+      wastageFactorPct: item.wastageFactorPct,
+    };
+
     const lineResult: LineResult = {
       tradeId: item.tradeId,
       unit,
@@ -169,6 +243,7 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
       marginPct,
       unitPrice,
       lineTotal,
+      trace,
     };
 
     if (item.wastageFactorPct !== undefined && item.wastageFactorPct > 0) {
@@ -188,18 +263,29 @@ export function computeEstimate(input: EstimateInput): EstimateResult | PricingE
   const vatAmount = roundTo(subtotalExclVat * vatRate, decimals);
   const totalInclVat = roundTo(subtotalExclVat + vatAmount, decimals);
 
+  const locale = COUNTRY_LOCALE[countryId] ?? "en-GB";
+
   return {
     countryId,
     countryName: profile.name,
     currency: profile.currency,
     cityType,
+    locale,
     marginPct,
     lines,
     subtotalExclVat,
     vatRate,
+    vatRateApplied: vatRate,
     vatAmount,
     totalInclVat,
   };
+}
+
+export function buildQuoteContext(input: EstimateInput): EstimateResult | PricingEngineError {
+  const { city, countryId } = input;
+  const resolvedCityType: "capital" | "majorCity" | "midCity" | "rural" =
+    input.cityType ?? (city ? resolveCityType(city, countryId) : "midCity");
+  return computeEstimate({ ...input, cityType: resolvedCityType, city: undefined });
 }
 
 export function getCatalog() {

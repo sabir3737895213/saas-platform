@@ -1,6 +1,6 @@
 import { Router, Request, Response } from "express";
 import { z } from "zod";
-import { computeEstimate, getCatalog } from "../utils/pricingEngine.js";
+import { buildQuoteContext, getCatalog } from "../utils/pricingEngine.js";
 
 const router = Router();
 
@@ -15,6 +15,7 @@ const estimateInputSchema = z.object({
   countryId: z.string().length(2).toUpperCase(),
   lineItems: z.array(lineItemSchema).min(1),
   cityType: z.enum(["capital", "majorCity", "midCity", "rural"]).optional(),
+  city: z.string().optional(),
   marginPct: z.number().min(0).max(2).optional(),
   vatOverride: z.number().min(0).max(1).optional(),
 });
@@ -24,7 +25,7 @@ router.post("/", (req: Request, res: Response) => {
   if (!parsed.success) {
     return res.status(400).json({ error: "Validation failed", details: parsed.error.flatten() });
   }
-  const result = computeEstimate(parsed.data);
+  const result = buildQuoteContext(parsed.data);
   if ("error" in result) {
     return res.status(422).json(result);
   }

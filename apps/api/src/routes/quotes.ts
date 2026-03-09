@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { db } from "@whatsdash/database";
 import { quotes } from "../../../../shared/schema.js";
-import { computeEstimate } from "../utils/pricingEngine.js";
+import { buildQuoteContext } from "../utils/pricingEngine.js";
 import { eq, desc } from "drizzle-orm";
 import crypto from "node:crypto";
 import PDFDocument from "pdfkit";
@@ -24,7 +24,9 @@ const lineItemSchema = z.object({
 const createQuoteSchema = z.object({
   countryId: z.string().length(2).toUpperCase(),
   cityType: z.enum(["capital", "majorCity", "midCity", "rural"]).optional(),
+  city: z.string().optional(),
   marginPct: z.number().min(0).max(2).optional(),
+  vatOverride: z.number().min(0).max(1).optional(),
   clientName: z.string().min(1),
   projectName: z.string().min(1),
   notes: z.string().optional(),
@@ -44,7 +46,7 @@ router.post("/", async (req: Request, res: Response) => {
 
   const { clientName, projectName, notes, ...estimateInput } = parsed.data;
 
-  const computed = computeEstimate(estimateInput);
+  const computed = buildQuoteContext(estimateInput);
   if ("error" in computed) {
     return res.status(422).json(computed);
   }
@@ -100,8 +102,11 @@ router.get("/:id/pdf", async (req: Request, res: Response) => {
   if (!row) return res.status(404).json({ error: "Quote not found" });
 
   const d = row.data as any;
-  const fmt = (n: number) => `${row.currency} ${n.toFixed(2)}`;
-  const dateStr = new Date(row.createdAt!).toLocaleDateString("en-GB");
+  const dataCurrency: string = d.currency ?? row.currency;
+  const dataLocale: string = d.locale ?? "en-GB";
+  const dataVatRate: number = d.vatRateApplied ?? d.vatRate ?? 0;
+  const fmt = (n: number) => `${dataCurrency} ${n.toFixed(2)}`;
+  const dateStr = new Date(row.createdAt!).toLocaleDateString(dataLocale);
   const shortId = row.id.slice(0, 8).toUpperCase();
 
   res.setHeader("Content-Type", "application/pdf");
@@ -164,7 +169,7 @@ router.get("/:id/pdf", async (req: Request, res: Response) => {
   doc.text("Subtotal (excl. VAT):", tx, rowY, { width: 130 });
   doc.text(fmt(d.subtotalExclVat), tx + 135, rowY, { width: 60, align: "right" });
   rowY += 14;
-  doc.text(`VAT (${(d.vatRate * 100).toFixed(1)}%):`, tx, rowY, { width: 130 });
+  doc.text(`VAT (${(dataVatRate * 100).toFixed(1)}%):`, tx, rowY, { width: 130 });
   doc.text(fmt(d.vatAmount), tx + 135, rowY, { width: 60, align: "right" });
   rowY += 6;
   doc.rect(tx, rowY, 195, 18).fill("#1e293b");
@@ -190,8 +195,11 @@ router.get("/:id/xlsx", async (req: Request, res: Response) => {
   if (!row) return res.status(404).json({ error: "Quote not found" });
 
   const d = row.data as any;
+  const xlsCurrency: string = d.currency ?? row.currency;
+  const xlsLocale: string = d.locale ?? "en-GB";
+  const xlsVatRate: number = d.vatRateApplied ?? d.vatRate ?? 0;
   const shortId = row.id.slice(0, 8).toUpperCase();
-  const dateStr = new Date(row.createdAt!).toLocaleDateString("en-GB");
+  const dateStr = new Date(row.createdAt!).toLocaleDateString(xlsLocale);
 
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "WhatsDash";
@@ -226,18 +234,18 @@ router.get("/:id/xlsx", async (req: Request, res: Response) => {
 
   for (const l of d.lines ?? []) {
     const r = sheet.addRow([l.tradeId, l.quantity, l.unit, l.unitPrice, l.lineTotal]);
-    r.getCell(4).numFmt = `"${row.currency} "#,##0.00`;
-    r.getCell(5).numFmt = `"${row.currency} "#,##0.00`;
+    r.getCell(4).numFmt = `"${xlsCurrency} "#,##0.00`;
+    r.getCell(5).numFmt = `"${xlsCurrency} "#,##0.00`;
   }
 
   sheet.addRow([]);
   const subRow = sheet.addRow(["Subtotal (excl. VAT)", "", "", "", d.subtotalExclVat]);
-  subRow.getCell(5).numFmt = `"${row.currency} "#,##0.00`;
-  const vatRow = sheet.addRow([`VAT (${(d.vatRate * 100).toFixed(1)}%)`, "", "", "", d.vatAmount]);
-  vatRow.getCell(5).numFmt = `"${row.currency} "#,##0.00`;
+  subRow.getCell(5).numFmt = `"${xlsCurrency} "#,##0.00`;
+  const vatRow = sheet.addRow([`VAT (${(xlsVatRate * 100).toFixed(1)}%)`, "", "", "", d.vatAmount]);
+  vatRow.getCell(5).numFmt = `"${xlsCurrency} "#,##0.00`;
   const totRow = sheet.addRow(["TOTAL incl. VAT", "", "", "", d.totalInclVat]);
   totRow.eachCell((c) => { c.font = { bold: true }; });
-  totRow.getCell(5).numFmt = `"${row.currency} "#,##0.00`;
+  totRow.getCell(5).numFmt = `"${xlsCurrency} "#,##0.00`;
 
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="quote-${shortId}.xlsx"`);
