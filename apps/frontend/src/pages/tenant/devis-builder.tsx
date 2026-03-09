@@ -89,10 +89,7 @@ export default function DevisBuilderPage() {
       const params = new URLSearchParams({ country, quality });
       if (city.trim()) params.set("city", city.trim());
       if (selectedTrades.length > 0) params.set("trades", selectedTrades.join(","));
-      const res = await fetch(`/api/tenant/devis-settings/preview-rates?${params}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("auth_token")}` },
-      });
-      if (!res.ok) throw new Error("Failed to load rates");
+      const res = await apiRequest("GET", `/api/tenant/devis-settings/preview-rates?${params}`);
       return res.json();
     },
     enabled: ratePreviewEnabled,
@@ -156,15 +153,32 @@ export default function DevisBuilderPage() {
             <p className="text-sm text-muted-foreground">AI-powered construction estimator</p>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate("/devis-settings")}
-          data-testid="button-builder-settings"
-        >
-          <Settings className="h-4 w-4 mr-1" />
-          Settings
-        </Button>
+        <div className="flex items-center gap-2">
+          <div
+            data-testid="badge-pricing-context"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/60 border border-white/10 text-[11px] font-mono"
+          >
+            <span className="text-slate-400">Pricing:</span>
+            <span className="text-teal-300 font-semibold">{country}</span>
+            <span className="text-slate-600">/</span>
+            <span className="text-teal-300 font-semibold">
+              {ratePreview?.currency ?? selectedCountryProfile?.currency ?? "?"}
+            </span>
+            <span className="text-slate-600">—</span>
+            <span className={ratePreview ? "text-emerald-400" : "text-slate-500"}>
+              {ratesLoading ? "loading…" : ratePreview ? "loaded" : "pending"}
+            </span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/devis-settings")}
+            data-testid="button-builder-settings"
+          >
+            <Settings className="h-4 w-4 mr-1" />
+            Settings
+          </Button>
+        </div>
       </div>
 
       <div className="flex items-center gap-0">
@@ -330,11 +344,27 @@ export default function DevisBuilderPage() {
                       <div className="min-w-0">
                         <p className="text-sm font-medium">{trade.label}</p>
                         <p className="text-xs text-muted-foreground truncate">{trade.description}</p>
-                        <p className="text-xs text-teal-400 mt-0.5">
-                          ~{ratePreview?.rates?.[trade.key] !== undefined
-                            ? Math.round(ratePreview.rates[trade.key].totalRate)
-                            : trade.baseTotal}{" "}
-                          {ratePreview?.currency ?? selectedCountryProfile?.currency ?? "EUR"}/{trade.unit}
+                        {(() => {
+                          const preview =
+                            ratePreview?.rates?.[trade.key] ??
+                            ratePreview?.rates?.[(trade as any).tradeId] ??
+                            null;
+                          if (ratePreview && !preview) {
+                            console.warn(`[devis-builder] no rate for key="${trade.key}" — available:`, Object.keys(ratePreview.rates));
+                          }
+                          const displayedRate =
+                            preview?.totalRate ?? (preview as any)?.installedUnitPriceLocal ?? (preview as any)?.unitPrice ?? null;
+                          const displayedCurrency =
+                            ratePreview?.currency ?? settings?.currency ?? "?";
+                          return (
+                            <p className="text-xs text-teal-400 mt-0.5">
+                              {displayedRate !== null ? `~${Math.round(displayedRate)}` : "—"}{" "}
+                              {displayedCurrency}/{trade.unit}
+                            </p>
+                          );
+                        })()}
+                        <p className="text-[10px] text-slate-600 mt-0.5" data-testid={`debug-trade-key-${trade.key}`}>
+                          key: {trade.key}
                         </p>
                       </div>
                     </div>

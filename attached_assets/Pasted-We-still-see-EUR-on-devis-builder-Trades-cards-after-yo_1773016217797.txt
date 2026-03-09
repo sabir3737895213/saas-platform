@@ -1,0 +1,46 @@
+We still see EUR on /devis-builder Trades cards after your “fix”.
+So either you edited the wrong component, or the cards are still rendering catalog base values due to key mismatch / fallback.
+
+You MUST do a proof-driven fix. Do NOT claim success unless the UI itself displays the selected country + currency and each card shows the correct country-adjusted rate.
+
+HARD RULES:
+- Do not modify the 3 data files (countryProfiles.js, pricingMatrix.js, tradeCatalog.js).
+- Do not change key casing.
+- Keep MA and CH.
+
+TASK (do in this exact order):
+
+1) Confirm you are editing the EXACT route used by /devis-builder.
+   - Find the router entry (App.tsx) and confirm which component renders /devis-builder.
+   - If /devis-builder uses a different file than apps/frontend/src/pages/tenant/devis-builder.tsx, STOP and edit the real file.
+
+2) Add an always-visible “Active Pricing Context” badge at the top of the Devis Builder page (header area):
+   - Show: countryId, currency, and a boolean “ratePreviewLoaded”.
+   Example: “Pricing: MA / MAD — preview: loaded”
+   This is mandatory proof that the page is using devis-settings country.
+
+3) Fix the Trades cards to use ratePreview safely:
+   - First, print the trade identifier used by the card (trade.key or trade.tradeId) in small muted text (for debugging).
+   - Then resolve the preview rate using a robust key strategy:
+     a) Try ratePreview.rates[trade.key]
+     b) If undefined, try ratePreview.rates[trade.tradeId]
+     c) If still undefined, log a console.warn once per trade with the available keys: Object.keys(ratePreview.rates)
+   - Display must use:
+     displayedRate = preview?.totalRate ?? preview?.installedUnitPriceLocal ?? preview?.unitPrice ?? null
+     displayedCurrency = ratePreview.currency ?? devisSettings.currency ?? "EUR"
+   - If displayedRate is null, show “—” (NOT catalog EUR).
+
+4) Remove ALL hardcoded “EUR” strings from the Trades cards.
+   - Search in the real component for “EUR” and ensure no “... EUR/...” remains in card rendering.
+
+5) Ensure reactivity:
+   - Country comes from /api/tenant/devis-settings queryKey ["/api/tenant/devis-settings"]
+   - ratePreview query must depend on that countryId so it refetches after save.
+
+DELIVERABLE:
+- After changes, in the UI I must see:
+  a) Active Pricing Context badge shows MA/MAD when I set Morocco.
+  b) Each trade card shows MAD and a numeric rate.
+  c) No card shows “EUR” unless countryId is FR/EUR.
+
+Do not write a long explanation; just implement and show which exact file(s) changed.
