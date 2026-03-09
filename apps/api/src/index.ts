@@ -13,6 +13,7 @@ import workerRouter from "./routes/worker.js";
 import emailRouter from "./routes/email.js";
 import devisRouter from "./routes/devis.js";
 import devisSettingsRouter from "./routes/devisSettings.js";
+import offersRouter from "./routes/offers.js";
 import estimateRouter from "./routes/estimate.js";
 import quotesRouter from "./routes/quotes.js";
 import publicQuotesRouter from "./routes/publicQuotes.js";
@@ -68,6 +69,7 @@ app.use("/api/admin", adminRouter);
 app.use("/api/tenant/email", tenantMiddleware(), emailRouter);
 app.use("/api/tenant/devis", tenantMiddleware(), devisRouter);
 app.use("/api/tenant/devis-settings", tenantMiddleware(), devisSettingsRouter);
+app.use("/api/tenant/offers", tenantMiddleware(), offersRouter);
 
 // ── E2E Test Harness (ONLY when E2E_MODE=true) ────────────────────────────────
 if (process.env.E2E_MODE === "true") {

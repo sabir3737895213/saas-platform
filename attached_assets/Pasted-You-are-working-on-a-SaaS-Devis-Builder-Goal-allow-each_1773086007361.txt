@@ -1,0 +1,47 @@
+You are working on a SaaS “Devis Builder”. Goal: allow each company to set its own pricing (not market prices) with 3 plans: Cheap / Standard / Pro, then generate Devis from either manual project description or uploaded Offer PDF.
+
+STRICT RULES:
+1) Before changing any code, print grep results + exact file paths for:
+   - company-profile page + its API routes
+   - devis-builder page logic (steps, generate button, estimate call)
+   - quotes/devis PDF export endpoints
+   - any existing pricingEngine usage
+2) After the greps, summarize current architecture in 10 bullet points (what data is stored where).
+
+IMPLEMENTATION REQUIREMENTS:
+A) Company Pricing Profile
+- Extend company profile to store:
+  - enabledTrades (parent + optional subTrades)
+  - priceBook: per tradeKey (and subTradeKey if exists), store 3 plan prices: cheap/standard/pro.
+  - Each entry supports: unit, laborUnit, materialsUnit, totalUnit (choose the simplest model already used).
+- Add API endpoints:
+  GET/PUT /api/tenant/company/pricing-profile
+- Validate with Zod. Persist in DB (Drizzle schema update + migration).
+
+B) Devis Builder Plan Selector
+- In /devis-builder step 4 (Generate), add a selector: Plan = cheap | standard | pro (default standard).
+- All previews + estimate + PDF must use this plan.
+- When generating estimate lines, use company priceBook first. If missing, fallback to market pricing engine.
+
+C) Offer PDF Upload
+- Add UI: upload PDF in Step 3 or Step 4.
+- Add backend endpoint: POST /api/tenant/offers/parse (multipart upload).
+- Extract text (use pdf-parse or similar already available; if not, add dependency).
+- Return extractedText + structured extraction (project title, scope, quantities hints).
+
+D) AI Devis Agent
+- Add server function that takes:
+  - extracted offer text OR manual description
+  - selected plan
+  - company trades + priceBook
+- Output: structured devis JSON (sections, line items, stages per line).
+- Ensure PDF export uses these line items and shows companyName (required).
+
+DELIVERABLE:
+- List all files changed + why.
+- Provide 3 manual test flows:
+  1) company sets prices → generate devis with plan pro
+  2) upload offer pdf → AI generates devis lines
+  3) missing companyName blocks PDF export
+
+DO NOT remove existing features. Keep backward compatibility.

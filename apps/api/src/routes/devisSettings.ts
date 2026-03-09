@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import { z } from "zod";
 import { storage } from "@whatsdash/database";
 import { COUNTRY_PROFILES } from "../lib/countryProfiles.js";
 import { buildAdjustedMatrix, getCityMultiplier } from "../config/adjustedMatrix.js";
@@ -131,6 +132,74 @@ router.put("/company-profile", async (req: AuthRequest, res: Response) => {
       companyPhone: saved.companyPhone,
       companyEmail: saved.companyEmail,
       companyTaxId: saved.companyTaxId,
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── Company Pricing Profile ───────────────────────────────────────────────────
+
+const priceBookEntrySchema = z.object({
+  cheap: z.number().min(0),
+  standard: z.number().min(0),
+  pro: z.number().min(0),
+  unit: z.string().min(1),
+});
+
+const companyPricingSchema = z.object({
+  enabledTrades: z.array(z.string()).default([]),
+  priceBook: z.record(z.string(), priceBookEntrySchema).default({}),
+});
+
+// GET /company-pricing
+router.get("/company-pricing", async (req: AuthRequest, res: Response) => {
+  try {
+    const settings = await storage.getDevisSettings(req.tenant!.id);
+    res.json({
+      enabledTrades: (settings?.enabledTrades as string[] | null) ?? [],
+      priceBook: (settings?.priceBook as Record<string, any> | null) ?? {},
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PUT /company-pricing
+router.put("/company-pricing", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenantId = req.tenant!.id;
+    const parsed = companyPricingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Validation failed" });
+    }
+    const { enabledTrades, priceBook } = parsed.data;
+
+    const existing = await storage.getDevisSettings(tenantId);
+    const saved = await storage.upsertDevisSettings({
+      tenantId,
+      country: existing?.country ?? "FR",
+      currency: existing?.currency ?? "EUR",
+      locale: existing?.locale ?? "fr-FR",
+      vatRateDefault: existing?.vatRateDefault ?? 20,
+      defaultMarginPct: existing?.defaultMarginPct ?? 10,
+      laborIndexOverride: existing?.laborIndexOverride ?? null,
+      materialIndexOverride: existing?.materialIndexOverride ?? null,
+      region: existing?.region ?? null,
+      city: existing?.city ?? null,
+      paymentTermsText: existing?.paymentTermsText ?? null,
+      companyName: existing?.companyName ?? null,
+      companyAddress: existing?.companyAddress ?? null,
+      companyPhone: existing?.companyPhone ?? null,
+      companyEmail: existing?.companyEmail ?? null,
+      companyTaxId: existing?.companyTaxId ?? null,
+      enabledTrades,
+      priceBook,
+    } as any);
+
+    res.json({
+      enabledTrades: (saved as any).enabledTrades ?? [],
+      priceBook: (saved as any).priceBook ?? {},
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });

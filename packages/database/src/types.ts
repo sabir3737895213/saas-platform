@@ -125,6 +125,13 @@ export interface DevisItem {
   assumption: string | null;
 }
 
+export interface PriceBookEntry {
+  cheap: number;
+  standard: number;
+  pro: number;
+  unit: string;
+}
+
 export interface DevisSettings {
   tenantId: string;
   country: string;
@@ -137,6 +144,13 @@ export interface DevisSettings {
   region: string | null;
   city: string | null;
   paymentTermsText: string | null;
+  companyName?: string | null;
+  companyAddress?: string | null;
+  companyPhone?: string | null;
+  companyEmail?: string | null;
+  companyTaxId?: string | null;
+  enabledTrades?: string[] | null;
+  priceBook?: Record<string, PriceBookEntry> | null;
   updatedAt: Date;
 }
 

@@ -149,6 +149,7 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       city,
       language,
       qualityLevel = "standard",
+      plan = "standard",
       projectTitle,
       projectDescription,
       description,
@@ -194,6 +195,28 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
     const selectedTrades: string[] = Array.isArray(tradeTypes) && tradeTypes.length > 0 ? tradeTypes : [];
     const adjustedMatrix = buildAdjustedMatrix(selectedTrades, laborMultiplier, materialMultiplier, cityMult);
 
+    // ── Merge company priceBook if present ────────────────────────────────────
+    const companyPriceBook = settings?.priceBook as Record<string, { cheap: number; standard: number; pro: number; unit: string }> | null | undefined;
+    const resolvedPlan = (["cheap", "standard", "pro"].includes(plan) ? plan : "standard") as "cheap" | "standard" | "pro";
+    if (companyPriceBook && typeof companyPriceBook === "object") {
+      for (const tradeKey of Object.keys(adjustedMatrix)) {
+        const bookEntry = companyPriceBook[tradeKey];
+        if (bookEntry && typeof bookEntry === "object") {
+          const companyRate = bookEntry[resolvedPlan] ?? bookEntry.standard ?? 0;
+          if (companyRate > 0) {
+            (adjustedMatrix as any)[tradeKey] = {
+              ...(adjustedMatrix as any)[tradeKey],
+              laborRate: +(companyRate * 0.6).toFixed(2),
+              materialRate: +(companyRate * 0.4).toFixed(2),
+              totalRate: companyRate,
+              unit: bookEntry.unit || (adjustedMatrix as any)[tradeKey]?.unit,
+              _source: "company",
+            };
+          }
+        }
+      }
+    }
+
     const countryPriceProfileJson = JSON.stringify({
       country: countryCode.toUpperCase(),
       name: profile.name,
@@ -228,6 +251,7 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       city: resolvedCity ?? "Not specified",
       language: resolvedLanguage,
       qualityLevel,
+      pricingPlan: resolvedPlan,
       tradesRequested: selectedTrades.length > 0 ? selectedTrades : "all applicable",
       projectDescription: projectDesc,
       measurements: measurements ?? "Not provided",

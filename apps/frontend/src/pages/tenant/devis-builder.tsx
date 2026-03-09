@@ -23,7 +23,7 @@ import {
 import {
   Hammer, ChevronRight, ChevronLeft, Check, Loader2,
   MapPin, Wrench, FileText, Sparkles, ArrowRight, Settings,
-  ChevronDown, ChevronUp, ListChecks,
+  ChevronDown, ChevronUp, ListChecks, Upload, X,
 } from "lucide-react";
 
 interface Country { code: string; name: string; currency: string; vatRate: number; languages: string[] }
@@ -67,6 +67,12 @@ export default function DevisBuilderPage() {
   const [generatedId, setGeneratedId] = useState<string | null>(null);
   const [showDescError, setShowDescError] = useState(false);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+
+  const [plan, setPlan] = useState<"cheap" | "standard" | "pro">("standard");
+  const [pdfUploading, setPdfUploading] = useState(false);
+  const [pdfFileName, setPdfFileName] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   const { data: countries = [] } = useQuery<Country[]>({ queryKey: ["/api/tenant/devis/countries"] });
   const { data: allTrades = [] } = useQuery<Trade[]>({ queryKey: ["/api/tenant/devis/trades"] });
@@ -102,6 +108,53 @@ export default function DevisBuilderPage() {
     enabled: ratePreviewEnabled,
   });
 
+  const handlePdfUpload = useCallback(async (file: File) => {
+    setPdfUploading(true);
+    setPdfError(null);
+    setPdfFileName(file.name);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const { getToken } = await import("@/lib/auth");
+      const token = getToken();
+      const res = await fetch("/api/tenant/offers/parse", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+        throw new Error(err.error ?? `Upload failed (${res.status})`);
+      }
+      const data = await res.json();
+      if (data.structured?.projectTitle && !projectTitle.trim()) {
+        setProjectTitle(data.structured.projectTitle);
+      }
+      const descParts: string[] = [];
+      if (data.structured?.projectScope) descParts.push(data.structured.projectScope);
+      if (data.structured?.quantities?.length) {
+        descParts.push(
+          "Quantities: " +
+          data.structured.quantities.map((q: any) => `${q.item}: ${q.quantity} ${q.unit}`).join(", ")
+        );
+      }
+      if (descParts.length > 0) {
+        setProjectDescription((prev) => (prev.trim() ? prev + "\n\n" + descParts.join("\n") : descParts.join("\n")));
+      } else if (data.extractedText) {
+        setProjectDescription((prev) => (prev.trim() ? prev + "\n\n" + data.extractedText.slice(0, 800) : data.extractedText.slice(0, 800)));
+      }
+      if (data.structured?.tradeHints?.length && selectedTrades.length === 0) {
+        const hints = data.structured.tradeHints as string[];
+        setSelectedTrades((prev) => [...new Set([...prev, ...hints.filter((h) => allTrades.some((t) => t.key === h))])]);
+      }
+    } catch (err: any) {
+      setPdfError(err.message ?? "PDF upload failed");
+      setPdfFileName(null);
+    } finally {
+      setPdfUploading(false);
+    }
+  }, [projectTitle, allTrades, selectedTrades]);
+
   const generateMutation = useMutation({
     mutationFn: () =>
       apiRequest("POST", "/api/tenant/devis/generate", {
@@ -109,6 +162,7 @@ export default function DevisBuilderPage() {
         city: city.trim() || undefined,
         language,
         qualityLevel: quality,
+        plan,
         projectTitle: projectTitle.trim() || undefined,
         projectDescription,
         measurements: measurements.trim() || undefined,
@@ -169,6 +223,7 @@ export default function DevisBuilderPage() {
     { label: "City", value: city || "Not specified" },
     { label: "Language", value: language },
     { label: "Quality", value: quality },
+    { label: "Plan", value: plan.charAt(0).toUpperCase() + plan.slice(1) },
     { label: "VAT", value: vatOverride ? vatOverride + "%" : "Country default" },
     { label: "Trades", value: selectedTrades.length === 0 ? "All applicable" : selectedTrades.length + " selected" },
     { label: "Margin", value: marginPct + "%" },
@@ -609,6 +664,65 @@ export default function DevisBuilderPage() {
             <CardDescription>Describe the project in detail for an accurate estimate</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            {/* PDF Upload Section */}
+            <div className="rounded-lg border border-dashed border-muted-foreground/30 p-4 space-y-2 bg-muted/20">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Upload className="h-4 w-4 text-teal-400" />
+                  <span className="text-sm font-medium">Upload Offer PDF</span>
+                  <span className="text-xs text-muted-foreground">(optional — AI will extract project details)</span>
+                </div>
+                {pdfFileName && (
+                  <button
+                    type="button"
+                    className="text-xs text-muted-foreground hover:text-destructive flex items-center gap-1"
+                    onClick={() => { setPdfFileName(null); setPdfError(null); if (pdfInputRef.current) pdfInputRef.current.value = ""; }}
+                    data-testid="button-clear-pdf"
+                  >
+                    <X className="h-3 w-3" /> Clear
+                  </button>
+                )}
+              </div>
+              <input
+                ref={pdfInputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="hidden"
+                data-testid="input-pdf-upload"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handlePdfUpload(file);
+                }}
+              />
+              {pdfFileName ? (
+                <div className="flex items-center gap-2 text-sm text-teal-400">
+                  <FileText className="h-4 w-4" />
+                  <span className="truncate max-w-xs">{pdfFileName}</span>
+                  {pdfUploading && <Loader2 className="h-3 w-3 animate-spin ml-auto" />}
+                  {!pdfUploading && <Check className="h-3 w-3 text-teal-400 ml-auto" />}
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => pdfInputRef.current?.click()}
+                  disabled={pdfUploading}
+                  className="w-full text-muted-foreground border-dashed"
+                  data-testid="button-upload-pdf"
+                >
+                  {pdfUploading ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Parsing PDF…</>
+                  ) : (
+                    <><Upload className="h-4 w-4 mr-2" />Choose PDF file</>
+                  )}
+                </Button>
+              )}
+              {pdfError && (
+                <p className="text-xs text-destructive" data-testid="error-pdf-upload">{pdfError}</p>
+              )}
+            </div>
+
             <div className="space-y-2">
               <Label>Project Title <span className="text-muted-foreground text-xs">(optional)</span></Label>
               <Input
@@ -683,6 +797,41 @@ export default function DevisBuilderPage() {
                 max={100}
               />
               <p className="text-xs text-muted-foreground">Applied on top of adjusted base rates in the final estimate</p>
+            </div>
+
+            {/* Plan Selector */}
+            <div className="space-y-2">
+              <Label>Service Plan</Label>
+              <p className="text-xs text-muted-foreground">Choose the quality / price tier for this estimate. Uses your company pricing if set, otherwise market rates.</p>
+              <div className="grid grid-cols-3 gap-2" data-testid="plan-selector">
+                <button
+                  type="button"
+                  onClick={() => setPlan("cheap")}
+                  data-testid="button-plan-cheap"
+                  className={`rounded-lg border p-3 text-left transition-all ${plan === "cheap" ? "border-blue-500/60 bg-blue-500/10" : "border-border hover:border-muted-foreground/40"}`}
+                >
+                  <div className={`text-sm font-semibold ${plan === "cheap" ? "text-blue-400" : "text-foreground"}`}>Cheap</div>
+                  <div className="text-xs text-muted-foreground">Budget-friendly</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlan("standard")}
+                  data-testid="button-plan-standard"
+                  className={`rounded-lg border p-3 text-left transition-all ${plan === "standard" ? "border-teal-500/60 bg-teal-500/10" : "border-border hover:border-muted-foreground/40"}`}
+                >
+                  <div className={`text-sm font-semibold ${plan === "standard" ? "text-teal-400" : "text-foreground"}`}>Standard</div>
+                  <div className="text-xs text-muted-foreground">Mid-range</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlan("pro")}
+                  data-testid="button-plan-pro"
+                  className={`rounded-lg border p-3 text-left transition-all ${plan === "pro" ? "border-amber-500/60 bg-amber-500/10" : "border-border hover:border-muted-foreground/40"}`}
+                >
+                  <div className={`text-sm font-semibold ${plan === "pro" ? "text-amber-400" : "text-foreground"}`}>Pro</div>
+                  <div className="text-xs text-muted-foreground">Premium quality</div>
+                </button>
+              </div>
             </div>
 
             <Separator />

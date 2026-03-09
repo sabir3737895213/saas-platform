@@ -9,7 +9,7 @@ import {
 import {
   LayoutDashboard, Smartphone, Megaphone, Bot,
   CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
-  Mail, HardHat, Hammer, Search, Download, Building,
+  Mail, HardHat, Hammer, Search, Download, Building, Tag,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -51,6 +51,7 @@ const NAV_GROUPS = [
       { key: "billing",          url: "/billing",           icon: CreditCard, labelKey: "nav.billing" },
       { key: "settings",         url: "/settings",          icon: Settings,   labelKey: "nav.settings" },
       { key: "company-profile",  url: "/company-profile",   icon: Building,   labelKey: "nav.companyProfile" },
+      { key: "company-pricing",  url: "/company-pricing",   icon: Tag,        labelKey: "nav.companyPricing", label: "Pricing Plans" },
     ],
   },
 ] as const;
@@ -60,6 +61,7 @@ type NavItem = {
   url: string;
   icon: React.ElementType;
   labelKey: string;
+  label?: string;
   exact?: boolean;
   dot?: boolean;
   badge?: string;
@@ -93,7 +95,7 @@ export function AppSidebar() {
     ? NAV_GROUPS.map((g) => ({
         ...g,
         items: (g.items as readonly NavItem[]).filter((item) =>
-          t(item.labelKey).toLowerCase().includes(query),
+          ((item as NavItem).label ?? t(item.labelKey)).toLowerCase().includes(query),
         ),
       })).filter((g) => g.items.length > 0)
     : NAV_GROUPS;
@@ -139,7 +141,7 @@ export function AppSidebar() {
               <SidebarMenu>
                 {(group.items as readonly NavItem[]).map((item) => {
                   const isActive = item.exact ? pathname === item.url : pathname.startsWith(item.url);
-                  const label = t(item.labelKey);
+                  const label = (item as NavItem).label ?? t(item.labelKey);
                   return (
                     <SidebarMenuItem key={item.key}>
                       <SidebarMenuButton
