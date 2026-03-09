@@ -1,0 +1,32 @@
+You already fixed PDF/locale/VAT in backend. DO NOT touch pricingEngine.ts, estimate.ts, quotes.ts anymore.
+
+Now focus ONLY on the Devis Builder UI Step 2 (/devis-builder → Trades). Current bug: trade cards still show hardcoded "EUR" and placeholders like "— EUR/m2" or "~0 EUR/m2". This means the cards are not wired to the country-adjusted ratePreview.
+
+Non-negotiable constraints:
+- No changes to the 3 config data files.
+- No casing/key renaming anywhere.
+- Do not modify backend pricing logic.
+- Fix must be minimal and safe (frontend-only if possible).
+
+Tasks (Step 2 Trades):
+1) Locate the file that renders the Step 2 trade cards (likely apps/frontend/src/pages/tenant/devis-builder.tsx or a component it imports).
+2) Identify where cards currently render price text (it is hardcoded to "EUR" now).
+3) Wire cards to ratePreview:
+   - Use the existing query/hook that fetches country-adjusted preview rates (whatever endpoint you already have, e.g. /api/tenant/devis/preview-rates or similar).
+   - For each card, show:
+     - rate = ratePreview.rates[trade.key].totalRate (or the correct field your endpoint returns)
+     - currency = ratePreview.currency
+     - unit = trade.unit (m2/hour/unit/m3)
+   - Fallback behavior:
+     - While ratePreview is loading: show skeleton shimmer (not "— EUR").
+     - If ratePreview has no rate for that trade: show "Not priced for this country" and disable selecting that trade.
+4) Ensure reactivity:
+   - Changing country in /devis-settings must update Step 2 rates automatically without refresh.
+   - Confirm queryKey depends on devisSettings.country (and cityType if applicable).
+5) Remove ALL remaining hardcoded "EUR" inside Step 2 cards. Search in that file and replace accordingly.
+6) At the bottom of Step 2 (dev-only, or small muted text), show debug: country + currency + “ratePreview loaded yes/no” to confirm.
+
+Deliverable:
+- List the exact file(s) changed (ideally 1 file).
+- Show the before/after snippet for the price line in the card.
+- Confirm MA shows MAD, CH shows CHF, FR shows EUR in Step 2 cards.

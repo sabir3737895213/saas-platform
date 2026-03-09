@@ -15,6 +15,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -84,11 +85,10 @@ export default function DevisBuilderPage() {
 
   const ratePreviewEnabled = step === 2 && country.length === 2;
   const { data: ratePreview, isLoading: ratesLoading } = useQuery<RatePreview>({
-    queryKey: ["/api/tenant/devis-settings/preview-rates", country, city, quality, selectedTrades.join(",")],
+    queryKey: ["/api/tenant/devis-settings/preview-rates", country, city, quality],
     queryFn: async () => {
       const params = new URLSearchParams({ country, quality });
       if (city.trim()) params.set("city", city.trim());
-      if (selectedTrades.length > 0) params.set("trades", selectedTrades.join(","));
       const res = await apiRequest("GET", `/api/tenant/devis-settings/preview-rates?${params}`);
       return res.json();
     },
@@ -326,46 +326,44 @@ export default function DevisBuilderPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {allTrades.map((trade) => {
                   const checked = selectedTrades.includes(trade.key);
+                  const preview = ratePreview?.rates?.[trade.key] ?? null;
+                  const notPriced = !!ratePreview && !ratesLoading && !preview;
+                  const displayedRate = preview?.totalRate ?? null;
                   return (
                     <div
                       key={trade.key}
-                      className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                        checked
-                          ? "border-teal-500/50 bg-teal-500/5"
-                          : "border-border hover:border-teal-500/30"
+                      className={`flex items-start gap-3 p-3 rounded-lg border transition-colors ${
+                        notPriced
+                          ? "opacity-40 cursor-not-allowed border-border"
+                          : checked
+                          ? "border-teal-500/50 bg-teal-500/5 cursor-pointer"
+                          : "border-border hover:border-teal-500/30 cursor-pointer"
                       }`}
-                      onClick={() => toggleTrade(trade.key)}
+                      onClick={() => !notPriced && toggleTrade(trade.key)}
+                      data-testid={`card-trade-${trade.key}`}
                     >
                       <Checkbox
                         checked={checked}
-                        onCheckedChange={() => toggleTrade(trade.key)}
+                        disabled={notPriced}
+                        onCheckedChange={() => !notPriced && toggleTrade(trade.key)}
                         data-testid={`checkbox-trade-${trade.key}`}
                       />
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium">{trade.label}</p>
                         <p className="text-xs text-muted-foreground truncate">{trade.description}</p>
-                        {(() => {
-                          const preview =
-                            ratePreview?.rates?.[trade.key] ??
-                            ratePreview?.rates?.[(trade as any).tradeId] ??
-                            null;
-                          if (ratePreview && !preview) {
-                            console.warn(`[devis-builder] no rate for key="${trade.key}" — available:`, Object.keys(ratePreview.rates));
-                          }
-                          const displayedRate =
-                            preview?.totalRate ?? (preview as any)?.installedUnitPriceLocal ?? (preview as any)?.unitPrice ?? null;
-                          const displayedCurrency =
-                            ratePreview?.currency ?? settings?.currency ?? "?";
-                          return (
-                            <p className="text-xs text-teal-400 mt-0.5">
-                              {displayedRate !== null ? `~${Math.round(displayedRate)}` : "—"}{" "}
-                              {displayedCurrency}/{trade.unit}
-                            </p>
-                          );
-                        })()}
-                        <p className="text-[10px] text-slate-600 mt-0.5" data-testid={`debug-trade-key-${trade.key}`}>
-                          key: {trade.key}
-                        </p>
+                        {ratesLoading ? (
+                          <Skeleton className="h-3 w-24 mt-1 rounded" data-testid={`skeleton-rate-${trade.key}`} />
+                        ) : notPriced ? (
+                          <p className="text-xs text-amber-500/70 mt-0.5" data-testid={`text-notpriced-${trade.key}`}>
+                            Not priced for this country
+                          </p>
+                        ) : displayedRate !== null ? (
+                          <p className="text-xs text-teal-400 mt-0.5" data-testid={`text-rate-${trade.key}`}>
+                            ~{Math.round(displayedRate)} {ratePreview!.currency}/{trade.unit}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground/40 mt-0.5">—</p>
+                        )}
                       </div>
                     </div>
                   );
@@ -377,6 +375,9 @@ export default function DevisBuilderPage() {
                   No trades selected — AI will infer all relevant trades from your project description.
                 </p>
               )}
+              <p className="text-[10px] text-slate-600 mt-3" data-testid="debug-rate-context">
+                Country: {country || "—"} · Currency: {ratePreview?.currency ?? "…"} · Preview: {ratesLoading ? "loading…" : ratePreview ? "loaded ✓" : "pending"}
+              </p>
             </CardContent>
           </Card>
 
