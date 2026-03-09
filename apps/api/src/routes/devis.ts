@@ -10,6 +10,7 @@ import { createRequire } from "module";
 const _devisRequire = createRequire(import.meta.url);
 const { WORK_STAGES } = _devisRequire("../config/workStages.js") as { WORK_STAGES: Record<string, any[]> };
 import type { AuthRequest } from "../middleware/tenant.js";
+import { drawPdfHeader, drawTotalsBlock, drawPdfFooter } from "../services/pdf.js";
 
 const router = Router();
 
@@ -434,27 +435,38 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="devis-${d.estimateNumber ?? d.id.slice(0, 8)}.pdf"`);
 
-    const doc = new PDFDocument({ margin: 50, size: "A4" });
+    const tenantSettings = await storage.getDevisSettings(d.tenantId);
+    const company = {
+      companyName: tenantSettings?.companyName ?? null,
+      companyAddress: tenantSettings?.companyAddress ?? null,
+      companyPhone: tenantSettings?.companyPhone ?? null,
+      companyEmail: tenantSettings?.companyEmail ?? null,
+      companyTaxId: tenantSettings?.companyTaxId ?? null,
+    };
+
+    const doc = new PDFDocument({ margin: 50, size: "A4", bufferPages: true });
     doc.pipe(res);
 
-    doc.fontSize(22).font("Helvetica-Bold").text("DEVIS / ESTIMATE", { align: "left" });
-    doc.fontSize(10).font("Helvetica").fillColor("#666666")
-      .text(
-        `Ref: ${d.estimateNumber ?? d.id.slice(0, 8).toUpperCase()}  |  Date: ${new Date(d.createdAt).toLocaleDateString("fr-FR")}  |  ${countryProfile.name} (${d.countryCode})${d.city ? " — " + d.city : ""}  |  ${d.language}`,
-        { align: "left" }
-      );
-    doc.moveDown(0.5);
-    doc.fontSize(16).font("Helvetica-Bold").fillColor("#000000").text(d.title);
+    const refStr = d.estimateNumber ?? d.id.slice(0, 8).toUpperCase();
+    const dateStr = new Date(d.createdAt).toLocaleDateString("fr-FR");
+    drawPdfHeader(doc, company, {
+      refLabel: "Réf",
+      refValue: refStr,
+      date: dateStr,
+      country: `${countryProfile.name} (${d.countryCode})`,
+      city: d.city ?? null,
+      status: d.status,
+    }, "DEVIS / ESTIMATE");
+
+    doc.fontSize(14).font("Helvetica-Bold").fillColor("#0f172a").text(d.title);
     if (d.description) {
       doc.moveDown(0.2);
-      doc.fontSize(9).font("Helvetica").fillColor("#555555").text(d.description, { width: 495 });
+      doc.fontSize(9).font("Helvetica").fillColor("#475569").text(d.description, { width: 495 });
     }
     doc.moveDown(0.3);
-    doc.fontSize(9).font("Helvetica").fillColor("#666666")
-      .text(`Currency: ${d.currency}  |  VAT: ${d.vatRate}%${d.marginPct ? "  |  Margin: " + d.marginPct + "%" : ""}  |  Status: ${d.status}`);
-    doc.moveDown(1);
-    doc.moveTo(50, doc.y).lineTo(545, doc.y).strokeColor("#e2e8f0").stroke();
-    doc.moveDown(0.5);
+    doc.fontSize(8).font("Helvetica").fillColor("#64748b")
+      .text(`Currency: ${d.currency}  ·  VAT: ${d.vatRate}%${d.marginPct ? "  ·  Margin: " + d.marginPct + "%" : ""}  ·  Language: ${d.language}`);
+    doc.moveDown(0.8);
 
     if (d.pricingNotes) {
       doc.fontSize(10).font("Helvetica-Bold").fillColor("#000000").text("Pricing Notes");
@@ -508,33 +520,19 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       if (rowY > 740) { doc.addPage(); rowY = 50; }
     }
 
-    doc.moveTo(50, rowY + 4).lineTo(545, rowY + 4).strokeColor("#e2e8f0").stroke();
-    rowY += 14;
-
-    const totalsX = 380;
-    doc.fontSize(9).font("Helvetica").fillColor("#000000");
-    doc.text("Subtotal (excl. VAT):", totalsX, rowY, { width: 100 });
-    doc.text(fmt(d.subtotal, d.currency), totalsX + 105, rowY, { width: 60, align: "right" });
-    rowY += 14;
-    doc.text(`VAT (${d.vatRate}%):`, totalsX, rowY, { width: 100 });
-    doc.text(fmt(d.vatAmount, d.currency), totalsX + 105, rowY, { width: 60, align: "right" });
-    rowY += 6;
-    doc.rect(totalsX, rowY, 165, 18).fill("#1e293b");
-    doc.fontSize(10).font("Helvetica-Bold").fillColor("#ffffff")
-      .text("TOTAL:", totalsX + 4, rowY + 4, { width: 100 })
-      .text(fmt(d.total, d.currency), totalsX + 105, rowY + 4, { width: 56, align: "right" });
-    rowY += 28;
-    doc.fillColor("#000000");
-
+    doc.y = rowY + 8;
     const needsReview = items.some((i) => i.unitPrice == null);
-    if (needsReview) {
-      doc.moveDown(0.5);
-      doc.fontSize(8).font("Helvetica").fillColor("#b45309")
-        .text("⚠ Some unit prices are TBD. Total reflects only priced items.", 50, rowY, { width: 495 });
-      rowY += 16;
-    }
-
-    rowY += 8;
+    const vatRateDecimal = (d.vatRate ?? 0) / 100;
+    drawTotalsBlock(doc, {
+      subtotalExclVat: d.subtotal,
+      vatRateDisplay: vatRateDecimal,
+      vatAmount: d.vatAmount,
+      totalInclVat: d.total,
+      currency: d.currency,
+      fmt: (n) => fmt(n, d.currency),
+      hasTbdItems: needsReview,
+    });
+    rowY = doc.y + 8;
 
     const section = (label: string, sectionItems: string[]) => {
       if (!sectionItems || sectionItems.length === 0) return;
@@ -560,10 +558,7 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
     section("Client Questions", d.clientQuestions as string[]);
     section("Exclusions", d.exclusions as string[]);
 
-    doc.moveDown(2);
-    doc.fontSize(7).fillColor("#94a3b8")
-      .text("Generated by Devis Builder — WhatsDash. This is an estimate only. Final price may vary based on site conditions.", 50, doc.y, { align: "center", width: 495 });
-
+    drawPdfFooter(doc, company.companyName);
     doc.end();
   } catch (e: any) {
     console.error("[Devis PDF]", e.message);

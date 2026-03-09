@@ -7,6 +7,156 @@ export interface PdfResult {
   downloadUrl: string;
 }
 
+export interface CompanyProfile {
+  companyName?: string | null;
+  companyAddress?: string | null;
+  companyPhone?: string | null;
+  companyEmail?: string | null;
+  companyTaxId?: string | null;
+}
+
+export interface DocMeta {
+  refLabel: string;
+  refValue: string;
+  date: string;
+  country: string;
+  city?: string | null;
+  status?: string | null;
+}
+
+const PAGE_W = 595;
+const L_MARGIN = 50;
+const R_MARGIN = 50;
+const CONTENT_W = PAGE_W - L_MARGIN - R_MARGIN;
+const BOTTOM_SAFE = 60;
+
+export function ensureSpace(doc: InstanceType<typeof PDFDocument>, neededPx: number): number {
+  const pageH = (doc.page as any).height as number;
+  if (doc.y + neededPx > pageH - BOTTOM_SAFE) {
+    doc.addPage();
+    return L_MARGIN;
+  }
+  return doc.y;
+}
+
+export function drawPdfHeader(
+  doc: InstanceType<typeof PDFDocument>,
+  company: CompanyProfile,
+  meta: DocMeta,
+  docTitle: string,
+): void {
+  const startY = doc.y;
+
+  const halfW = Math.floor(CONTENT_W / 2);
+
+  doc.fontSize(20).font("Helvetica-Bold").fillColor("#0f172a").text(docTitle, L_MARGIN, startY, { width: halfW });
+
+  const companyY = startY;
+  doc.fontSize(10).font("Helvetica-Bold").fillColor("#0f172a");
+  if (company.companyName) {
+    doc.text(company.companyName, L_MARGIN + halfW + 10, companyY, { width: halfW - 10, align: "right" });
+  }
+  let infoY = companyY + (company.companyName ? 14 : 0);
+  doc.fontSize(8).font("Helvetica").fillColor("#475569");
+  if (company.companyAddress) {
+    doc.text(company.companyAddress, L_MARGIN + halfW + 10, infoY, { width: halfW - 10, align: "right" });
+    infoY += 11;
+  }
+  if (company.companyPhone) {
+    doc.text(company.companyPhone, L_MARGIN + halfW + 10, infoY, { width: halfW - 10, align: "right" });
+    infoY += 11;
+  }
+  if (company.companyEmail) {
+    doc.text(company.companyEmail, L_MARGIN + halfW + 10, infoY, { width: halfW - 10, align: "right" });
+    infoY += 11;
+  }
+  if (company.companyTaxId) {
+    doc.text(`Tax ID: ${company.companyTaxId}`, L_MARGIN + halfW + 10, infoY, { width: halfW - 10, align: "right" });
+    infoY += 11;
+  }
+
+  const afterHeader = Math.max(doc.y, infoY) + 6;
+  doc.y = afterHeader;
+
+  doc.moveTo(L_MARGIN, doc.y).lineTo(PAGE_W - R_MARGIN, doc.y).strokeColor("#e2e8f0").lineWidth(1).stroke();
+  doc.y += 8;
+
+  doc.fontSize(8).font("Helvetica").fillColor("#64748b");
+  const metaLine = [
+    `${meta.refLabel}: ${meta.refValue}`,
+    `Date: ${meta.date}`,
+    meta.country,
+    meta.city ? meta.city : null,
+    meta.status ? `Status: ${meta.status}` : null,
+  ].filter(Boolean).join("  ·  ");
+  doc.text(metaLine, L_MARGIN, doc.y, { width: CONTENT_W });
+  doc.y += 14;
+}
+
+export function drawTotalsBlock(
+  doc: InstanceType<typeof PDFDocument>,
+  opts: {
+    subtotalExclVat: number | null | undefined;
+    vatRateDisplay: number;
+    vatAmount: number | null | undefined;
+    totalInclVat: number | null | undefined;
+    currency: string;
+    fmt: (n: number | null | undefined) => string;
+    hasTbdItems?: boolean;
+  },
+): void {
+  const BLOCK_H = 72;
+  ensureSpace(doc, BLOCK_H + 20);
+
+  const totalsX = L_MARGIN + Math.floor(CONTENT_W * 0.52);
+  const labelW = 145;
+  const valueW = 80;
+  const blockW = labelW + valueW + 4;
+
+  let rowY = doc.y;
+
+  doc.moveTo(L_MARGIN, rowY).lineTo(PAGE_W - R_MARGIN, rowY).strokeColor("#e2e8f0").lineWidth(0.5).stroke();
+  rowY += 12;
+
+  doc.fontSize(9).font("Helvetica").fillColor("#334155");
+  doc.text("Subtotal (excl. VAT):", totalsX, rowY, { width: labelW });
+  doc.text(opts.fmt(opts.subtotalExclVat), totalsX + labelW, rowY, { width: valueW, align: "right" });
+  rowY += 15;
+
+  doc.text(`VAT (${(opts.vatRateDisplay * 100 % 1 === 0 ? opts.vatRateDisplay.toFixed(0) : opts.vatRateDisplay.toFixed(1))}%):`, totalsX, rowY, { width: labelW });
+  doc.text(opts.fmt(opts.vatAmount), totalsX + labelW, rowY, { width: valueW, align: "right" });
+  rowY += 10;
+
+  doc.rect(totalsX, rowY, blockW, 20).fill("#0f172a");
+  doc.fontSize(10).font("Helvetica-Bold").fillColor("#ffffff");
+  doc.text("TOTAL:", totalsX + 6, rowY + 5, { width: labelW - 6 });
+  doc.text(opts.fmt(opts.totalInclVat), totalsX + labelW, rowY + 5, { width: valueW, align: "right" });
+  rowY += 28;
+
+  if (opts.hasTbdItems) {
+    doc.fontSize(8).font("Helvetica").fillColor("#b45309");
+    doc.text("⚠ Some unit prices are TBD. Total reflects only priced items.", L_MARGIN, rowY, { width: CONTENT_W });
+    rowY += 14;
+  }
+
+  doc.y = rowY;
+  doc.fillColor("#000000");
+}
+
+export function drawPdfFooter(doc: InstanceType<typeof PDFDocument>, companyName?: string | null): void {
+  const range = doc.bufferedPageRange();
+  for (let i = range.start; i < range.start + range.count; i++) {
+    doc.switchToPage(i);
+    const pageH = (doc.page as any).height as number;
+    const footerY = pageH - 35;
+    doc.moveTo(L_MARGIN, footerY).lineTo(PAGE_W - R_MARGIN, footerY).strokeColor("#e2e8f0").lineWidth(0.5).stroke();
+    doc.fontSize(7).font("Helvetica").fillColor("#94a3b8");
+    const leftText = companyName ? `Generated by ${companyName}` : "Generated by WhatsDash";
+    doc.text(leftText, L_MARGIN, footerY + 6, { width: CONTENT_W / 2 });
+    doc.text(`Page ${i - range.start + 1} / ${range.count}`, L_MARGIN + CONTENT_W / 2, footerY + 6, { width: CONTENT_W / 2, align: "right" });
+  }
+}
+
 export async function generatePdfFromText(params: {
   title: string;
   lines: string[];

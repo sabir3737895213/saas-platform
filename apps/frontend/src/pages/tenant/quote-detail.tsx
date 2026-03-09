@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, Loader2, FileText, FileSpreadsheet, Share2, Check } from "lucide-react";
+import { ArrowLeft, Loader2, FileText, FileSpreadsheet, Share2, Check, AlertTriangle } from "lucide-react";
 
 interface LineResult {
   tradeId: string;
@@ -58,6 +58,11 @@ export default function QuoteDetail() {
       return res.json();
     },
   });
+
+  const { data: companyProfile } = useQuery<{ companyName?: string | null }>({
+    queryKey: ["/api/tenant/devis-settings/company-profile"],
+  });
+  const missingCompany = companyProfile !== undefined && !companyProfile?.companyName;
 
   function copyShareLink() {
     if (!quote?.publicId) return;
@@ -120,6 +125,22 @@ export default function QuoteDetail() {
           </Button>
         </div>
       </div>
+
+      {missingCompany && (
+        <div
+          data-testid="banner-missing-company-profile-quote"
+          className="flex items-center gap-3 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-sm"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>
+            Your downloaded PDF won't include company branding.{" "}
+            <Link to="/company-profile" className="underline font-medium hover:text-amber-500">
+              Set up your Company Profile
+            </Link>{" "}
+            to show your name, address, and tax ID on documents.
+          </span>
+        </div>
+      )}
 
       <Card>
         <CardHeader>

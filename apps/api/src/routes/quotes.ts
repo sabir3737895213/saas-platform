@@ -1,12 +1,14 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
-import { db } from "@whatsdash/database";
+import { db, storage } from "@whatsdash/database";
 import { quotes } from "../../../../shared/schema.js";
 import { buildQuoteContext } from "../utils/pricingEngine.js";
 import { eq, desc } from "drizzle-orm";
 import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
+import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, type CompanyProfile } from "../services/pdf.js";
 
 const router = Router();
 
@@ -97,139 +99,159 @@ router.get("/:id", async (req: Request, res: Response) => {
   return res.json({ quoteId: row.id, publicId: row.publicId, createdAt: row.createdAt, ...(row.data as object) });
 });
 
+async function getCompanyForRequest(req: Request): Promise<CompanyProfile> {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith("Bearer ")) return {};
+    const token = authHeader.slice(7);
+    const secret = process.env.SESSION_SECRET ?? "fallback-secret";
+    const decoded = jwt.verify(token, secret) as { tenantId?: string };
+    if (!decoded.tenantId) return {};
+    const settings = await storage.getDevisSettings(decoded.tenantId);
+    return {
+      companyName: settings?.companyName ?? null,
+      companyAddress: settings?.companyAddress ?? null,
+      companyPhone: settings?.companyPhone ?? null,
+      companyEmail: settings?.companyEmail ?? null,
+      companyTaxId: settings?.companyTaxId ?? null,
+    };
+  } catch {
+    return {};
+  }
+}
+
 router.get("/:id/pdf", async (req: Request, res: Response) => {
   const row = await fetchQuoteRow(req.params.id);
   if (!row) return res.status(404).json({ error: "Quote not found" });
 
+  const company = await getCompanyForRequest(req);
   const d = row.data as any;
   const dataCurrency: string = d.currency ?? row.currency;
   const dataLocale: string = d.locale ?? "en-GB";
   const dataVatRate: number = d.vatRateApplied ?? d.vatRate ?? 0;
-  const fmt = (n: number) => `${dataCurrency} ${n.toFixed(2)}`;
+  const fmt = (n: number | null | undefined) =>
+    n == null ? "TBD" : `${dataCurrency} ${n.toLocaleString(dataLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const dateStr = new Date(row.createdAt!).toLocaleDateString(dataLocale);
   const shortId = row.id.slice(0, 8).toUpperCase();
 
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="quote-${shortId}.pdf"`);
 
-  const doc = new PDFDocument({ margin: 50, size: "A4" });
+  const doc = new PDFDocument({ margin: 50, size: "A4", bufferPages: true });
   doc.pipe(res);
 
-  doc.fontSize(22).font("Helvetica-Bold").fillColor("#000000").text("Devis / Quote", { align: "left" });
-  doc.moveDown(0.3);
-  doc.fontSize(9).font("Helvetica").fillColor("#666666")
-    .text(`Quote ID: ${shortId}  |  Date: ${dateStr}`, { align: "left" });
-  doc.moveDown(0.8);
+  drawPdfHeader(doc, company, {
+    refLabel: "Quote ID",
+    refValue: shortId,
+    date: dateStr,
+    country: d.countryName ?? row.countryId,
+    city: d.inputs?.city ?? null,
+  }, "Devis / Quote");
 
-  doc.moveTo(50, doc.y).lineTo(545, doc.y).strokeColor("#e2e8f0").stroke();
-  doc.moveDown(0.6);
-
-  doc.fontSize(10).font("Helvetica-Bold").fillColor("#000000").text("Client Details");
-  doc.moveDown(0.3);
-  doc.fontSize(9).font("Helvetica").fillColor("#333333");
+  doc.moveDown(0.5);
+  doc.fontSize(10).font("Helvetica-Bold").fillColor("#0f172a").text("Client Details");
+  doc.moveDown(0.2);
+  doc.fontSize(9).font("Helvetica").fillColor("#334155");
   doc.text(`Client:   ${d.inputs?.clientName ?? row.clientName}`);
   doc.text(`Project:  ${d.inputs?.projectName ?? row.projectName}`);
-  doc.text(`Country:  ${d.countryName ?? row.countryId}`);
   if (d.inputs?.notes) doc.text(`Notes:    ${d.inputs.notes}`);
   doc.moveDown(1);
 
-  doc.fontSize(11).font("Helvetica-Bold").fillColor("#000000").text("Line Items");
+  doc.fontSize(11).font("Helvetica-Bold").fillColor("#0f172a").text("Line Items");
   doc.moveDown(0.4);
 
   const tableTop = doc.y;
-  const cols = { trade: 50, qty: 230, unit: 280, unitPrice: 340, total: 440 };
+  const L = 50;
+  const cols = { trade: L, qty: L + 210, unit: L + 256, unitPrice: L + 306, total: L + 380 };
 
   doc.fontSize(8).font("Helvetica-Bold").fillColor("#ffffff");
-  doc.rect(50, tableTop - 4, 495, 16).fill("#1e293b");
-  doc.text("Trade", cols.trade, tableTop, { width: 175 });
-  doc.text("Qty", cols.qty, tableTop, { width: 44 });
-  doc.text("Unit", cols.unit, tableTop, { width: 54 });
-  doc.text("Unit Price", cols.unitPrice, tableTop, { width: 90 });
-  doc.text("Line Total", cols.total, tableTop, { width: 95, align: "right" });
+  doc.rect(L, tableTop - 4, 495, 16).fill("#0f172a");
+  doc.text("Trade / Description", cols.trade, tableTop, { width: 205 });
+  doc.text("Qty", cols.qty, tableTop, { width: 40 });
+  doc.text("Unit", cols.unit, tableTop, { width: 46 });
+  doc.text("Unit Price", cols.unitPrice, tableTop, { width: 68 });
+  doc.text("Line Total", cols.total, tableTop, { width: 65, align: "right" });
 
   let rowY = tableTop + 16;
   for (let i = 0; i < (d.lines ?? []).length; i++) {
+    if (rowY > 720) { doc.addPage(); rowY = 50; }
     const l = d.lines[i];
     const bg = i % 2 === 0 ? "#f8fafc" : "#ffffff";
-    doc.rect(50, rowY - 2, 495, 16).fill(bg);
-    doc.fontSize(8).font("Helvetica").fillColor("#000000");
-    doc.text(l.tradeId, cols.trade, rowY, { width: 175 });
-    doc.text(String(l.quantity), cols.qty, rowY, { width: 44 });
-    doc.text(l.unit, cols.unit, rowY, { width: 54 });
-    doc.text(fmt(l.unitPrice), cols.unitPrice, rowY, { width: 90 });
-    doc.text(fmt(l.lineTotal), cols.total, rowY, { width: 95, align: "right" });
+    doc.rect(L, rowY - 2, 495, 16).fill(bg);
+    doc.fontSize(8).font("Helvetica").fillColor("#0f172a");
+    const tradeName = String(l.tradeId).replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
+    doc.text(tradeName, cols.trade, rowY, { width: 205 });
+    doc.text(String(l.quantity), cols.qty, rowY, { width: 40 });
+    doc.text(l.unit, cols.unit, rowY, { width: 46 });
+    doc.text(fmt(l.unitPrice), cols.unitPrice, rowY, { width: 68 });
+    doc.text(fmt(l.lineTotal), cols.total, rowY, { width: 65, align: "right" });
     rowY += 16;
   }
 
-  doc.moveTo(50, rowY + 4).lineTo(545, rowY + 4).strokeColor("#e2e8f0").stroke();
-  rowY += 14;
+  doc.y = rowY + 8;
+  drawTotalsBlock(doc, {
+    subtotalExclVat: d.subtotalExclVat,
+    vatRateDisplay: dataVatRate,
+    vatAmount: d.vatAmount,
+    totalInclVat: d.totalInclVat,
+    currency: dataCurrency,
+    fmt,
+  });
 
-  const tx = 360;
-  doc.fontSize(9).font("Helvetica").fillColor("#000000");
-  doc.text("Subtotal (excl. VAT):", tx, rowY, { width: 130 });
-  doc.text(fmt(d.subtotalExclVat), tx + 135, rowY, { width: 60, align: "right" });
-  rowY += 14;
-  doc.text(`VAT (${(dataVatRate * 100).toFixed(1)}%):`, tx, rowY, { width: 130 });
-  doc.text(fmt(d.vatAmount), tx + 135, rowY, { width: 60, align: "right" });
-  rowY += 6;
-  doc.rect(tx, rowY, 195, 18).fill("#1e293b");
-  doc.fontSize(10).font("Helvetica-Bold").fillColor("#ffffff");
-  doc.text("TOTAL:", tx + 4, rowY + 4, { width: 125 });
-  doc.text(fmt(d.totalInclVat), tx + 130, rowY + 4, { width: 60, align: "right" });
-  rowY += 36;
-
-  doc.fillColor("#888888").fontSize(8).font("Helvetica");
-  doc.text("Valid for 30 days from the date above.", 50, rowY);
-  rowY += 30;
-  doc.fontSize(9).font("Helvetica").fillColor("#000000");
-  doc.text("Client signature:", 50, rowY, { width: 200 });
-  doc.text("Provider signature:", 310, rowY, { width: 200 });
-  doc.moveTo(50, rowY + 30).lineTo(230, rowY + 30).strokeColor("#999999").stroke();
-  doc.moveTo(310, rowY + 30).lineTo(490, rowY + 30).strokeColor("#999999").stroke();
-  rowY += 50;
+  doc.moveDown(1);
+  doc.fillColor("#64748b").fontSize(8).font("Helvetica");
+  doc.text("Valid for 30 days from the date above.", 50);
+  doc.moveDown(1.5);
+  doc.fontSize(9).font("Helvetica").fillColor("#0f172a");
+  const sigY = doc.y;
+  doc.text("Client signature:", 50, sigY, { width: 200 });
+  doc.text("Provider signature:", 310, sigY, { width: 200 });
+  doc.moveTo(50, sigY + 32).lineTo(235, sigY + 32).strokeColor("#94a3b8").stroke();
+  doc.moveTo(310, sigY + 32).lineTo(495, sigY + 32).strokeColor("#94a3b8").stroke();
 
   const linesWithStages = (d.lines ?? []).filter((l: any) => Array.isArray(l.stages) && l.stages.length > 0);
   if (linesWithStages.length > 0) {
-    if (rowY > 680) { doc.addPage(); rowY = 50; }
-    doc.rect(50, rowY, 495, 20).fill("#1e293b");
+    doc.addPage();
+    let stY = 50;
+    doc.rect(50, stY, 495, 20).fill("#0f172a");
     doc.fontSize(11).font("Helvetica-Bold").fillColor("#ffffff");
-    doc.text("Appendix — Work Stages", 55, rowY + 4);
-    rowY += 26;
+    doc.text("Appendix — Work Stages", 55, stY + 4);
+    stY += 26;
 
     for (const l of linesWithStages) {
-      if (rowY > 720) { doc.addPage(); rowY = 50; }
-      doc.fontSize(10).font("Helvetica-Bold").fillColor("#1e293b");
-      doc.text(l.tradeId.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()), 50, rowY);
-      rowY += 14;
-
+      if (stY > 720) { doc.addPage(); stY = 50; }
+      doc.fontSize(10).font("Helvetica-Bold").fillColor("#0f172a");
+      const tradeName = String(l.tradeId).replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
+      doc.text(tradeName, 50, stY);
+      stY += 14;
       for (const stage of l.stages) {
-        if (rowY > 720) { doc.addPage(); rowY = 50; }
-        doc.fontSize(9).font("Helvetica-Bold").fillColor("#334155");
-        doc.text(`${stage.title}`, 60, rowY);
-        rowY += 12;
+        if (stY > 720) { doc.addPage(); stY = 50; }
+        doc.fontSize(9).font("Helvetica-Bold").fillColor("#334155").text(stage.title, 60, stY);
+        stY += 12;
         doc.fontSize(8).font("Helvetica").fillColor("#475569");
-        const wrapped = doc.heightOfString(stage.description, { width: 460 });
-        doc.text(stage.description, 68, rowY, { width: 460 });
-        rowY += wrapped + 2;
+        const h = doc.heightOfString(stage.description, { width: 460 });
+        doc.text(stage.description, 68, stY, { width: 460 });
+        stY += h + 2;
         if (stage.notes) {
-          doc.fontSize(8).font("Helvetica-Oblique").fillColor("#64748b");
-          doc.text(`Note: ${stage.notes}`, 68, rowY, { width: 460 });
-          rowY += doc.heightOfString(`Note: ${stage.notes}`, { width: 460 }) + 2;
+          const nh = doc.heightOfString(`Note: ${stage.notes}`, { width: 460 });
+          doc.fontSize(8).font("Helvetica-Oblique").fillColor("#64748b").text(`Note: ${stage.notes}`, 68, stY, { width: 460 });
+          stY += nh + 2;
         }
         if (Array.isArray(stage.qualityChecks) && stage.qualityChecks.length > 0) {
           doc.fontSize(8).font("Helvetica").fillColor("#0f766e");
           for (const qc of stage.qualityChecks) {
-            if (rowY > 720) { doc.addPage(); rowY = 50; }
-            doc.text(`✓ ${qc}`, 72, rowY, { width: 458 });
-            rowY += 10;
+            if (stY > 720) { doc.addPage(); stY = 50; }
+            doc.text(`✓ ${qc}`, 72, stY, { width: 458 });
+            stY += 10;
           }
         }
-        rowY += 4;
+        stY += 4;
       }
-      rowY += 8;
+      stY += 8;
     }
   }
 
+  drawPdfFooter(doc, company.companyName);
   doc.end();
 });
 

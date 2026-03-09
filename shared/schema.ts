@@ -208,6 +208,11 @@ export const devisSettings = pgTable("devis_settings", {
   region: text("region"),
   city: text("city"),
   paymentTermsText: text("payment_terms_text"),
+  companyName: text("company_name"),
+  companyAddress: text("company_address"),
+  companyPhone: text("company_phone"),
+  companyEmail: text("company_email"),
+  companyTaxId: text("company_tax_id"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 

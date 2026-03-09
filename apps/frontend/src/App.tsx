@@ -44,6 +44,7 @@ import EstimateCalc from "@/pages/tenant/estimate-calc";
 import QuotesList from "@/pages/tenant/quotes";
 import QuoteDetail from "@/pages/tenant/quote-detail";
 import QuotePublic from "@/pages/public/quote-public";
+import CompanyProfile from "@/pages/tenant/company-profile";
 import Landing from "@/pages/landing";
 import NotFound from "@/pages/not-found";
 
@@ -103,6 +104,7 @@ function TenantLayout() {
               <Route path="/estimate-calc"   element={<ProtectedRoute><EstimateCalc /></ProtectedRoute>} />
               <Route path="/quotes"          element={<ProtectedRoute><QuotesList /></ProtectedRoute>} />
               <Route path="/quotes/:id"      element={<ProtectedRoute><QuoteDetail /></ProtectedRoute>} />
+              <Route path="/company-profile" element={<ProtectedRoute><CompanyProfile /></ProtectedRoute>} />
               <Route path="*"             element={<NotFound />} />
             </Routes>
           </main>

@@ -9,7 +9,7 @@ import {
 import {
   LayoutDashboard, Smartphone, Megaphone, Bot,
   CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
-  Mail, HardHat, Hammer, Search, Download,
+  Mail, HardHat, Hammer, Search, Download, Building,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -48,8 +48,9 @@ const NAV_GROUPS = [
   {
     labelKey: "sidebar.settingsGroup",
     items: [
-      { key: "billing",       url: "/billing",        icon: CreditCard,      labelKey: "nav.billing" },
-      { key: "settings",      url: "/settings",       icon: Settings,        labelKey: "nav.settings" },
+      { key: "billing",          url: "/billing",           icon: CreditCard, labelKey: "nav.billing" },
+      { key: "settings",         url: "/settings",          icon: Settings,   labelKey: "nav.settings" },
+      { key: "company-profile",  url: "/company-profile",   icon: Building,   labelKey: "nav.companyProfile" },
     ],
   },
 ] as const;

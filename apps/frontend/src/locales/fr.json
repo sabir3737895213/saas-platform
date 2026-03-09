@@ -22,7 +22,8 @@
     "estimates": "Devis",
     "aiTest": "Test IA",
     "email": "E-mail Marketing",
-    "estimate_downloads": "Téléchargements Devis"
+    "estimate_downloads": "Téléchargements Devis",
+    "companyProfile": "Profil Entreprise"
   },
   "sidebar": {
     "coreGroup": "Essentiel",

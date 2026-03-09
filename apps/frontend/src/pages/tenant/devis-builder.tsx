@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -71,6 +71,7 @@ export default function DevisBuilderPage() {
   const { data: countries = [] } = useQuery<Country[]>({ queryKey: ["/api/tenant/devis/countries"] });
   const { data: allTrades = [] } = useQuery<Trade[]>({ queryKey: ["/api/tenant/devis/trades"] });
   const { data: settings, isLoading: settingsLoading } = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
+  const { data: companyProfile } = useQuery<{ companyName?: string | null }>({ queryKey: ["/api/tenant/devis-settings/company-profile"] });
 
   useEffect(() => {
     if (settings) {
@@ -212,6 +213,22 @@ export default function DevisBuilderPage() {
           </Button>
         </div>
       </div>
+
+      {companyProfile !== undefined && !companyProfile?.companyName && (
+        <div
+          data-testid="banner-missing-company-profile"
+          className="flex items-center gap-3 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-sm"
+        >
+          <Settings className="w-4 h-4 shrink-0" />
+          <span>
+            Your PDFs won't include company branding.{" "}
+            <Link to="/company-profile" className="underline font-medium hover:text-amber-500">
+              Set up your Company Profile
+            </Link>{" "}
+            to add your name, address, and tax ID to every document.
+          </span>
+        </div>
+      )}
 
       <div className="flex items-center gap-0">
         {STEPS.map((s, i) => {

@@ -82,4 +82,59 @@ router.get("/preview-rates", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// GET /company-profile
+router.get("/company-profile", async (req: AuthRequest, res: Response) => {
+  try {
+    const settings = await storage.getDevisSettings(req.tenant!.id);
+    res.json({
+      companyName: settings?.companyName ?? null,
+      companyAddress: settings?.companyAddress ?? null,
+      companyPhone: settings?.companyPhone ?? null,
+      companyEmail: settings?.companyEmail ?? null,
+      companyTaxId: settings?.companyTaxId ?? null,
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PUT /company-profile
+router.put("/company-profile", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenantId = req.tenant!.id;
+    const { companyName, companyAddress, companyPhone, companyEmail, companyTaxId } = req.body;
+    if (!companyName || !String(companyName).trim()) {
+      return res.status(400).json({ error: "companyName is required" });
+    }
+    const existing = await storage.getDevisSettings(tenantId);
+    const saved = await storage.upsertDevisSettings({
+      tenantId,
+      country: existing?.country ?? "FR",
+      currency: existing?.currency ?? "EUR",
+      locale: existing?.locale ?? "fr-FR",
+      vatRateDefault: existing?.vatRateDefault ?? 20,
+      defaultMarginPct: existing?.defaultMarginPct ?? 10,
+      laborIndexOverride: existing?.laborIndexOverride ?? null,
+      materialIndexOverride: existing?.materialIndexOverride ?? null,
+      region: existing?.region ?? null,
+      city: existing?.city ?? null,
+      paymentTermsText: existing?.paymentTermsText ?? null,
+      companyName: String(companyName).trim(),
+      companyAddress: companyAddress ? String(companyAddress).trim() : null,
+      companyPhone: companyPhone ? String(companyPhone).trim() : null,
+      companyEmail: companyEmail ? String(companyEmail).trim() : null,
+      companyTaxId: companyTaxId ? String(companyTaxId).trim() : null,
+    });
+    res.json({
+      companyName: saved.companyName,
+      companyAddress: saved.companyAddress,
+      companyPhone: saved.companyPhone,
+      companyEmail: saved.companyEmail,
+      companyTaxId: saved.companyTaxId,
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 export default router;
