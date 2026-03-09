@@ -130,7 +130,7 @@ export default function Dashboard() {
   const { data: session,  isLoading: sessionLoading }  = useQuery<WhatsAppSession | null>({ queryKey: ["/api/tenant/session"] });
   const { data: metrics,  isLoading: metricsLoading }  = useQuery<MetricsOverview>({ queryKey: ["/api/tenant/metrics/overview"] });
   const { data: convs,    isLoading: convsLoading }    = useQuery<ConvItem[]>({ queryKey: ["/api/tenant/conversations"] });
-  const { data: devisSettings }                        = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
+  const { data: devisSettings, isLoading: devisLoading } = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
 
   const plan        = tenant?.plan ?? "PRO";
   const kpis        = metrics?.kpis;
@@ -225,16 +225,27 @@ export default function Dashboard() {
             <Badge className="bg-teal-500/15 text-teal-400 border border-teal-500/25 px-2.5 py-0.5 text-[10px] font-bold tracking-widest">
               {plan}
             </Badge>
-            {devisSettings?.country && (
-              <Badge
-                className="bg-slate-800/60 text-slate-300 border border-white/10 px-2.5 py-0.5 text-[10px] font-semibold gap-1.5"
-                data-testid="badge-country"
-              >
-                <span>{countryFlag(devisSettings.country)}</span>
-                <span>{devisSettings.country}</span>
-                <span className="text-slate-500">·</span>
-                <span>{devisSettings.currency}</span>
-              </Badge>
+            {!devisLoading && (
+              devisSettings?.country ? (
+                <Badge
+                  className="bg-slate-800/60 text-slate-300 border border-white/10 px-2.5 py-0.5 text-[10px] font-semibold gap-1.5"
+                  data-testid="badge-country"
+                >
+                  <span>{countryFlag(devisSettings.country)}</span>
+                  <span>{devisSettings.country}</span>
+                  <span className="text-slate-500">·</span>
+                  <span>{devisSettings.currency}</span>
+                </Badge>
+              ) : (
+                <button
+                  onClick={() => navigate("/devis-settings")}
+                  data-testid="badge-devis-not-configured"
+                  className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-800/40 border border-white/8 text-[10px] font-medium text-slate-500 hover:text-slate-300 hover:border-white/20 transition-colors cursor-pointer"
+                >
+                  <span>Devis: Not configured</span>
+                  <ArrowRight className="w-2.5 h-2.5" />
+                </button>
+              )
             )}
           </div>
         </div>
@@ -546,7 +557,7 @@ export default function Dashboard() {
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   {t("dashboard.estimatedRevenue")}:{" "}
                   <span className="text-slate-300 font-semibold">
-                    {metricsLoading ? "…" : `${kpis?.currency ?? "EUR"} ${kpis?.estimatedCost ?? "0.00"}`}
+                    {metricsLoading ? "…" : `${devisSettings?.currency ?? kpis?.currency ?? "EUR"} ${kpis?.estimatedCost ?? "0.00"}`}
                   </span>
                 </p>
               </CardHeader>
