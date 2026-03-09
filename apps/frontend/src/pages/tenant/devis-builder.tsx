@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -131,6 +131,18 @@ export default function DevisBuilderPage() {
       prev.includes(key) ? prev.filter((t) => t !== key) : [...prev, key]
     );
   };
+
+  const parentTrades = useMemo(() => allTrades.filter((t) => !t.parentKey), [allTrades]);
+
+  const tradesByParent = useMemo(() => {
+    const map: Record<string, Trade[]> = {};
+    allTrades.filter((t) => !!t.parentKey).forEach((t) => {
+      const pk = t.parentKey!;
+      if (!map[pk]) map[pk] = [];
+      map[pk].push(t);
+    });
+    return map;
+  }, [allTrades]);
 
   const canNext1 = country.length === 2 && !!language;
   const canNext3 = projectDescription.trim().length >= 20;
@@ -340,28 +352,21 @@ export default function DevisBuilderPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {(() => {
-                const parentTrades = allTrades.filter((t) => !t.parentKey);
-                const tradesByParent: Record<string, Trade[]> = {};
-                allTrades.filter((t) => t.parentKey).forEach((t) => {
-                  const pk = t.parentKey!;
-                  if (!tradesByParent[pk]) tradesByParent[pk] = [];
-                  tradesByParent[pk].push(t);
-                });
-
-                const renderTradeCard = (trade: Trade) => {
-                  const checked = selectedTrades.includes(trade.key);
+              {/* Trade card renderer — defined inline so it can close over memoized state */}
+              {((): React.ReactNode => {
+                const renderCard = (trade: Trade) => {
+                  const isSelected = selectedTrades.includes(trade.key);
                   const preview = ratePreview?.rates?.[trade.key] ?? null;
                   const notPriced = !!ratePreview && !ratesLoading && !preview;
                   const displayedRate = preview?.totalRate ?? null;
                   const isSubTrade = !!trade.parentKey;
                   return (
                     <div
-                      key={trade.key}
+                      key={`card-${trade.key}`}
                       className={`flex items-start gap-3 p-3 rounded-lg border transition-colors ${
                         notPriced
                           ? "opacity-40 cursor-not-allowed border-border"
-                          : checked
+                          : isSelected
                           ? "border-teal-500/50 bg-teal-500/5 cursor-pointer"
                           : isSubTrade
                           ? "border-border/50 hover:border-teal-500/30 cursor-pointer bg-muted/20"
@@ -370,12 +375,15 @@ export default function DevisBuilderPage() {
                       onClick={() => !notPriced && toggleTrade(trade.key)}
                       data-testid={`card-trade-${trade.key}`}
                     >
-                      <Checkbox
-                        checked={checked}
-                        disabled={notPriced}
-                        onCheckedChange={() => !notPriced && toggleTrade(trade.key)}
-                        data-testid={`checkbox-trade-${trade.key}`}
-                      />
+                      {/* stop-propagation wrapper prevents the div's onClick from firing a second time when the checkbox is clicked */}
+                      <span onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={isSelected}
+                          disabled={notPriced}
+                          onCheckedChange={() => !notPriced && toggleTrade(trade.key)}
+                          data-testid={`checkbox-trade-${trade.key}`}
+                        />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <p className={`text-sm font-medium ${isSubTrade ? "text-muted-foreground" : ""}`}>{trade.label}</p>
                         <p className="text-xs text-muted-foreground/70 truncate">{trade.description}</p>
@@ -400,7 +408,7 @@ export default function DevisBuilderPage() {
                 if (!showAdvancedTrades) {
                   return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {parentTrades.map(renderTradeCard)}
+                      {parentTrades.map(renderCard)}
                     </div>
                   );
                 }
@@ -410,13 +418,13 @@ export default function DevisBuilderPage() {
                     {parentTrades.map((parent) => {
                       const children = tradesByParent[parent.key] ?? [];
                       return (
-                        <div key={parent.key}>
+                        <div key={`group-${parent.key}`}>
                           <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
                             {parent.label}
                             <span className="text-[10px] font-normal text-muted-foreground/50">({children.length} sub-trades)</span>
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                            {[parent, ...children].map(renderTradeCard)}
+                            {[parent, ...children].map(renderCard)}
                           </div>
                         </div>
                       );
@@ -494,7 +502,7 @@ export default function DevisBuilderPage() {
               })()}
 
               <p className="text-[10px] text-slate-600 mt-3" data-testid="debug-rate-context">
-                Country: {country || "—"} · Currency: {ratePreview?.currency ?? "…"} · Preview: {ratesLoading ? "loading…" : ratePreview ? "loaded ✓" : "pending"}
+                Selected: {selectedTrades.length} ({selectedTrades.slice(0, 5).join(", ") || "none"}) · Country: {country || "—"} · Currency: {ratePreview?.currency ?? "…"} · Preview: {ratesLoading ? "loading…" : ratePreview ? "loaded ✓" : "pending"}
               </p>
             </CardContent>
           </Card>

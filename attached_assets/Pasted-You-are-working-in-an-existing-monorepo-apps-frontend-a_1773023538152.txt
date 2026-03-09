@@ -1,0 +1,72 @@
+You are working in an existing monorepo (apps/frontend + apps/api). 
+We currently have Step 2 “Select Trades” in:
+apps/frontend/src/pages/tenant/devis-builder.tsx
+
+Problem:
+- Clicking a trade card / checkbox sometimes does not toggle selection (no check / no highlight).
+- This started after adding grouped categories + “Advanced trades” toggle + sub-trades.
+- Pricing preview works (currency/location changes OK). The bug is purely UI selection.
+
+Goal:
+Fix selection so EVERY trade card toggles reliably (parents + sub-trades) with no regressions.
+
+Constraints:
+- Do NOT change pricing math.
+- Keep existing UI layout.
+- No breaking casing changes.
+- Do not remove advanced grouping. Just fix selection.
+
+Required audit (must do before edits):
+1) Inspect the trade data shape used in devis-builder.tsx:
+   - What is the unique identifier? (trade.key / trade.id / trade.tradeId)
+   - Are there duplicates between parent and sub-trades?
+2) Inspect selection state:
+   - selectedTrades type (string[]? Set<string>?)
+   - toggle handler (onClick / onCheckedChange)
+   - determine if it uses wrong identifier (e.g. parentKey vs key)
+3) Inspect JSX for click-blocking:
+   - any absolute overlay div with pointer-events
+   - any element capturing clicks (e.g. <label> mismatch, stopPropagation)
+   - any disabled checkbox unintentionally
+
+Implement fix (minimal + correct):
+A) Ensure each trade card toggles selection by clicking anywhere on the card AND checkbox.
+   - Use a single source of truth: selectedTradeIds: Set<string> (or string[])
+   - Use a stable id string: tradeId = trade.key (or trade.id), but MUST be unique globally.
+   - If there are duplicates (parent "tiling" + subtrade also "tiling"), then enforce:
+       parent ids like "tiling"
+       subtrade ids like "tiling:ceramic_standard" (or use existing subTradeKey)
+B) Make checkbox controlled:
+   checked={isSelected}
+   onCheckedChange={() => toggle(tradeId)}
+C) Make card clickable:
+   onClick={() => toggle(tradeId)}
+   and prevent checkbox click from double toggling:
+   onClick on checkbox container => e.stopPropagation()
+
+D) React keys:
+   - Every map() must use key={tradeId} not index.
+   - Remove any IIFE inside return().
+
+E) Keep the selected styling in sync:
+   - className uses isSelected to highlight card.
+
+Add a tiny debug line (DEV ONLY, safe):
+At bottom of Step 2 show:
+Selected count + first 5 selected ids + country/currency + preview loaded state.
+This helps verify without console.
+
+Acceptance tests (must verify):
+1) In /devis-builder Step 2:
+   - Click parent trade → toggles on/off reliably.
+   - Click sub-trade → toggles on/off reliably.
+   - Click checkbox directly → toggles once (no double toggle).
+2) Selected state persists while scrolling (no rerender resetting).
+3) Changing country in /devis-settings does not break selection.
+4) ratePreview query should NOT depend on selected trades (must fetch all trades).
+5) No TS errors / Vite builds clean.
+
+Deliverable:
+- Only modify apps/frontend/src/pages/tenant/devis-builder.tsx (unless you MUST add a tiny helper file).
+- Explain precisely the root cause you found (duplicate ids? click overlay? wrong identifier? uncontrolled checkbox?).
+- Provide the exact snippet you changed for toggle/ids.
