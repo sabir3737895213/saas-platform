@@ -13,7 +13,7 @@ import { Building2, MapPin, Phone, Mail, FileText, Save, Loader2, CheckCircle } 
 import { useToast } from "@/hooks/use-toast";
 
 const companySchema = z.object({
-  companyName:    z.string().min(1, "Company name is required"),
+  companyName:    z.string().min(2, "Company name must be at least 2 characters"),
   companyAddress: z.string().optional().nullable(),
   companyPhone:   z.string().optional().nullable(),
   companyEmail:   z.string().email("Invalid email").optional().or(z.literal("")).nullable(),
@@ -30,6 +30,7 @@ export default function CompanyProfile() {
 
   const form = useForm<CompanyForm>({
     resolver: zodResolver(companySchema),
+    mode: "onChange",
     defaultValues: {
       companyName: "",
       companyAddress: "",
@@ -210,7 +211,7 @@ export default function CompanyProfile() {
                 <div className="pt-2 flex items-center gap-3">
                   <Button
                     type="submit"
-                    disabled={saveMutation.isPending}
+                    disabled={saveMutation.isPending || !form.formState.isValid}
                     data-testid="button-save-company-profile"
                   >
                     {saveMutation.isPending ? (

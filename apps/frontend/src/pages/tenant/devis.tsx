@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -58,6 +58,7 @@ function hasTBD(items: DevisItem[]) {
 export default function DevisAI() {
   const { toast } = useToast();
   const token = useAuthStore((s) => s.token);
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const [showGenerate, setShowGenerate] = useState(false);
   const [selectedDevis, setSelectedDevis] = useState<Devis | null>(null);
@@ -116,6 +117,16 @@ export default function DevisAI() {
       const resp = await fetch(`/api/tenant/devis/${id}/pdf`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (resp.status === 422) {
+        const body = await resp.json().catch(() => ({}));
+        toast({
+          variant: "destructive",
+          title: "Company Profile incomplete",
+          description: body.error ?? "Please set your company name to enable PDF export.",
+        });
+        navigate("/company-profile");
+        return;
+      }
       if (!resp.ok) throw new Error("Download failed");
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);

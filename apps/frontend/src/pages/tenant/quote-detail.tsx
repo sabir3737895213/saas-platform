@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ArrowLeft, Loader2, FileText, FileSpreadsheet, Share2, Check, AlertTriangle } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { useAuthStore } from "@/store/auth";
 
 interface LineResult {
   tradeId: string;
@@ -49,6 +51,44 @@ function downloadFile(url: string) {
 export default function QuoteDetail() {
   const { id } = useParams<{ id: string }>();
   const [copied, setCopied] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const token = useAuthStore((s) => s.token);
+
+  async function downloadPdf() {
+    if (!id) return;
+    setDownloadingPdf(true);
+    try {
+      const resp = await fetch(`/api/quotes/${id}/pdf`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (resp.status === 422) {
+        const body = await resp.json().catch(() => ({}));
+        toast({
+          variant: "destructive",
+          title: "Company Profile incomplete",
+          description: body.error ?? "Please set your company name to enable PDF export.",
+        });
+        navigate("/company-profile");
+        return;
+      }
+      if (!resp.ok) throw new Error("Download failed");
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `quote-${id.slice(0, 8)}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast({ variant: "destructive", title: "PDF download failed" });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
 
   const { data: quote, isLoading, isError } = useQuery<QuoteDetail>({
     queryKey: ["/api/quotes", id],
@@ -108,12 +148,14 @@ export default function QuoteDetail() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => !missingCompany && downloadFile(`/api/quotes/${id}/pdf`)}
-            disabled={missingCompany}
-            title={missingCompany ? "Set up your Company Profile first" : undefined}
+            onClick={downloadPdf}
+            disabled={downloadingPdf}
             data-testid="button-download-pdf"
           >
-            <FileText className="w-4 h-4 mr-1.5" />
+            {downloadingPdf
+              ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+              : <FileText className="w-4 h-4 mr-1.5" />
+            }
             PDF
           </Button>
           <Button
