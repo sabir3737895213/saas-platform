@@ -70,6 +70,7 @@ JSON SCHEMA TO OUTPUT (no additional keys):
       "description": "string",
       "category": "materials|labor|other",
       "trade": "string",
+      "tradeKey": "string|null",
       "unit": "m2|m|hour|unit|day|m3",
       "quantity": number,
       "unitPrice": number|null,
@@ -81,6 +82,7 @@ JSON SCHEMA TO OUTPUT (no additional keys):
   "exclusions": ["string"]
 }
 
+CRITICAL: For "tradeKey" — output the exact key from TradePricingMatrix.rates that this line item belongs to (e.g. "painting", "flooring_tiles", "plumbing"). Set to null only if no matrix key applies.
 IMPORTANT: Do NOT compute subtotal/vatAmount/total — the backend recalculates all totals server-side.
 Return ONLY the JSON object.`
     .replace("{LANGUAGE}", language)
@@ -289,15 +291,38 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       return res.status(422).json({ error: parsed.error });
     }
 
-    const items: DevisItem[] = (parsed.items ?? []).map((item: any) => ({
-      title: String(item.title ?? ""),
-      description: String(item.description ?? ""),
-      category: ["materials", "labor", "other"].includes(item.category) ? item.category : "other",
-      unit: String(item.unit ?? "unit"),
-      quantity: Number(item.quantity ?? 0),
-      unitPrice: item.unitPrice !== null && item.unitPrice !== undefined ? Number(item.unitPrice) : null,
-      assumption: item.assumption ? String(item.assumption) : null,
-    }));
+    // Build company price lookup for deterministic unit price enforcement
+    // companyPriceBook is already available from the merge block above
+    const companyPriceLookup: Record<string, number> = {};
+    if (companyPriceBook && typeof companyPriceBook === "object") {
+      for (const [tradeKey, entry] of Object.entries(companyPriceBook) as [string, any][]) {
+        if (entry && typeof entry === "object") {
+          const price = entry[resolvedPlan] ?? entry.standard ?? 0;
+          if (price > 0) companyPriceLookup[tradeKey] = price;
+        }
+      }
+    }
+
+    const items: DevisItem[] = (parsed.items ?? []).map((item: any) => {
+      const quantity = Number(item.quantity ?? 0);
+      // Enforce company price as PRIMARY source — AI unitPrice is only used as fallback
+      const aiTradeKey = item.tradeKey ? String(item.tradeKey).trim() : null;
+      const companyEnforcedPrice = aiTradeKey && companyPriceLookup[aiTradeKey] !== undefined
+        ? companyPriceLookup[aiTradeKey]
+        : null;
+      const unitPrice = companyEnforcedPrice !== null
+        ? companyEnforcedPrice
+        : (item.unitPrice !== null && item.unitPrice !== undefined ? Number(item.unitPrice) : null);
+      return {
+        title: String(item.title ?? ""),
+        description: String(item.description ?? ""),
+        category: ["materials", "labor", "other"].includes(item.category) ? item.category : "other",
+        unit: String(item.unit ?? "unit"),
+        quantity,
+        unitPrice,
+        assumption: item.assumption ? String(item.assumption) : null,
+      };
+    });
 
     const { subtotal, vatAmount, total } = computeTotals(items, vatRate, marginPct);
 

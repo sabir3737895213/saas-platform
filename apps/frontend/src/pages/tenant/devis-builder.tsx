@@ -96,11 +96,11 @@ export default function DevisBuilderPage() {
     }
   }, [country, selectedCountryProfile]);
 
-  const ratePreviewEnabled = step === 2 && country.length === 2;
+  const ratePreviewEnabled = country.length === 2;
   const { data: ratePreview, isLoading: ratesLoading } = useQuery<RatePreview>({
-    queryKey: ["/api/tenant/devis-settings/preview-rates", country, city, quality],
+    queryKey: ["/api/tenant/devis-settings/preview-rates", country, city, quality, plan],
     queryFn: async () => {
-      const params = new URLSearchParams({ country, quality });
+      const params = new URLSearchParams({ country, quality, plan });
       if (city.trim()) params.set("city", city.trim());
       const res = await apiRequest("GET", `/api/tenant/devis-settings/preview-rates?${params}`);
       return res.json();

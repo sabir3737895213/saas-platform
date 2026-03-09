@@ -48,11 +48,11 @@ router.put("/", async (req: AuthRequest, res: Response) => {
   }
 });
 
-// GET /preview-rates — preview adjusted pricing for country+city+quality+trades
+// GET /preview-rates — preview adjusted pricing for country+city+quality+plan+trades
 router.get("/preview-rates", async (req: AuthRequest, res: Response) => {
   try {
     const tenantId = req.tenant!.id;
-    const { country, city, quality = "standard", trades } = req.query as Record<string, string>;
+    const { country, city, quality = "standard", trades, plan = "standard" } = req.query as Record<string, string>;
 
     if (!country) return res.status(400).json({ error: "country is required" });
 
@@ -68,6 +68,28 @@ router.get("/preview-rates", async (req: AuthRequest, res: Response) => {
     const selectedTrades = trades ? trades.split(",").map((t) => t.trim()) : [];
     const matrix = buildAdjustedMatrix(selectedTrades, laborMult, matMult, cityMult);
 
+    // Apply company priceBook — PRIMARY source, market rates are fallback only
+    const resolvedPlan = (["cheap", "standard", "pro"].includes(plan) ? plan : "standard") as "cheap" | "standard" | "pro";
+    const companyPriceBook = settings?.priceBook as Record<string, { cheap: number; standard: number; pro: number; unit: string }> | null | undefined;
+    if (companyPriceBook && typeof companyPriceBook === "object") {
+      for (const tradeKey of Object.keys(matrix)) {
+        const bookEntry = companyPriceBook[tradeKey];
+        if (bookEntry && typeof bookEntry === "object") {
+          const companyRate = bookEntry[resolvedPlan] ?? bookEntry.standard ?? 0;
+          if (companyRate > 0) {
+            (matrix as any)[tradeKey] = {
+              ...(matrix as any)[tradeKey],
+              laborRate: +(companyRate * 0.6).toFixed(2),
+              materialRate: +(companyRate * 0.4).toFixed(2),
+              totalRate: companyRate,
+              unit: bookEntry.unit || (matrix as any)[tradeKey]?.unit,
+              _source: "company",
+            };
+          }
+        }
+      }
+    }
+
     res.json({
       country: country.toUpperCase(),
       city: city ?? null,
@@ -76,6 +98,7 @@ router.get("/preview-rates", async (req: AuthRequest, res: Response) => {
       materialMultiplier: matMult,
       currency: profile.currency,
       vatRate: settings?.vatRateDefault ?? profile.vatRate,
+      plan: resolvedPlan,
       rates: matrix,
     });
   } catch (e: any) {
