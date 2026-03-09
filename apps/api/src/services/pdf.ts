@@ -124,12 +124,15 @@ export function drawTotalsBlock(
   doc.moveTo(L_MARGIN, rowY).lineTo(PAGE_W - R_MARGIN, rowY).strokeColor("#e2e8f0").lineWidth(0.5).stroke();
   rowY += 12;
 
+  const vatPct = opts.vatRateDisplay * 100;
+  const vatPctStr = vatPct % 1 === 0 ? vatPct.toFixed(0) : vatPct.toFixed(1);
+
   doc.fontSize(9).font("Helvetica").fillColor("#334155");
   doc.text("Subtotal (excl. VAT):", totalsX, rowY, { width: labelW });
   doc.text(opts.fmt(opts.subtotalExclVat), totalsX + labelW, rowY, { width: valueW, align: "right" });
   rowY += 15;
 
-  doc.text(`VAT (${(opts.vatRateDisplay * 100 % 1 === 0 ? opts.vatRateDisplay.toFixed(0) : opts.vatRateDisplay.toFixed(1))}%):`, totalsX, rowY, { width: labelW });
+  doc.text(`VAT (${vatPctStr}%):`, totalsX, rowY, { width: labelW });
   doc.text(opts.fmt(opts.vatAmount), totalsX + labelW, rowY, { width: valueW, align: "right" });
   rowY += 10;
 
