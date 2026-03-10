@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type Tenant } from "@shared/schema";
 import { useAuthStore } from "@/store/auth";
 
-const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
+import { PLAN_LIMITS } from "@/lib/planLimits";
 
 const NAV_GROUPS = [
   {

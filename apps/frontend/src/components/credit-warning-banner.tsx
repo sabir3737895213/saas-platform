@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { AlertTriangle, AlertCircle, XCircle, ArrowRight } from "lucide-react";
 import type { Tenant } from "@shared/schema";
 
-const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
+import { PLAN_LIMITS } from "@/lib/planLimits";
 
 export function CreditWarningBanner() {
   const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
