@@ -10,7 +10,7 @@ import { createRequire } from "module";
 const _devisRequire = createRequire(import.meta.url);
 const { WORK_STAGES } = _devisRequire("../config/workStages.js") as { WORK_STAGES: Record<string, any[]> };
 import type { AuthRequest } from "../middleware/tenant.js";
-import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, ensureSpace } from "../services/pdf.js";
+import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, ensureSpace, drawLineItemsTable, type LineItemRow } from "../services/pdf.js";
 
 const router = Router();
 
@@ -530,50 +530,20 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
     doc.fontSize(11).font("Helvetica-Bold").fillColor("#000000").text("Line Items");
     doc.moveDown(0.4);
 
-    const tableTop = doc.y;
-    const cols = { n: 50, desc: 68, cat: 270, unit: 330, qty: 365, price: 415, total: 470 };
-
-    doc.fontSize(8).font("Helvetica-Bold").fillColor("#ffffff");
-    doc.rect(50, tableTop - 4, 495, 16).fill("#1e293b");
-    doc.fillColor("#ffffff");
-    doc.text("#", cols.n, tableTop, { width: 14 });
-    doc.text("Description", cols.desc, tableTop, { width: 196 });
-    doc.text("Cat.", cols.cat, tableTop, { width: 54 });
-    doc.text("Unit", cols.unit, tableTop, { width: 30 });
-    doc.text("Qty", cols.qty, tableTop, { width: 44 });
-    doc.text("Unit Price", cols.price, tableTop, { width: 50 });
-    doc.text("Subtotal", cols.total, tableTop, { width: 66, align: "right" });
-
-    let rowY = tableTop + 16;
     const items = d.items as DevisItem[];
-
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
+    const lineRows: LineItemRow[] = items.map((item) => {
       const itemTotal = item.unitPrice != null ? item.quantity * item.unitPrice : null;
-      const descLines = doc.heightOfString(item.title + (item.assumption ? "\n→ " + item.assumption : ""), { width: 196, fontSize: 8 });
-      const rowH = Math.max(16, descLines + 8);
-      doc.y = rowY; ensureSpace(doc, rowH + 6); rowY = doc.y;
-      const rowBg = i % 2 === 0 ? "#f8fafc" : "#ffffff";
-
-      doc.rect(50, rowY - 2, 495, rowH).fill(rowBg);
-      doc.fillColor("#000000").fontSize(8).font("Helvetica");
-      doc.text(String(i + 1), cols.n, rowY, { width: 14 });
-      doc.font("Helvetica-Bold").text(item.title, cols.desc, rowY, { width: 196 });
-      if (item.assumption) {
-        const assumptionY = rowY + doc.currentLineHeight() + 1;
-        doc.font("Helvetica").fillColor("#6b7280").fontSize(7).text(`→ ${item.assumption}`, cols.desc, assumptionY, { width: 196 });
-      }
-      doc.fillColor("#000000").fontSize(8).font("Helvetica");
-      doc.text(item.category, cols.cat, rowY, { width: 54 });
-      doc.text(item.unit, cols.unit, rowY, { width: 30 });
-      doc.text(String(item.quantity), cols.qty, rowY, { width: 44 });
-      doc.text(item.unitPrice != null ? `${d.currency} ${item.unitPrice.toFixed(2)}` : "TBD", cols.price, rowY, { width: 50 });
-      doc.text(itemTotal != null ? `${d.currency} ${itemTotal.toFixed(2)}` : "—", cols.total, rowY, { width: 66, align: "right" });
-
-      rowY += rowH;
-    }
-
-    doc.y = rowY + 8;
+      return {
+        trade:      item.category,
+        description: item.assumption ? `${item.title} — ${item.assumption}` : item.title,
+        qty:        String(item.quantity),
+        unit:       item.unit,
+        unitPrice:  item.unitPrice != null ? `${d.currency} ${item.unitPrice.toFixed(2)}` : "TBD",
+        lineTotal:  itemTotal != null ? `${d.currency} ${itemTotal.toFixed(2)}` : "—",
+      };
+    });
+    drawLineItemsTable(doc, lineRows);
+    doc.y += 8;
     const needsReview = items.some((i) => i.unitPrice == null);
     const vatRateDecimal = (d.vatRate ?? 0) / 100;
     drawTotalsBlock(doc, {
@@ -585,7 +555,7 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       fmt: (n) => fmt(n, d.currency),
       hasTbdItems: needsReview,
     });
-    rowY = doc.y + 8;
+    let rowY = doc.y + 8;
 
     const section = (label: string, sectionItems: string[]) => {
       if (!sectionItems || sectionItems.length === 0) return;
