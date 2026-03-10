@@ -1,0 +1,65 @@
+Do a SMALL locale/flag rendering audit only.
+No edits yet.
+
+LANGUAGE:
+- Explain in English.
+- Keep it short and practical.
+
+STRICT RULES:
+- Do not change any code yet
+- Show exact file paths + line numbers
+- Do not refactor unrelated code
+- Do not change casing of existing filenames
+- Preserve all existing locale/market switching behavior
+
+PROBLEM:
+The country/market flags are rendered inconsistently.
+
+Observed behavior:
+- In the market/language dropdown, flags appear correctly for the available locales
+- In other places (such as the topbar/current locale display or Replit verification preview), the flag rendering is inconsistent or falls back to plain text/emoji rendering
+- We need a professional, consistent flag display everywhere
+
+GOAL:
+Audit how locale/country flags are currently rendered and identify why the rendering differs between:
+1) the dropdown selector
+2) the topbar/current selected locale display
+3) any preview/verification rendering path
+
+STEP 1 — AUDIT
+Search for:
+- market selector
+- locale selector
+- language selector
+- country flag
+- emoji flag
+- locale label rendering
+- topbar locale display
+- any helper/component used for locale display
+
+Please inspect:
+- the top navigation / topbar component
+- the dropdown market/language component
+- any locale config files
+- any helper/component that maps locale -> label/flag
+- any use of emoji flags vs SVG/icon/image/component flags
+
+STEP 2 — REPORT
+Return:
+1) exact file paths + line numbers for all current flag/locale rendering locations
+2) which places use emoji/text rendering
+3) which places use proper visual flag rendering
+4) whether there is already a shared helper/component
+5) the exact root cause of the inconsistency
+
+STEP 3 — PLAN
+Propose the SMALLEST SAFE FIX only.
+
+Preferred direction:
+- one shared locale display helper/component
+- same rendering in dropdown + topbar
+- avoid fragile emoji-only rendering if that is the cause
+- preserve existing locale switching logic
+
+IMPORTANT:
+Do not implement until I approve.
