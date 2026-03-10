@@ -1,0 +1,68 @@
+Proceed with a SMALL PHASE 3.5 only.
+Do NOT modify Admin AI, Support Widget logic, billing logic, Devis flows, or any unrelated feature.
+
+LANGUAGE:
+- Explain in English.
+- Keep it short and practical.
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve all existing working flows
+- Preserve tenant AI metering and hard-stop behavior
+- Preserve Admin AI behavior unchanged
+- Preserve Support Widget API behavior unchanged
+
+GOAL:
+Add low-credit warning UX in the tenant panel.
+
+PHASE 3.5 REQUIREMENTS:
+1) Add a visible low-credit warning banner in tenant UI
+2) Add a stronger exhausted-state UX when credits reach zero
+3) Reuse existing tokenLimit + remainingTokens data already exposed by the tenant API
+4) Do NOT change backend billing logic
+5) Do NOT change support-chat metering logic
+
+DESIRED UX:
+- If remainingTokens / tokenLimit < 20% and > 5%:
+  show a yellow warning banner
+- If remainingTokens / tokenLimit <= 5% and > 0:
+  show a red / urgent warning banner
+- If remainingTokens <= 0:
+  show a strong exhausted-state banner or modal with clear CTA to Billing
+- Support Widget should continue to work exactly as now until the hard stop is hit by the backend
+- If support-chat returns INSUFFICIENT_CREDITS / 402, keep the current in-chat exhausted message and align it visually with the new exhausted-state UX
+
+PREFERRED IMPLEMENTATION:
+- Render warning UI inside TenantLayout so it appears across tenant pages
+- Keep the component small and reusable
+- Use existing tenant auth/store/data fetch patterns if available
+- No new DB changes
+- No new routes unless absolutely necessary
+
+BEFORE EDITING:
+Show exact file paths + line numbers for:
+1) where TenantLayout is rendered
+2) where remainingTokens and tokenLimit are currently read on the frontend
+3) current SupportWidget placement
+4) any existing banner/alert UI components that can be reused
+5) any tenant API client/store used to fetch tenant profile data
+
+THEN IMPLEMENT ONLY PHASE 3.5.
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - yellow warning state
+   - red warning state
+   - exhausted state
+   - Billing CTA
+   - Support Widget behavior unchanged until hard stop
+   - FR / MA / CH unchanged

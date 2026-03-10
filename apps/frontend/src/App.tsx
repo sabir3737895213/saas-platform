@@ -9,6 +9,7 @@ import { AdminSidebar } from "@/components/layout/admin-sidebar";
 import { AppHeader } from "@/components/layout/header";
 import { ActivationWall } from "@/components/activation-wall";
 import { SupportWidget } from "@/components/support-widget";
+import { CreditWarningBanner } from "@/components/credit-warning-banner";
 import { useAuthStore } from "@/store/auth";
 import { useLanguage } from "@/hooks/useLanguage";
 
@@ -82,6 +83,7 @@ function TenantLayout() {
             <AppHeader />
           </header>
           <ActivationWall />
+          <CreditWarningBanner />
           <main className="flex-1 min-h-0 tenant-scroll">
             <Routes>
               <Route path="/"             element={<Navigate to="/dashboard" replace />} />
