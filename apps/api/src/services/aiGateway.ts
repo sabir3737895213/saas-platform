@@ -61,6 +61,41 @@ export async function callOpenRouterForTenant(params: {
   return { replyText, model, usage, remainingTokens };
 }
 
+export async function callOpenRouterForAdmin(params: {
+  messages: { role: string; content: string }[];
+  purpose?: string;
+}): Promise<{
+  replyText: string;
+  model: string;
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+}> {
+  const { messages, purpose = "admin_ai_agent" } = params;
+
+  const settings = await storage.getAdminSettings();
+  const model = settings?.defaultModel ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
+
+  const response = await axios.post(
+    `${OPENROUTER_BASE}/chat/completions`,
+    { model, temperature: 0.3, messages },
+    {
+      headers: {
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": process.env.OPENROUTER_SITE_URL ?? "https://localhost",
+        "X-Title": `WhatsDash Admin ${purpose}`,
+      },
+      timeout: 30_000,
+    }
+  );
+
+  const replyText: string = response.data.choices[0].message.content;
+  const usage = response.data.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+
+  console.log(`[adminGateway] ${purpose} — model=${model} tokens=${usage.total_tokens}`);
+
+  return { replyText, model, usage };
+}
+
 export async function handleIncomingMessage(tenantId: string, userText: string): Promise<string> {
   try {
     const ctx = await storage.getTenantContext(tenantId);

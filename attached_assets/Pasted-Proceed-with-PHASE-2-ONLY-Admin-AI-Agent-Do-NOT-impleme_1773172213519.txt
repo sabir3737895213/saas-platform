@@ -1,0 +1,67 @@
+Proceed with PHASE 2 ONLY: Admin AI Agent.
+Do NOT implement the user Support Widget yet.
+
+LANGUAGE:
+- Explain in English.
+- Keep it short and practical.
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve all existing working flows
+- Preserve current tenant AI metering and hard stop behavior
+- Admin AI Agent V1 must be READ-ONLY
+- No dangerous self-healing
+- No write actions
+- No tenant mutations
+- Detect → explain → suggest only
+
+PHASE 2 GOALS:
+1) Add a platform-billed admin AI call path:
+   - callOpenRouterForAdmin()
+   - must NOT deduct tenant tokens
+   - must remain separate from tenant metering
+2) Add POST /api/admin/ai-chat
+   - protected by adminMiddleware()
+   - accepts chat messages
+   - returns AI response
+3) Create admin AI chat page:
+   - /admin/ai-agent
+   - simple professional chat UI
+   - optional context panel with platform stats / recent usage
+4) Add "AI Agent" item to admin sidebar
+5) Keep V1 read-only:
+   - allowed: analyze stats, usage, errors, tenants, logs
+   - not allowed: mutate tenants, top up, suspend, patch settings, run fixes
+
+BEFORE EDITING:
+Show exact file paths + line numbers for:
+- aiGateway.ts current tenant AI flow
+- admin.ts current route structure
+- admin dashboard/sidebar current structure
+- any existing ai-agent or chat page patterns that can be reused
+- any current admin stats fetch logic
+
+IMPLEMENTATION NOTES:
+- Reuse existing OpenRouter config patterns
+- Keep admin AI path clearly separate from tenant billing path
+- If needed, log admin AI usage separately in a simple safe way, but do not add new DB tables in Phase 2 unless absolutely necessary
+- Prefer minimal UI over ambitious UI
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) what the admin AI agent can do in V1
+4) what it explicitly cannot do in V1
+5) manual verification checklist for:
+   - /admin/ai-agent page
+   - POST /api/admin/ai-chat
+   - admin sidebar entry
+   - tenant token billing unchanged
+   - FR / MA / CH unchanged

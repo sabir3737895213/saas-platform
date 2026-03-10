@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { storage } from "@whatsdash/database";
 import { adminMiddleware, type AdminRequest } from "../middleware/admin.js";
+import { callOpenRouterForAdmin } from "../services/aiGateway.js";
 import { z } from "zod";
 
 const router = Router();
@@ -193,6 +194,58 @@ router.patch("/settings", adminMiddleware(), async (req: AdminRequest, res: Resp
     const updated = await storage.getAdminSettings();
     const { adminEmail: _ae, ...safe } = updated as any;
     res.json(safe);
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/ai-chat", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const { messages } = z.object({
+      messages: z.array(z.object({ role: z.string(), content: z.string() })).min(1).max(50),
+    }).parse(req.body);
+
+    const [stats, recentUsage] = await Promise.all([
+      storage.getAdminStats(),
+      storage.getUsageLogs(20),
+    ]);
+
+    const tokenSummary = recentUsage.slice(0, 20).map((u: any) =>
+      `- [${u.purpose ?? "unknown"}] ${u.totalTokens} tok / ${u.model} / tenant:${u.tenantId.slice(0, 8)}`
+    ).join("\n");
+
+    const systemPrompt = [
+      "You are the WhatsDash Admin AI Agent — a read-only platform intelligence assistant.",
+      "Your role: analyze platform data, explain what you see, and suggest actions.",
+      "You have NO ability to mutate data. You cannot top up wallets, suspend tenants, change settings, or trigger any write operation.",
+      "If asked to perform a write action, clearly state that V1 is read-only and explain what the admin should do manually.",
+      "",
+      `=== LIVE PLATFORM SNAPSHOT ===`,
+      `Total tenants: ${stats.totalTenants}`,
+      `Active: ${stats.activeTenants} | Pending: ${stats.pendingTenants} | Suspended: ${stats.suspendedTenants}`,
+      `Total messages used: ${stats.totalMessagesUsed.toLocaleString()}`,
+      `Total campaigns: ${stats.totalCampaigns}`,
+      `Est. MRR: $${stats.estimatedMRR}`,
+      "",
+      `=== LAST 20 AI CALLS ===`,
+      tokenSummary || "No AI calls yet.",
+      "",
+      "Answer in English. Be concise, factual, and structured. Use bullet points for lists.",
+      "When you notice anomalies (e.g. excessive token usage, suspended accounts, zero activity), flag them clearly.",
+    ].join("\n");
+
+    const fullMessages = [
+      { role: "system", content: systemPrompt },
+      ...messages,
+    ];
+
+    const { replyText, model, usage } = await callOpenRouterForAdmin({
+      messages: fullMessages,
+      purpose: "admin_ai_agent",
+    });
+
+    res.json({ replyText, model, usage });
   } catch (e: any) {
     if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
     res.status(500).json({ error: e.message });
