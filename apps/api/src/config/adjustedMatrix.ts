@@ -319,6 +319,45 @@ export const TRADE_BASE_RATES: Record<string, TradeBaseRate> = {
   kitchen_open_shelving:      { parentKey: "kitchen", group: "interior", label: "Open Kitchen Shelving",          unit: "unit", laborRate: 150,materialRate: 120,  laborShare: 0.56, description: "Floating shelves or open rack on kitchen wall" },
   kitchen_pantry:             { parentKey: "kitchen", group: "interior", label: "Walk-In Pantry Fitout",          unit: "unit", laborRate: 600,materialRate: 800,  laborShare: 0.43, description: "Pantry internal shelving, drawers and organisation system" },
   kitchen_kickboard:          { parentKey: "kitchen", group: "interior", label: "Plinth / Kickboard",             unit: "ml",   laborRate: 20, materialRate: 15,  laborShare: 0.57, description: "Base unit toe-kick plinth panel cut and clipped in position" },
+  kitchen_range_cooker:       { parentKey: "kitchen", group: "interior", label: "Range Cooker Installation",      unit: "unit", laborRate: 250,materialRate: 50,  laborShare: 0.83, description: "Freestanding range cooker positioned, connected (gas or electric) and tested" },
+  kitchen_wine_cooler:        { parentKey: "kitchen", group: "interior", label: "Wine Cooler Integration",        unit: "unit", laborRate: 80, materialRate: 30,  laborShare: 0.73, description: "Integrated or freestanding wine cooler connection and fitting" },
+  kitchen_worktop_compact:    { parentKey: "kitchen", group: "interior", label: "Compact Laminate Worktop",       unit: "ml",   laborRate: 70, materialRate: 120, laborShare: 0.37, description: "Compact laminate (Trespa, Formica) worktop cut and installed" },
+  kitchen_larder:             { parentKey: "kitchen", group: "interior", label: "Larder / Tall Unit Assembly",    unit: "unit", laborRate: 150,materialRate: 350, laborShare: 0.30, description: "Full-height larder or broom cupboard unit assembly and installation" },
+  kitchen_drawer_soft_close:  { parentKey: "kitchen", group: "interior", label: "Soft-Close Drawer Pack",        unit: "unit", laborRate: 60, materialRate: 80,  laborShare: 0.43, description: "Retrofit or new soft-close drawer runner hardware set" },
+  kitchen_handles_hardware:   { parentKey: "kitchen", group: "interior", label: "Handles & Hardware Fitting",    unit: "unit", laborRate: 40, materialRate: 30,  laborShare: 0.57, description: "Drill and fit all handles, knobs and cabinet hardware" },
+  kitchen_survey_delivery:    { parentKey: "kitchen", group: "interior", label: "Pre-Install Survey & Delivery", unit: "unit", laborRate: 200,materialRate: 50,  laborShare: 0.80, description: "Pre-installation measuring survey and unit delivery to site" },
+
+  // ── Additional PLUMBING sub-trades ──────────────────────────────────────────
+  plumbing_expansion_vessel:  { parentKey: "plumbing", group: "systems", label: "Expansion Vessel",               unit: "unit", laborRate: 100,materialRate: 80,  laborShare: 0.56, description: "Replacement or new expansion vessel on sealed heating system" },
+  plumbing_filling_loop:      { parentKey: "plumbing", group: "systems", label: "System Fill & Inhibitor Dose",   unit: "unit", laborRate: 80, materialRate: 30,  laborShare: 0.73, description: "Fill sealed heating circuit, add Sentinel / Fernox inhibitor and test" },
+  plumbing_drain_down:        { parentKey: "plumbing", group: "systems", label: "Drain Down & Refill",            unit: "unit", laborRate: 120,materialRate: 0,   laborShare: 1.00, description: "Drain and refill sealed or vented heating system for modifications" },
+
+  // ── Additional ELECTRICITY sub-trades ───────────────────────────────────────
+  electricity_dimmer:         { parentKey: "electricity", group: "systems", label: "Dimmer Switch Installation",  unit: "unit", laborRate: 60, materialRate: 40,  laborShare: 0.60, description: "Leading or trailing edge dimmer replacing existing switch" },
+  electricity_extractor_fan:  { parentKey: "electricity", group: "systems", label: "Extractor Fan — Bathroom",   unit: "unit", laborRate: 80, materialRate: 60,  laborShare: 0.57, description: "Axial or centrifugal bathroom extractor with timer and humidity sensor" },
+  electricity_garden_socket:  { parentKey: "electricity", group: "exterior", label: "Garden / Outdoor Socket",   unit: "unit", laborRate: 90, materialRate: 50,  laborShare: 0.64, description: "IP66 rated outdoor double socket on dedicated RCD-protected circuit" },
+  electricity_solar_battery:  { parentKey: "electricity", group: "systems", label: "Solar Battery Storage",      unit: "unit", laborRate: 500,materialRate: 2000,laborShare: 0.20, description: "DC-coupled or AC-coupled battery storage unit installation and commissioning" },
+  electricity_smart_home:     { parentKey: "electricity", group: "systems", label: "Smart Home Hub & Devices",   unit: "unit", laborRate: 400,materialRate: 300, laborShare: 0.57, description: "Smart home gateway, paired devices (lighting, heating, security) and app setup" },
+
+  // ── Additional MASONRY sub-trades ───────────────────────────────────────────
+  masonry_damp_proof_course:  { parentKey: "masonry", group: "structure", label: "Damp Proof Course Injection",   unit: "ml",   laborRate: 30, materialRate: 15,  laborShare: 0.67, description: "Chemical DPC injection into mortar course to arrest rising damp" },
+  masonry_stucco_render:      { parentKey: "masonry", group: "exterior", label: "Three-Coat Stucco Render",      unit: "m2",   laborRate: 28, materialRate: 20,  laborShare: 0.58, description: "Scratch, brown and finish three-coat stucco render on masonry" },
+  masonry_spalling_repair:    { parentKey: "masonry", group: "exterior", label: "Spalling Brick Repair",         unit: "unit", laborRate: 60, materialRate: 25,  laborShare: 0.71, description: "Cut out and replace spalled or frost-damaged facing bricks" },
+  masonry_gable_wall:         { parentKey: "masonry", group: "structure", label: "Gable End Wall Build",         unit: "m2",   laborRate: 55, materialRate: 65,  laborShare: 0.46, description: "Blockwork or brickwork gable end wall including ties to roof structure" },
+
+  // ── Additional ROOFING sub-trades ────────────────────────────────────────────
+  roofing_corrugated:         { parentKey: "roofing", group: "structure", label: "Corrugated Steel Roof Sheet",   unit: "m2",   laborRate: 20, materialRate: 28,  laborShare: 0.42, description: "Box-profile or corrugated galvanised or PVC roof sheet fixed to purlins" },
+  roofing_hip_tiles:          { parentKey: "roofing", group: "structure", label: "Hip Tile Bedding & Pointing",   unit: "ml",   laborRate: 30, materialRate: 18,  laborShare: 0.63, description: "Mortar-bed and point hip tiles along roof hip line" },
+  roofing_valley_lead:        { parentKey: "roofing", group: "structure", label: "Valley Lead Lining",            unit: "ml",   laborRate: 50, materialRate: 35,  laborShare: 0.59, description: "Code 5 lead valley lining between two roof slopes" },
+  roofing_copper_detail:      { parentKey: "roofing", group: "structure", label: "Copper Flashings / Details",    unit: "ml",   laborRate: 55, materialRate: 50,  laborShare: 0.52, description: "Copper flashing at dormers, abutments and bay roof details" },
+  roofing_polycarbonate:      { parentKey: "roofing", group: "exterior", label: "Polycarbonate Roof Panel",       unit: "m2",   laborRate: 22, materialRate: 30,  laborShare: 0.42, description: "Multi-wall polycarbonate panel for pergola or lean-to roof glazing" },
+
+  // ── Additional DEMOLITION sub-trades ─────────────────────────────────────────
+  demolition_staircase:       { parentKey: "demolition", group: "interior", label: "Staircase Removal",           unit: "unit", laborRate: 600,materialRate: 50,  laborShare: 0.92, description: "Remove existing timber or steel staircase including balustrade" },
+  demolition_suspended_ceiling:{ parentKey: "demolition", group: "interior", label: "Suspended Ceiling Strip",   unit: "m2",   laborRate: 10, materialRate: 1,   laborShare: 0.91, description: "Remove suspended grid ceiling tiles, grid and hangers" },
+  demolition_garden_structure:{ parentKey: "demolition", group: "exterior", label: "Garden Structure Removal",    unit: "unit", laborRate: 400,materialRate: 100, laborShare: 0.80, description: "Demolish shed, greenhouse, garage, outbuilding or pergola" },
+  demolition_ground_floor:    { parentKey: "demolition", group: "interior", label: "Ground Floor Slab Break-Up",  unit: "m2",   laborRate: 28, materialRate: 5,   laborShare: 0.85, description: "Break up and remove existing ground floor concrete slab" },
+  demolition_drain_relay:     { parentKey: "demolition", group: "exterior", label: "Drain Excavation & Relay",    unit: "ml",   laborRate: 40, materialRate: 20,  laborShare: 0.67, description: "Excavate, expose and relay or cap redundant drainage runs" },
 };
 
 export const TRADE_KEYS = Object.keys(TRADE_BASE_RATES);

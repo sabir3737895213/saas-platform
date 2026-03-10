@@ -57,6 +57,7 @@ export default function DevisBuilderPage() {
   const [selectedTrades, setSelectedTrades] = useState<string[]>([]);
   const [showAdvancedTrades, setShowAdvancedTrades] = useState(false);
   const [expandedStages, setExpandedStages] = useState<string | null>(null);
+  const [tradeSearch, setTradeSearch] = useState("");
 
   const [projectTitle, setProjectTitle] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
@@ -200,6 +201,37 @@ export default function DevisBuilderPage() {
     });
     return map;
   }, [allTrades]);
+
+  const searchQuery = tradeSearch.trim().toLowerCase();
+
+  const filteredParentTrades = useMemo(() => {
+    if (!searchQuery) return parentTrades;
+    return parentTrades.filter((t) =>
+      t.label.toLowerCase().includes(searchQuery) ||
+      t.description.toLowerCase().includes(searchQuery)
+    );
+  }, [parentTrades, searchQuery]);
+
+  const filteredTradesByParent = useMemo(() => {
+    if (!searchQuery) return tradesByParent;
+    const map: Record<string, Trade[]> = {};
+    Object.entries(tradesByParent).forEach(([pk, children]) => {
+      const filtered = children.filter((t) =>
+        t.label.toLowerCase().includes(searchQuery) ||
+        t.description.toLowerCase().includes(searchQuery)
+      );
+      if (filtered.length > 0) map[pk] = filtered;
+    });
+    return map;
+  }, [tradesByParent, searchQuery]);
+
+  const filteredParentsWithResults = useMemo(() => {
+    if (!searchQuery) return parentTrades;
+    return parentTrades.filter((p) =>
+      filteredParentTrades.some((t) => t.key === p.key) ||
+      (filteredTradesByParent[p.key]?.length ?? 0) > 0
+    );
+  }, [parentTrades, filteredParentTrades, filteredTradesByParent, searchQuery]);
 
   const canNext1 = country.length === 2 && !!language;
   const canNext3 = projectDescription.trim().length >= 20;
@@ -440,6 +472,22 @@ export default function DevisBuilderPage() {
               </div>
             </CardHeader>
             <CardContent>
+              {/* Search box */}
+              <div className="relative mb-4">
+                <Input
+                  placeholder="Search trades… (e.g. waterproof, LED, screed)"
+                  value={tradeSearch}
+                  onChange={(e) => setTradeSearch(e.target.value)}
+                  className="pl-8 h-8 text-sm"
+                  data-testid="input-trade-search"
+                />
+                <svg className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                {tradeSearch && (
+                  <button type="button" onClick={() => setTradeSearch("")} className="absolute right-2 top-1.5 text-muted-foreground hover:text-foreground" data-testid="button-clear-search">
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
               {/* Trade card renderer — defined inline so it can close over memoized state */}
               {((): React.ReactNode => {
                 const renderCard = (trade: Trade) => {
@@ -493,26 +541,41 @@ export default function DevisBuilderPage() {
                   );
                 };
 
+                const noResults = searchQuery && filteredParentsWithResults.length === 0 && filteredParentTrades.length === 0;
+
+                if (noResults) {
+                  return (
+                    <p className="text-sm text-muted-foreground py-6 text-center" data-testid="text-no-trades-found">
+                      No trades found for "<span className="text-foreground">{tradeSearch}</span>"
+                    </p>
+                  );
+                }
+
                 if (!showAdvancedTrades) {
                   return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {parentTrades.map(renderCard)}
+                      {filteredParentTrades.map(renderCard)}
                     </div>
                   );
                 }
 
                 return (
                   <div className="space-y-5">
-                    {parentTrades.map((parent) => {
-                      const children = tradesByParent[parent.key] ?? [];
+                    {filteredParentsWithResults.map((parent) => {
+                      const allChildren = tradesByParent[parent.key] ?? [];
+                      const children = filteredTradesByParent[parent.key] ?? (searchQuery ? [] : allChildren);
+                      const showParent = !searchQuery || filteredParentTrades.some((t) => t.key === parent.key);
                       return (
                         <div key={`group-${parent.key}`}>
                           <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
                             {parent.label}
-                            <span className="text-[10px] font-normal text-muted-foreground/50">({children.length} sub-trades)</span>
+                            <span className="text-[10px] font-normal text-muted-foreground/50">
+                              {searchQuery ? `${children.length} match${children.length !== 1 ? "es" : ""}` : `${allChildren.length} sub-trades`}
+                            </span>
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                            {[parent, ...children].map(renderCard)}
+                            {showParent && renderCard(parent)}
+                            {children.map(renderCard)}
                           </div>
                         </div>
                       );
