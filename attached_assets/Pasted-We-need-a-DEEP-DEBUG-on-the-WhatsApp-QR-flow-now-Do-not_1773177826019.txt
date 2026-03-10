@@ -1,0 +1,88 @@
+We need a DEEP DEBUG on the WhatsApp QR flow now.
+Do not do a broad refactor.
+Focus only on why QR is not appearing.
+
+PROBLEM:
+On the /whatsapp page, the UI stays stuck on:
+"Generating QR code..."
+but no QR image appears.
+
+This is now the critical blocker.
+
+IMPORTANT CONTEXT:
+- Previous UI/status fixes were already applied
+- The page still does not produce a visible QR
+- The system must be production-safe and scalable
+- Do NOT make assumptions
+- Trace the real QR pipeline end-to-end
+
+LANGUAGE:
+- Explain in English
+- Keep it structured and practical
+
+STRICT RULES:
+- Audit/debug first
+- Show exact file paths + line numbers
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve all existing billing/metering logic
+- Preserve reconnect logic unless the root cause is there
+- Preserve support/admin/Devis logic
+- Focus only on WhatsApp QR generation and delivery
+
+GOAL:
+Find the exact root cause why QR is not being produced/rendered.
+
+DEBUG THE FULL PIPELINE:
+1) frontend /whatsapp page state flow
+2) frontend polling logic
+3) backend tenant proxy route for QR/status/connect
+4) worker QR endpoint
+5) socket-manager QR event emission
+6) getOrCreateSession lifecycle
+7) rawQrCodes map / session registry / event timing
+8) whether QR data is ever generated at all
+9) whether the API response shape matches what frontend expects
+10) whether credits/payment checks are incorrectly blocking QR/connect
+11) whether a connected/disconnected/reconnecting state is masking QR generation
+12) whether the worker is actually reachable from the API proxy
+13) whether any env/config issue is preventing QR generation
+14) whether the QR image data URL is empty, malformed, delayed, or never set
+
+MANDATORY DEBUG OUTPUT:
+1) Exact file paths + line numbers for:
+   - WhatsApp page QR polling/render logic
+   - tenant WhatsApp proxy routes
+   - worker QR route
+   - socket-manager QR generation/event logic
+   - any session/registry/rawQrCodes handling
+   - any payment/token checks that may affect the flow
+
+2) For each stage, state clearly:
+   - what it expects
+   - what it actually does
+   - what can fail
+   - whether it is likely the root cause
+
+3) Then identify:
+   - PRIMARY root cause
+   - SECONDARY contributing issues
+   - smallest safe fix
+
+4) Before implementing, tell me whether the issue is:
+   - frontend rendering
+   - API proxy mismatch
+   - worker QR generation failure
+   - socket/session lifecycle bug
+   - env/config issue
+   - auth/credit gating bug
+   - or a combination
+
+IMPORTANT:
+I do NOT want guesswork.
+I want root-cause analysis based on the actual code path.
+
+IF HELPFUL:
+Add temporary debug logs only if needed, but keep them minimal and clearly list where.
+
+DO NOT IMPLEMENT until I approve the root cause and fix plan.
