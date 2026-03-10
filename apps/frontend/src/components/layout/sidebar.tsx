@@ -30,7 +30,6 @@ const NAV_GROUPS = [
       { key: "whatsapp",       url: "/whatsapp",       icon: Smartphone,      labelKey: "nav.whatsapp",      dot: true },
       { key: "conversations",  url: "/conversations",  icon: MessageSquare,   labelKey: "nav.conversations", label: "Conversations" },
       { key: "customers",      url: "/customers",      icon: Users,           labelKey: "nav.customers",     label: "Customers" },
-      { key: "products",       url: "/products",       icon: Package,         labelKey: "nav.products",      label: "Products" },
     ],
   },
   {
@@ -39,7 +38,6 @@ const NAV_GROUPS = [
       { key: "devis-builder",        url: "/devis-builder",    icon: Hammer,       labelKey: "nav.devisBuilder",       badge: "New" },
       { key: "devis",                url: "/devis",            icon: HardHat,      labelKey: "nav.estimates" },
       { key: "estimate-downloads",   url: "/devis/downloads",  icon: Download,     labelKey: "nav.estimate_downloads" },
-      { key: "ai-test",              url: "/ai-test",          icon: FlaskConical, labelKey: "nav.aiTest" },
       { key: "ai-agent",             url: "/ai-agent",         icon: Bot,          labelKey: "nav.aiAgent" },
       { key: "flow-builder",         url: "/flow-builder",     icon: GitBranch,    labelKey: "nav.flowBuilder",        label: "Flow Builder" },
     ],
@@ -47,9 +45,10 @@ const NAV_GROUPS = [
   {
     labelKey: "sidebar.growthGroup",
     items: [
-      { key: "quotes",        url: "/quotes",         icon: FileText,        labelKey: "nav.quotes",        label: "Quotes" },
+      { key: "quotes",        url: "/quotes",         icon: FileText,        labelKey: "nav.quotes",        label: "Price Quotes" },
       { key: "email",         url: "/email",          icon: Mail,            labelKey: "nav.email",         badge: "Beta" },
       { key: "campaigns",     url: "/campaigns",      icon: Megaphone,       labelKey: "nav.campaigns" },
+      { key: "products",      url: "/products",       icon: Package,         labelKey: "nav.products",      label: "Products" },
       { key: "orders",        url: "/orders",         icon: ShoppingCart,    labelKey: "nav.orders",        label: "Orders" },
       { key: "apps",          url: "/apps",           icon: AppWindow,       labelKey: "nav.apps",          label: "Apps" },
     ],
