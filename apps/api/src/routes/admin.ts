@@ -212,7 +212,7 @@ router.post("/ai-chat", adminMiddleware(), async (req: AdminRequest, res: Respon
     ]);
 
     const tokenSummary = recentUsage.slice(0, 20).map((u: any) =>
-      `- [${u.purpose ?? "unknown"}] ${u.totalTokens} tok / ${u.model} / tenant:${u.tenantId.slice(0, 8)}`
+      `- [${u.purpose ?? "unknown"}] ${u.totalTokens} tok / ${u.model} / tenant:${(u.tenantId ?? "platform").slice(0, 8)}`
     ).join("\n");
 
     const systemPrompt = [

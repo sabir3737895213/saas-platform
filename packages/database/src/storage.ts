@@ -105,6 +105,14 @@ export interface IStorage {
   getAuditLogs(limit?: number): Promise<any[]>;
   getUsageLogs(limit?: number): Promise<any[]>;
   getTenantUsageLogs(tenantId: string, limit?: number): Promise<any[]>;
+  logAdminUsage(usage: {
+    model: string;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    requestId?: string;
+    purpose?: string;
+  }): Promise<void>;
   getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string; providerTokenCostPer1M: string | null; markupPct: string | null; sellTokenPricePer1M: string | null; currency: string | null } | undefined>;
   updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string }): Promise<void>;
 
@@ -487,6 +495,26 @@ export class DrizzleStorage implements IStorage {
       .where(eq(usageLogs.tenantId, tenantId))
       .orderBy(desc(usageLogs.createdAt))
       .limit(limit);
+  }
+
+  async logAdminUsage(usage: {
+    model: string;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    requestId?: string;
+    purpose?: string;
+  }) {
+    if (usage.totalTokens <= 0) return;
+    await db.insert(usageLogs).values({
+      tenantId: null,
+      model: usage.model,
+      promptTokens: usage.promptTokens,
+      completionTokens: usage.completionTokens,
+      totalTokens: usage.totalTokens,
+      requestId: usage.requestId ?? null,
+      purpose: usage.purpose ?? "admin_ai_agent",
+    });
   }
 
   async getAdminSettings() {

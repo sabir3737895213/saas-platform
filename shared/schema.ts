@@ -111,7 +111,7 @@ export const adminAuditLogs = pgTable("admin_audit_logs", {
 
 export const usageLogs = pgTable("usage_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }),
   model: text("model").notNull(),
   promptTokens: integer("prompt_tokens").default(0).notNull(),
   completionTokens: integer("completion_tokens").default(0).notNull(),

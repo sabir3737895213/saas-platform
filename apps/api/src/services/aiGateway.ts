@@ -91,7 +91,20 @@ export async function callOpenRouterForAdmin(params: {
   const replyText: string = response.data.choices[0].message.content;
   const usage = response.data.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
 
-  console.log(`[adminGateway] ${purpose} — model=${model} tokens=${usage.total_tokens}`);
+  if (usage.total_tokens > 0) {
+    try {
+      await storage.logAdminUsage({
+        model,
+        promptTokens: usage.prompt_tokens ?? 0,
+        completionTokens: usage.completion_tokens ?? 0,
+        totalTokens: usage.total_tokens,
+        requestId: response.data.id ?? undefined,
+        purpose,
+      });
+    } catch (logErr: any) {
+      console.warn(`[adminGateway] Usage log failed (non-blocking): ${logErr.message}`);
+    }
+  }
 
   return { replyText, model, usage };
 }

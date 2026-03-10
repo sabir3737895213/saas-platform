@@ -19,7 +19,7 @@ const PURPOSE_BADGE: Record<string, { variant: "default" | "secondary" | "outlin
 
 interface UsageLog {
   id: string;
-  tenantId: string;
+  tenantId: string | null;
   model: string;
   promptTokens: number;
   completionTokens: number;
@@ -46,7 +46,7 @@ export default function AiUsagePage() {
   const q = filter.trim().toLowerCase();
   const filtered = logs?.filter((l) =>
     !q ||
-    l.tenantId.toLowerCase().includes(q) ||
+    (l.tenantId ?? "platform").toLowerCase().includes(q) ||
     (l.purpose ?? "").toLowerCase().includes(q) ||
     l.model.toLowerCase().includes(q)
   ) ?? [];
@@ -108,7 +108,7 @@ export default function AiUsagePage() {
                 <div key={log.id} className="flex items-center gap-3 px-4 py-3 text-sm" data-testid={`row-ai-usage-${log.id}`}>
                   <div className="w-36 shrink-0">{purposeBadge(log.purpose)}</div>
                   <div className="flex-1 min-w-0">
-                    <p className="truncate text-xs text-muted-foreground font-mono">{log.tenantId}</p>
+                    <p className="truncate text-xs text-muted-foreground font-mono">{log.tenantId ?? <span className="text-primary font-semibold">platform</span>}</p>
                     <p className="truncate text-xs text-muted-foreground">{log.model}</p>
                   </div>
                   <div className="text-right shrink-0 tabular-nums">
