@@ -1,0 +1,97 @@
+We are past code review. The WhatsApp QR flow is still broken at runtime.
+
+CURRENT REAL BEHAVIOR:
+- /whatsapp shows "Connecting..."
+- QR area stays on "Generating QR code..."
+- waited ~5 minutes
+- QR never appears
+- page keeps refreshing/polling
+
+So the previous fix was not sufficient.
+
+I do NOT want more guesswork.
+I want runtime-level forensic debugging with evidence.
+
+LANGUAGE:
+- Explain in English
+- Keep it structured and practical
+
+STRICT RULES:
+- Debug first
+- Show exact file paths + line numbers for anything you inspect/change
+- Do NOT do a broad refactor
+- Do NOT touch unrelated systems
+- Focus only on the WhatsApp QR runtime blocker
+- If needed, add TEMPORARY debug logs, but keep them minimal and clearly list them
+- Do NOT remove existing safety logic
+
+GOAL:
+Find exactly where the QR flow stalls at runtime.
+
+MANDATORY DEBUG TASKS:
+
+1) TRACE THE LIVE REQUEST FLOW
+Trace these exact frontend requests and expected responses:
+- POST /api/tenant/session/connect
+- GET /api/tenant/whatsapp/status
+- GET /api/tenant/whatsapp/qr
+
+For each one, show:
+- what the frontend sends
+- what the backend returns now
+- whether the response shape/content is correct
+- whether qrDataUrl is null / empty / malformed
+
+2) TRACE THE SOCKET-MANAGER LIFECYCLE
+Inspect the exact runtime path inside the WhatsApp socket manager:
+- getOrCreateSession()
+- socket creation
+- connection.update events
+- qr event handling
+- state.qrCode assignment
+- rawQrCodes map writes
+- connected state changes
+- phone assignment
+
+I want to know:
+- does Baileys emit a QR event at all?
+- if yes, what is stored in state.qrCode?
+- if no, why not?
+- does the session get stuck in connecting/reconnecting?
+- is there any loggedOut/auth/network condition happening?
+
+3) CHECK RUNTIME ENV / PACKAGE HEALTH
+Verify at runtime:
+- qrcode import actually resolves successfully
+- socket-manager can generate data URLs successfully
+- auth folder path is writable
+- no missing env/config is blocking Baileys startup
+- no exception is being swallowed silently
+
+4) ADD TEMPORARY DEBUG LOGS IF NEEDED
+If needed, add TEMPORARY logs at the minimum critical points:
+- when connect route starts a session
+- when getOrCreateSession returns
+- when Baileys emits qr
+- when qrcode conversion succeeds/fails
+- when /whatsapp/qr route returns payload
+- when status route returns payload
+
+Then report the exact observed runtime values.
+
+5) IDENTIFY THE EXACT ROOT CAUSE
+I want a final answer in this format:
+- Primary runtime root cause
+- Secondary contributing issues
+- Smallest safe fix
+- Whether the fix is frontend, backend, socket lifecycle, package/runtime, or environment
+
+IMPORTANT:
+Do NOT implement the final fix yet until you show me the runtime evidence.
+
+OUTPUT FORMAT:
+1) Requests observed
+2) Runtime logs observed
+3) Exact root cause
+4) Smallest safe fix
+5) Wait for approval
