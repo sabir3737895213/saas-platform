@@ -1,0 +1,197 @@
+You are a senior SaaS architect and full-stack engineer continuing an existing production-style SaaS.
+
+We are adding a new ADMIN AI CONTROL LAYER to the platform.
+
+IMPORTANT:
+This is NOT a rewrite.
+Do not break any existing feature.
+Do not remove or degrade any existing Devis, PDF, Quotes, Pricing, Sidebar, Admin, User, or WhatsApp functionality.
+
+LANGUAGE:
+- Explain in English
+- Keep explanations short, structured, and practical
+
+STRICT RULES:
+- AUDIT FIRST, NO EDITS YET
+- Show exact file paths + line numbers before proposing changes
+- Do not refactor unrelated code
+- Do not change casing of existing filenames
+- Do not modify existing protected business logic unless necessary
+- Preserve all existing working flows
+
+BUSINESS GOAL:
+We want to build a strong and strict AI metering + orchestration system for the SaaS.
+
+Core rules:
+1) ALL AI actions in the SaaS must be metered
+2) ALL AI actions must consume tenant AI wallet / token balance
+3) No exceptions for user-facing AI features
+4) OpenRouter is the AI provider
+5) V1 billing behavior = warning + hard stop when wallet is exhausted
+6) We want an Admin AI Agent in the admin dashboard
+7) We want a Support bot widget in the user panel, connected to the Admin AI system
+8) Existing services must be integrable into the Admin AI control layer over time
+
+DEFINITIONS:
+- "AI action" includes:
+  - chat with support bot
+  - chat with admin AI agent
+  - devis generation
+  - AI patch/update actions
+  - AI suggestions
+  - campaign AI text generation
+  - email AI generation
+  - troubleshooting AI
+  - tool calls triggered by AI
+- V1 hard rule:
+  If tenant wallet is low → warning
+  If wallet is exhausted → block further AI actions
+
+ADMIN AI AGENT GOAL:
+The Admin AI Agent should live in the admin dashboard and act as the platform control brain.
+It should eventually be able to:
+- monitor platform health
+- inspect tenant usage
+- inspect AI usage and costs
+- inspect action logs
+- inspect errors
+- coordinate support escalations
+- suggest operational actions
+- later execute approved actions safely
+
+But for V1:
+- chat interface in admin dashboard
+- platform/system visibility
+- no dangerous self-healing yet
+- detect → explain → suggest
+- execution only if clearly scoped and safe
+
+SUPPORT BOT GOAL:
+In the user panel, create a floating “Need help?” style support widget.
+This support bot should:
+- answer help/support/account/troubleshooting questions
+- be connected to the same AI usage/metering system
+- escalate internally to the Admin AI layer when needed
+- also consume tenant wallet usage
+
+TOKEN / WALLET BUSINESS MODEL:
+We are using subscription plans with included AI value.
+Example:
+- customer plan = 100 EUR
+- included AI wallet may be only 50 EUR equivalent
+- remaining margin covers SaaS value, infrastructure, support, profit
+
+So:
+Plan price != raw provider usage value
+
+Every AI request must go through a central AI gateway / usage meter.
+No direct OpenRouter calls should bypass metering.
+
+MANDATORY STEP 1 — AUDIT
+Read and report exact file paths + line numbers for:
+1) admin dashboard pages/routes/components
+2) admin layout/sidebar/topbar
+3) user layout/sidebar/topbar
+4) any existing chat widget / help widget / floating widget
+5) all current OpenRouter / AI provider calls
+6) all existing AI services or helper utilities
+7) all current token / credits / usage / billing related schema, services, pages
+8) all current audit log / admin logs / tenant metrics / error monitoring pages
+9) any existing websocket / polling / notifications infra
+10) any current support/help/contact pages
+11) any current admin-only routes
+12) any current middleware for tenant/user/admin auth
+13) any existing tool-calling / AI agent / assistant code
+14) any existing usage tables in DB schema
+
+Search broadly for:
+- openrouter
+- chat/completions
+- ai
+- token
+- credit
+- usage
+- billing
+- wallet
+- admin
+- support
+- widget
+- chat
+- floating
+- audit
+- logs
+- tenant
+- assistant
+- agent
+- openai
+- model
+- completions
+
+MANDATORY STEP 2 — SYSTEM REPORT
+After audit, produce a structured report:
+1) Current admin dashboard capabilities
+2) Current AI usage architecture
+3) Current billing/token architecture
+4) Current support/help architecture
+5) Gaps blocking the Admin AI Control Layer
+6) Which existing services are already ready to plug into a central AI gateway
+7) Risks if we implement this carelessly
+8) The safest incremental implementation plan
+
+MANDATORY STEP 3 — PROPOSE V1 ARCHITECTURE ONLY
+Design the smallest professional V1 architecture for:
+A) Central AI Gateway / Metering
+B) Tenant AI Wallet
+C) Admin AI Agent chat panel in admin dashboard
+D) Support Widget in user panel
+E) Warning + hard stop logic
+F) AI action logging / audit trail
+
+Your V1 design must include:
+- exact files to edit/create
+- exact responsibilities of each file
+- DB changes needed
+- API routes needed
+- frontend UI additions needed
+- what should remain untouched
+- what should be phase 2, not V1
+
+MANDATORY STEP 4 — OUTPUT FORMAT
+Return exactly:
+
+1) Audit findings
+   - file path + line numbers
+   - what each block currently does
+
+2) Current architecture summary
+
+3) Recommended V1 architecture
+   - AI Gateway
+   - Wallet system
+   - Admin AI Agent
+   - Support widget
+   - Usage metering
+   - Hard stop logic
+
+4) Exact files to edit/create
+   - file → why
+
+5) DB/schema changes
+   - table/field → why
+
+6) API changes
+   - route → purpose
+
+7) Frontend changes
+   - admin dashboard
+   - user support widget
+
+8) Risks / constraints
+
+9) Safe implementation order
+   - phase 1
+   - phase 2
+   - phase 3
+
+10) Do NOT implement yet
+Wait for my approval after the report.
