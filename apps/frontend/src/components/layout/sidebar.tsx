@@ -10,6 +10,7 @@ import {
   LayoutDashboard, Smartphone, Megaphone, Bot,
   CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
   Mail, HardHat, Hammer, Search, Download, Building, Tag,
+  ShoppingCart, Plug, AppWindow,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -43,6 +44,8 @@ const NAV_GROUPS = [
     items: [
       { key: "email",         url: "/email",          icon: Mail,            labelKey: "nav.email",         badge: "Beta" },
       { key: "campaigns",     url: "/campaigns",      icon: Megaphone,       labelKey: "nav.campaigns" },
+      { key: "orders",        url: "/orders",         icon: ShoppingCart,    labelKey: "nav.orders",        label: "Orders" },
+      { key: "apps",          url: "/apps",           icon: AppWindow,       labelKey: "nav.apps",          label: "Apps" },
     ],
   },
   {
@@ -52,6 +55,7 @@ const NAV_GROUPS = [
       { key: "settings",         url: "/settings",          icon: Settings,   labelKey: "nav.settings" },
       { key: "company-profile",  url: "/company-profile",   icon: Building,   labelKey: "nav.companyProfile" },
       { key: "company-pricing",  url: "/company-pricing",   icon: Tag,        labelKey: "nav.companyPricing", label: "Pricing Plans" },
+      { key: "integrations",     url: "/integrations",      icon: Plug,       labelKey: "nav.integrations",  label: "Integrations" },
     ],
   },
 ] as const;
