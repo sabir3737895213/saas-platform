@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/layout/sidebar";
 import { AdminSidebar } from "@/components/layout/admin-sidebar";
 import { AppHeader } from "@/components/layout/header";
 import { ActivationWall } from "@/components/activation-wall";
+import { SupportWidget } from "@/components/support-widget";
 import { useAuthStore } from "@/store/auth";
 import { useLanguage } from "@/hooks/useLanguage";
 
@@ -114,6 +115,7 @@ function TenantLayout() {
           </main>
         </div>
       </div>
+      <SupportWidget />
     </SidebarProvider>
   );
 }

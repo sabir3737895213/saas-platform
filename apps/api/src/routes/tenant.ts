@@ -428,4 +428,50 @@ router.get("/billing/usage-summary", async (req: AuthRequest, res: Response) => 
   }
 });
 
+// ── Support Chat ───────────────────────────────────────────────────────────────
+router.post("/support-chat", async (req: AuthRequest, res: Response) => {
+  try {
+    const { messages } = z.object({
+      messages: z.array(z.object({ role: z.string(), content: z.string() })).min(1).max(50),
+    }).parse(req.body);
+
+    const systemPrompt = [
+      "You are the WhatsDash Support Assistant — a helpful, professional support bot.",
+      "You help tenants with: workspace setup, AI credits and usage, Devis/estimate tools, WhatsApp connection, billing questions, and general troubleshooting.",
+      "Keep answers concise and practical. Use bullet points for steps when listing instructions.",
+      "",
+      "NAVIGATION GUIDE (suggest these paths when relevant):",
+      "- WhatsApp connection issues → /whatsapp",
+      "- AI usage and credits → /billing",
+      "- Devis/estimate tools → /devis-builder or /devis",
+      "- Company profile and settings → /company-profile",
+      "- Pricing plans and pricing configuration → /company-pricing",
+      "- Campaign management → /campaigns",
+      "",
+      "STRICT RULES:",
+      "- You are read-only. You cannot make any changes to the user's account, settings, or data.",
+      "- For plan upgrades, top-ups, or billing changes, direct the user to the Billing page.",
+      "- Never invent feature names, prices, or platform capabilities.",
+      "- If you do not know the answer, say so clearly and suggest contacting platform support.",
+    ].join("\n");
+
+    const fullMessages = [
+      { role: "system", content: systemPrompt },
+      ...messages,
+    ];
+
+    const { replyText, model, usage, remainingTokens } = await callOpenRouterForTenant({
+      tenant: req.tenant!,
+      messages: fullMessages,
+      purpose: "support_chat",
+    });
+
+    res.json({ replyText, model, usage, remainingTokens });
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    if (e.message?.includes("INSUFFICIENT_CREDITS")) return res.status(402).json({ error: e.message, code: "INSUFFICIENT_CREDITS" });
+    res.status(500).json({ error: e.message });
+  }
+});
+
 export default router;

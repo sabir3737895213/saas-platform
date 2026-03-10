@@ -1,0 +1,72 @@
+Proceed with PHASE 3 ONLY: Tenant Support Widget.
+Do NOT expand Admin AI capabilities beyond current V1.
+
+LANGUAGE:
+- Explain in English.
+- Keep it short and practical.
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve all existing working flows
+- Preserve tenant AI metering and hard-stop behavior
+- Preserve Admin AI read-only behavior
+- Reuse the existing central AI gateway
+- Every support chat message must be metered as tenant AI usage
+
+PHASE 3 GOALS:
+1) Add a floating support widget in the tenant panel
+   - bottom-right floating bubble
+   - click to open/close chat panel
+   - professional SaaS support style
+2) Add POST /api/tenant/support-chat
+   - protected by tenant auth
+   - uses callOpenRouterForTenant()
+   - purpose must be "support_chat"
+3) Support chat must consume tenant wallet
+   - warning/hard stop behavior stays enforced by existing gateway
+4) Mount the widget in the tenant layout so it appears across tenant pages
+5) Keep V1 support bot limited to:
+   - help
+   - troubleshooting
+   - account/support guidance
+   - navigation guidance
+   - no dangerous write actions
+   - no tenant mutations
+   - no billing mutations
+
+BEFORE EDITING:
+Show exact file paths + line numbers for:
+- tenant layout mount point
+- existing tenant API route structure
+- aiGateway tenant flow
+- any reusable chat UI/page patterns
+- current tenant auth middleware path for safe route protection
+
+IMPLEMENTATION NOTES:
+- Minimal professional UI is preferred over ambitious UI
+- Keep support widget separate from admin chat UI
+- If useful, use a small welcome message like:
+  "Hi! I’m Support. I can help with your workspace, AI usage, Devis tools, and troubleshooting."
+- Make the widget safe to close/reopen without breaking page state
+- Keep message count/history local to the session for now
+- No DB schema changes unless absolutely necessary
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) what the support bot can do in V1
+4) what it explicitly cannot do in V1
+5) manual verification checklist for:
+   - support widget visibility
+   - open/close behavior
+   - POST /api/tenant/support-chat
+   - tenant token deduction
+   - warning + hard stop
+   - FR / MA / CH unchanged
