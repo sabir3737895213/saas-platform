@@ -148,7 +148,7 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
             className="gap-1.5 h-8 px-2 text-muted-foreground hover:text-foreground transition-colors duration-200"
             data-testid="button-language-switcher"
           >
-            <LocaleFlag locale={currentLocale} />
+            <LocaleFlag locale={currentLocale} label={currentLocaleInfo.label} />
             <span className="text-sm hidden lg:inline">{currentLocaleInfo.label}</span>
             <ChevronDown className="w-3 h-3 opacity-60" />
           </Button>
@@ -165,7 +165,7 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
               className="gap-2 cursor-pointer"
               data-testid={`lang-option-${loc.locale}`}
             >
-              <LocaleFlag locale={loc.locale} />
+              <LocaleFlag locale={loc.locale} label={loc.label} />
               <span className="flex-1 text-sm">{loc.label}</span>
               {currentLocale === loc.locale && (
                 <Check className="w-3.5 h-3.5 text-primary ms-auto flex-shrink-0" />

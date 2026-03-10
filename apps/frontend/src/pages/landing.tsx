@@ -85,9 +85,9 @@ export default function Landing() {
                 >
                   <Globe className="w-4 h-4" />
                   <span className="hidden sm:inline">
-                    <LocaleFlag locale={currentLocale} /> {currentLocaleData?.label}
+                    <LocaleFlag locale={currentLocale} label={currentLocaleData?.label} /> {currentLocaleData?.label}
                   </span>
-                  <span className="sm:hidden"><LocaleFlag locale={currentLocale} /></span>
+                  <span className="sm:hidden"><LocaleFlag locale={currentLocale} label={currentLocaleData?.label} /></span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -103,7 +103,7 @@ export default function Landing() {
                     }`}
                     data-testid={`option-lang-${loc.locale}`}
                   >
-                    <LocaleFlag locale={loc.locale} className="me-2" />
+                    <LocaleFlag locale={loc.locale} label={loc.label} className="me-2" />
                     {loc.label}
                   </DropdownMenuItem>
                 ))}
