@@ -6,6 +6,7 @@ import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGa
 import { getRemainingTokens } from "../services/limits.js";
 import { PLAN_LIMITS } from "../config/limits.js";
 import { enqueueCampaign } from "@whatsdash/campaign";
+import { getSocketManager, getOrCreateSession, removeSocketManager } from "@whatsdash/whatsapp";
 import type { AuthRequest } from "../middleware/tenant.js";
 
 const router = Router();
@@ -136,49 +137,47 @@ async function workerPost(path: string, body: Record<string, unknown> = {}): Pro
   return resp.data;
 }
 
-// ── WhatsApp Session — all routes proxy to the standalone Worker ──────────────
-// GET /whatsapp/status → Worker GET /session/status/:tenantId
-router.get("/whatsapp/status", async (req: AuthRequest, res: Response) => {
+// ── WhatsApp Session — in-process socket-manager (no external worker required) ──
+// GET /whatsapp/status → reads live state from in-process registry
+router.get("/whatsapp/status", (req: AuthRequest, res: Response) => {
   const tenantId = req.tenant!.id;
   try {
-    const data = await workerGet(`/session/status/${tenantId}`);
-    if (!data) return res.json({ status: "DISCONNECTED", phone: null });
-    res.json({ status: data.status, phone: data.phone ?? null, updatedAt: data.updatedAt });
+    const manager = getSocketManager(tenantId);
+    res.json({ status: manager.getStatus(), phone: manager.connectionState.phone ?? null });
   } catch {
     res.json({ status: "DISCONNECTED", phone: null });
   }
 });
 
-// GET /whatsapp/qr → Worker POST /session/start/:tenantId (starts if not active; idempotent)
-router.get("/whatsapp/qr", async (req: AuthRequest, res: Response) => {
+// GET /whatsapp/qr → ensures session is starting and returns current QR data URL
+router.get("/whatsapp/qr", (req: AuthRequest, res: Response) => {
   const tenantId = req.tenant!.id;
   try {
-    const data = await workerPost(`/session/start/${tenantId}`);
-    if (!data) return res.json({ status: "DISCONNECTED", qrDataUrl: null });
-    res.json({ status: data.status, qrDataUrl: data.qrDataUrl ?? null, updatedAt: data.updatedAt });
+    const manager = getOrCreateSession(tenantId);
+    const qrDataUrl = manager.connectionState.qrCode ?? null;
+    res.json({ status: manager.getStatus(), qrDataUrl });
   } catch {
     res.json({ status: "DISCONNECTED", qrDataUrl: null });
   }
 });
 
-// POST /session/connect → Worker POST /session/start/:tenantId (button trigger)
-router.post("/session/connect", async (req: AuthRequest, res: Response) => {
+// POST /session/connect → starts session if not already active (idempotent)
+router.post("/session/connect", (req: AuthRequest, res: Response) => {
   const tenantId = req.tenant!.id;
   try {
-    const data = await workerPost(`/session/start/${tenantId}`);
-    if (!data) return res.json({ connecting: true, workerConfigured: false });
-    res.json({ connecting: true, status: data.status, workerConfigured: true });
+    const manager = getOrCreateSession(tenantId);
+    res.json({ connecting: true, status: manager.getStatus() });
   } catch {
-    res.json({ connecting: false, error: "Worker unavailable" });
+    res.json({ connecting: false, error: "Failed to start session" });
   }
 });
 
-// POST /session/disconnect → Worker POST /session/stop/:tenantId
-router.post("/session/disconnect", async (req: AuthRequest, res: Response) => {
+// POST /session/disconnect → tears down session and removes from registry
+router.post("/session/disconnect", (req: AuthRequest, res: Response) => {
   const tenantId = req.tenant!.id;
   try {
-    const data = await workerPost(`/session/stop/${tenantId}`);
-    res.json({ connected: false, status: data?.status ?? "DISCONNECTED" });
+    removeSocketManager(tenantId);
+    res.json({ connected: false, status: "DISCONNECTED" });
   } catch {
     res.json({ connected: false });
   }
