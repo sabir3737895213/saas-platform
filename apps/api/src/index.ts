@@ -20,7 +20,8 @@ import publicQuotesRouter from "./routes/publicQuotes.js";
 import testRouter from "./routes/test.routes.js";
 import { tenantMiddleware, jwtOnly, type AuthRequest } from "./middleware/tenant.js";
 import { PLAN_LIMITS } from "./config/limits.js";
-import { storage } from "@whatsdash/database";
+import { storage, db } from "@whatsdash/database";
+import { sql } from "drizzle-orm";
 import { startCampaignWorker } from "@whatsdash/campaign";
 import { startEmailWorker } from "./workers/email.worker.js";
 import { enqueueEmailCampaign } from "./lib/emailQueue.js";
@@ -98,10 +99,20 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   if (!res.headersSent) res.status(status).json({ message: err.message || "Internal Server Error" });
 });
 
+// ── Startup migrations — idempotent DDL for columns not yet in all envs ────────
+async function runStartupMigrations() {
+  try {
+    await db.execute(sql`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT NOW()`);
+  } catch (err: any) {
+    console.warn("[Migration] startup migration warning (non-fatal):", err.message);
+  }
+}
+
 // ── Start ──────────────────────────────────────────────────────────────────────
 httpServer.listen({ port: API_PORT, host: "0.0.0.0" }, async () => {
   console.log(`🚀 API running on port ${API_PORT}`);
   console.log(`🔒 Multi-Tenant Environment Active`);
+  await runStartupMigrations();
   await startCampaignWorker();
   await startEmailWorker();
 

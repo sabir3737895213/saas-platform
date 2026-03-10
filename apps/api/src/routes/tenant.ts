@@ -11,21 +11,26 @@ import type { AuthRequest } from "../middleware/tenant.js";
 
 const router = Router();
 
+async function processInboundMessage(tenantId: string, from: string, text: string) {
+  let customer = await storage.getCustomerByPhone(tenantId, from);
+  if (!customer) {
+    customer = await storage.createCustomer({ tenantId, phone: from, name: null });
+  }
+  let conv = await storage.getConversationByCustomer(tenantId, customer.id);
+  if (!conv) {
+    conv = await storage.createConversation({ tenantId, customerId: customer.id });
+  }
+  const userMessage = await storage.createMessage({ conversationId: conv.id, sender: "USER", content: text });
+  const reply = await handleIncomingMessage(tenantId, text);
+  const botMessage = await storage.createMessage({ conversationId: conv.id, sender: "BOT", content: reply });
+  return { customer, conversation: conv, userMessage, botMessage };
+}
+
 async function wireInboundPersistence(tenantId: string, manager: any) {
   if (manager.listenerCount("message") > 0) return;
   manager.on("message", async (msg: { from: string; text: string }) => {
     try {
-      let customer = await storage.getCustomerByPhone(tenantId, msg.from);
-      if (!customer) {
-        customer = await storage.createCustomer({ tenantId, phone: msg.from, name: null });
-      }
-      let conv = await storage.getConversationByCustomer(tenantId, customer.id);
-      if (!conv) {
-        conv = await storage.createConversation({ tenantId, customerId: customer.id });
-      }
-      await storage.createMessage({ conversationId: conv.id, sender: "USER", content: msg.text });
-      const reply = await handleIncomingMessage(tenantId, msg.text);
-      await storage.createMessage({ conversationId: conv.id, sender: "BOT", content: reply });
+      await processInboundMessage(tenantId, msg.from, msg.text);
     } catch (err: any) {
       console.error(`[WhatsApp Inbound] Tenant ${tenantId}:`, err.message);
     }
@@ -211,6 +216,21 @@ router.post("/session/disconnect", (req: AuthRequest, res: Response) => {
     res.json({ connected: false, status: "DISCONNECTED" });
   } catch {
     res.json({ connected: false });
+  }
+});
+
+// POST /whatsapp/dev-inbound — DEV ONLY: simulate an inbound WhatsApp message for testing persistence
+router.post("/whatsapp/dev-inbound", async (req: AuthRequest, res: Response) => {
+  if (process.env.NODE_ENV === "production") return res.status(404).json({ error: "Not found" });
+  try {
+    const { text, from = "+15550000001" } = req.body as { text?: string; from?: string };
+    if (!text || typeof text !== "string" || text.trim().length === 0) {
+      return res.status(400).json({ error: "text is required" });
+    }
+    const result = await processInboundMessage(req.tenant!.id, from, text.trim());
+    res.json(result);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
   }
 });
 
