@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type Tenant } from "@shared/schema";
 import { useAuthStore } from "@/store/auth";
 
-const PLAN_LIMITS: Record<string, number> = { FREE: 100_000, PRO: 10_000_000, BUSINESS: 100_000_000 };
+const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
 
 const NAV_GROUPS = [
   {
@@ -84,7 +84,7 @@ export function AppSidebar() {
   const [search, setSearch] = useState("");
 
   const plan = tenant?.plan ?? "PRO";
-  const tokenLimit = PLAN_LIMITS[plan] ?? 10_000_000;
+  const tokenLimit = PLAN_LIMITS[plan] ?? 100;
   const tokensUsedNum = tenant?.tokensUsed ?? 0;
 
   const tokenLimitBI = BigInt(tokenLimit);

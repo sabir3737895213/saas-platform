@@ -19,6 +19,7 @@ import quotesRouter from "./routes/quotes.js";
 import publicQuotesRouter from "./routes/publicQuotes.js";
 import testRouter from "./routes/test.routes.js";
 import { tenantMiddleware, jwtOnly, type AuthRequest } from "./middleware/tenant.js";
+import { PLAN_LIMITS } from "./config/limits.js";
 import { storage } from "@whatsdash/database";
 import { startCampaignWorker } from "@whatsdash/campaign";
 import { startEmailWorker } from "./workers/email.worker.js";
@@ -56,7 +57,9 @@ app.use("/api/auth", authRouter);
 // ── GET /api/tenant: jwtOnly so PENDING_PAYMENT tenants can read their status ─
 app.get("/api/tenant", jwtOnly(), (req: AuthRequest, res: Response) => {
   const { passwordHash, ...safe } = req.tenant! as any;
-  res.json(safe);
+  const tokenLimit = PLAN_LIMITS[safe.plan ?? "FREE"] ?? PLAN_LIMITS.FREE;
+  const remainingTokens = Math.max(0, tokenLimit - (safe.tokensUsed ?? 0));
+  res.json({ ...safe, tokenLimit, remainingTokens });
 });
 
 // ── Tenant routes (payment & status gated) ────────────────────────────────────

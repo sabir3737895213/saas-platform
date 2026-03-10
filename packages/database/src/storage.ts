@@ -103,6 +103,8 @@ export interface IStorage {
   }): Promise<void>;
 
   getAuditLogs(limit?: number): Promise<any[]>;
+  getUsageLogs(limit?: number): Promise<any[]>;
+  getTenantUsageLogs(tenantId: string, limit?: number): Promise<any[]>;
   getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string; providerTokenCostPer1M: string | null; markupPct: string | null; sellTokenPricePer1M: string | null; currency: string | null } | undefined>;
   updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string }): Promise<void>;
 
@@ -467,6 +469,23 @@ export class DrizzleStorage implements IStorage {
       .select()
       .from(adminAuditLogs)
       .orderBy(desc(adminAuditLogs.createdAt))
+      .limit(limit);
+  }
+
+  async getUsageLogs(limit = 200) {
+    return db
+      .select()
+      .from(usageLogs)
+      .orderBy(desc(usageLogs.createdAt))
+      .limit(limit);
+  }
+
+  async getTenantUsageLogs(tenantId: string, limit = 100) {
+    return db
+      .select()
+      .from(usageLogs)
+      .where(eq(usageLogs.tenantId, tenantId))
+      .orderBy(desc(usageLogs.createdAt))
       .limit(limit);
   }
 

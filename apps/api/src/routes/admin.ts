@@ -137,6 +137,16 @@ router.get("/audit-logs", adminMiddleware(), async (_req: AdminRequest, res: Res
   }
 });
 
+router.get("/usage-logs", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try { res.json(await storage.getUsageLogs()); }
+  catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/tenants/:id/usage-logs", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try { res.json(await storage.getTenantUsageLogs(req.params.id)); }
+  catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 router.delete("/tenants/:id", adminMiddleware(), async (req: AdminRequest, res: Response) => {
   try { await storage.deleteTenant(req.params.id); res.json({ ok: true }); }
   catch (e: any) { res.status(500).json({ error: e.message }); }
