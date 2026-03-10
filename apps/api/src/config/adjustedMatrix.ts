@@ -1,3 +1,5 @@
+import { EXTENDED_TRADE_RATES } from "./adjustedMatrixExtension.js";
+
 export interface TradeBaseRate {
   label: string;
   unit: string;
@@ -359,6 +361,9 @@ export const TRADE_BASE_RATES: Record<string, TradeBaseRate> = {
   demolition_ground_floor:    { parentKey: "demolition", group: "interior", label: "Ground Floor Slab Break-Up",  unit: "m2",   laborRate: 28, materialRate: 5,   laborShare: 0.85, description: "Break up and remove existing ground floor concrete slab" },
   demolition_drain_relay:     { parentKey: "demolition", group: "exterior", label: "Drain Excavation & Relay",    unit: "ml",   laborRate: 40, materialRate: 20,  laborShare: 0.67, description: "Excavate, expose and relay or cap redundant drainage runs" },
 };
+
+// Merge enterprise extension entries — extension file is the safe place to add new sub-trades
+Object.assign(TRADE_BASE_RATES, EXTENDED_TRADE_RATES);
 
 export const TRADE_KEYS = Object.keys(TRADE_BASE_RATES);
 
