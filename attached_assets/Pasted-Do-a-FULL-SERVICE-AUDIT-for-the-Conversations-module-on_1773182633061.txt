@@ -1,0 +1,77 @@
+Do a FULL SERVICE AUDIT for the Conversations module only.
+No edits yet.
+
+LANGUAGE:
+- Explain in English.
+- Keep it short, structured, and practical.
+
+STRICT RULES:
+- Audit first, no code changes yet
+- Show exact file paths + line numbers
+- Do NOT refactor anything
+- Do NOT change casing of existing filenames
+- Preserve all existing SaaS flows
+- Focus only on the Conversations service in this pass
+
+GOAL:
+We are doing a service-by-service product hardening pass.
+Now audit the Conversations service and tell us:
+
+1) what exists
+2) what works
+3) what is missing
+4) what is weak or fragile
+5) what should be improved
+6) what should NOT be changed
+
+AUDIT THE CONVERSATIONS SERVICE ACROSS:
+- sidebar route/page
+- conversation list UI
+- message thread UI
+- data fetching
+- backend routes/services
+- DB schema/storage methods
+- linkage with WhatsApp / inbound messages
+- linkage with AI replies
+- tenant isolation
+- empty states
+- status/loading/error states
+- UX clarity
+- whether messages are actually persisted
+- whether conversations are actually populated from live system activity
+
+PLEASE INSPECT:
+- all frontend files related to conversations/messages/chat inbox
+- all backend routes/services used by conversations
+- DB schema + storage methods for conversations/messages
+- any worker/WhatsApp linkage to conversation persistence
+- any polling/realtime/refresh logic
+- any dead code or unused components
+- any admin visibility if it exists
+
+SEARCH FOR:
+- conversation
+- conversations
+- message
+- messages
+- inbox
+- thread
+- chat
+- whatsapp
+- inbound
+- outbound
+- getConversations
+- getMessages
+- insertMessage
+- upsertConversation
+
+OUTPUT FORMAT:
+1) Conversations architecture summary
+2) Exact file paths + line numbers
+3) What is already solid
+4) Bugs / weak spots / UX gaps
+5) Missing persistence or missing linkage
+6) Smallest safe improvements (max 5)
+7) Recommended implementation order
+8) Do NOT implement yet
+Wait for approval
