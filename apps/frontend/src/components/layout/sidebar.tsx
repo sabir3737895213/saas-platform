@@ -11,6 +11,7 @@ import {
   CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
   Mail, HardHat, Hammer, Search, Download, Building, Tag,
   ShoppingCart, Plug, AppWindow,
+  MessageSquare, Users, Package, GitBranch, FileText,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -25,8 +26,11 @@ const NAV_GROUPS = [
   {
     labelKey: "sidebar.coreGroup",
     items: [
-      { key: "dashboard",     url: "/dashboard",    icon: LayoutDashboard, labelKey: "nav.dashboard",    exact: true },
-      { key: "whatsapp",      url: "/whatsapp",      icon: Smartphone,      labelKey: "nav.whatsapp",      dot: true },
+      { key: "dashboard",      url: "/dashboard",      icon: LayoutDashboard, labelKey: "nav.dashboard",     exact: true },
+      { key: "whatsapp",       url: "/whatsapp",       icon: Smartphone,      labelKey: "nav.whatsapp",      dot: true },
+      { key: "conversations",  url: "/conversations",  icon: MessageSquare,   labelKey: "nav.conversations", label: "Conversations" },
+      { key: "customers",      url: "/customers",      icon: Users,           labelKey: "nav.customers",     label: "Customers" },
+      { key: "products",       url: "/products",       icon: Package,         labelKey: "nav.products",      label: "Products" },
     ],
   },
   {
@@ -37,11 +41,13 @@ const NAV_GROUPS = [
       { key: "estimate-downloads",   url: "/devis/downloads",  icon: Download,     labelKey: "nav.estimate_downloads" },
       { key: "ai-test",              url: "/ai-test",          icon: FlaskConical, labelKey: "nav.aiTest" },
       { key: "ai-agent",             url: "/ai-agent",         icon: Bot,          labelKey: "nav.aiAgent" },
+      { key: "flow-builder",         url: "/flow-builder",     icon: GitBranch,    labelKey: "nav.flowBuilder",        label: "Flow Builder" },
     ],
   },
   {
     labelKey: "sidebar.growthGroup",
     items: [
+      { key: "quotes",        url: "/quotes",         icon: FileText,        labelKey: "nav.quotes",        label: "Quotes" },
       { key: "email",         url: "/email",          icon: Mail,            labelKey: "nav.email",         badge: "Beta" },
       { key: "campaigns",     url: "/campaigns",      icon: Megaphone,       labelKey: "nav.campaigns" },
       { key: "orders",        url: "/orders",         icon: ShoppingCart,    labelKey: "nav.orders",        label: "Orders" },
