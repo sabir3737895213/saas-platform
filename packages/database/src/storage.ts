@@ -45,12 +45,14 @@ export interface IStorage {
 
   getCustomers(tenantId: string): Promise<Customer[]>;
   getCustomer(id: string): Promise<Customer | undefined>;
+  getCustomerByPhone(tenantId: string, phone: string): Promise<Customer | undefined>;
   createCustomer(data: InsertCustomer): Promise<Customer>;
   updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer>;
   deleteCustomer(id: string): Promise<void>;
 
   getConversations(tenantId: string): Promise<(Conversation & { customer: Customer; lastMessage?: Message })[]>;
   getConversation(id: string): Promise<Conversation | undefined>;
+  getConversationByCustomer(tenantId: string, customerId: string): Promise<Conversation | undefined>;
   createConversation(data: InsertConversation): Promise<Conversation>;
 
   getMessages(conversationId: string): Promise<Message[]>;
@@ -249,6 +251,13 @@ export class DrizzleStorage implements IStorage {
     return firstOrUndef(rows) as Customer | undefined;
   }
 
+  async getCustomerByPhone(tenantId: string, phone: string) {
+    const rows = await db.select().from(customers)
+      .where(and(eq(customers.tenantId, tenantId), eq(customers.phone, phone)))
+      .limit(1);
+    return firstOrUndef(rows) as Customer | undefined;
+  }
+
   async createCustomer(data: InsertCustomer) {
     const rows = await db.insert(customers).values(data as any).returning();
     return rows[0] as Customer;
@@ -269,7 +278,7 @@ export class DrizzleStorage implements IStorage {
       .select()
       .from(conversations)
       .where(eq(conversations.tenantId, tenantId))
-      .orderBy(desc(conversations.createdAt));
+      .orderBy(desc(conversations.updatedAt));
 
     const results = await Promise.all(
       convRows.map(async (conv) => {
@@ -292,6 +301,13 @@ export class DrizzleStorage implements IStorage {
     return firstOrUndef(rows) as Conversation | undefined;
   }
 
+  async getConversationByCustomer(tenantId: string, customerId: string) {
+    const rows = await db.select().from(conversations)
+      .where(and(eq(conversations.tenantId, tenantId), eq(conversations.customerId, customerId)))
+      .limit(1);
+    return firstOrUndef(rows) as Conversation | undefined;
+  }
+
   async createConversation(data: InsertConversation) {
     const rows = await db.insert(conversations).values(data as any).returning();
     return rows[0] as Conversation;
@@ -304,6 +320,7 @@ export class DrizzleStorage implements IStorage {
 
   async createMessage(data: InsertMessage) {
     const rows = await db.insert(messages).values(data as any).returning();
+    await db.update(conversations).set({ updatedAt: new Date() } as any).where(eq(conversations.id, data.conversationId));
     return rows[0] as Message;
   }
 

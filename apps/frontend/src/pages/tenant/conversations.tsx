@@ -50,6 +50,7 @@ export default function Conversations() {
 
   const { data: conversations, isLoading: convsLoading } = useQuery<ConversationWithCustomer[]>({
     queryKey: ["/api/tenant/conversations"],
+    refetchInterval: 3000,
   });
   const { data: customers } = useQuery<Customer[]>({ queryKey: ["/api/tenant/customers"] });
   const { data: messages, isLoading: msgsLoading } = useQuery<Message[]>({
@@ -61,6 +62,7 @@ export default function Conversations() {
       return res.json();
     },
     enabled: !!selectedId,
+    refetchInterval: 3000,
   });
 
   useEffect(() => {

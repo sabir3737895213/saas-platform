@@ -43,6 +43,7 @@ export interface Conversation {
   tenantId: string;
   customerId: string;
   createdAt: Date | null;
+  updatedAt: Date | null;
 }
 
 export interface Message {

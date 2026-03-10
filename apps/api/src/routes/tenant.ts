@@ -11,6 +11,27 @@ import type { AuthRequest } from "../middleware/tenant.js";
 
 const router = Router();
 
+async function wireInboundPersistence(tenantId: string, manager: any) {
+  if (manager.listenerCount("message") > 0) return;
+  manager.on("message", async (msg: { from: string; text: string }) => {
+    try {
+      let customer = await storage.getCustomerByPhone(tenantId, msg.from);
+      if (!customer) {
+        customer = await storage.createCustomer({ tenantId, phone: msg.from, name: null });
+      }
+      let conv = await storage.getConversationByCustomer(tenantId, customer.id);
+      if (!conv) {
+        conv = await storage.createConversation({ tenantId, customerId: customer.id });
+      }
+      await storage.createMessage({ conversationId: conv.id, sender: "USER", content: msg.text });
+      const reply = await handleIncomingMessage(tenantId, msg.text);
+      await storage.createMessage({ conversationId: conv.id, sender: "BOT", content: reply });
+    } catch (err: any) {
+      console.error(`[WhatsApp Inbound] Tenant ${tenantId}:`, err.message);
+    }
+  });
+}
+
 function sanitize(tenant: any) {
   const { passwordHash, ...safe } = tenant;
   return safe;
@@ -88,13 +109,19 @@ router.post("/conversations", async (req: AuthRequest, res: Response) => {
 
 // ── Messages ───────────────────────────────────────────────────────────────────
 router.get("/conversations/:id/messages", async (req: AuthRequest, res: Response) => {
-  try { res.json(await storage.getMessages(req.params.id)); }
-  catch (e: any) { res.status(500).json({ error: e.message }); }
+  try {
+    const conv = await storage.getConversation(req.params.id);
+    if (!conv || conv.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Conversation not found" });
+    res.json(await storage.getMessages(req.params.id));
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 router.post("/conversations/:id/messages", async (req: AuthRequest, res: Response) => {
   try {
     const tenantId = req.tenant!.id;
+    const conv = await storage.getConversation(req.params.id);
+    if (!conv || conv.tenantId !== tenantId) return res.status(404).json({ error: "Conversation not found" });
+
     const { sender, content } = req.body;
 
     const msg = await storage.createMessage({ conversationId: req.params.id, sender, content });
@@ -167,6 +194,9 @@ router.post("/session/connect", (req: AuthRequest, res: Response) => {
   const tenantId = req.tenant!.id;
   try {
     const manager = getOrCreateSession(tenantId);
+    wireInboundPersistence(tenantId, manager).catch((err) =>
+      console.error(`[wireInbound] setup error for tenant ${tenantId}:`, err.message)
+    );
     res.json({ connecting: true, status: manager.getStatus() });
   } catch {
     res.json({ connecting: false, error: "Failed to start session" });

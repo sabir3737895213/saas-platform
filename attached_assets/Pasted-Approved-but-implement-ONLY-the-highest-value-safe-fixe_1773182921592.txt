@@ -1,0 +1,68 @@
+Approved, but implement ONLY the highest-value safe fixes for the Conversations module.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve billing/metering behavior
+- Preserve current UI layout and thread rendering
+- Do NOT change DB column types
+- Do NOT touch unrelated services
+
+IMPLEMENT ONLY THESE 4 FIXES:
+
+1) WhatsApp → Conversations persistence linkage
+- Wire the in-process socket-manager message event into the real persistence path
+- When a WhatsApp message arrives:
+  - create or find customer
+  - create or find conversation
+  - persist inbound USER message
+  - call existing AI reply flow
+  - persist BOT reply
+- Keep billing/metering exactly as it already works
+
+2) Add lightweight polling to the Conversations UI
+- add a safe refetchInterval for:
+  - conversation list
+  - message thread
+- keep it modest and production-safe
+
+3) Fix conversation ordering
+- sort conversations by updatedAt, not createdAt
+- whenever a message is created, update conversation.updatedAt
+
+4) Add tenant ownership guard
+- protect GET /conversations/:id/messages
+- protect POST /conversations/:id/messages
+- ensure the conversation belongs to req.tenant!.id before reading/writing
+
+DO NOT IMPLEMENT YET:
+- duplicate conversation prevention polish
+- schema redesign
+- major realtime architecture change
+- worker architecture rewrite
+
+BEFORE EDITING:
+Show exact files to change and confirm:
+- duplicate conversation prevention is excluded for now
+- billing/metering is untouched
+- UI layout is untouched
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - WhatsApp inbound message appears in Conversations
+   - BOT reply appears in thread
+   - list refreshes automatically
+   - most recent conversation moves to top
+   - tenant ownership is enforced
