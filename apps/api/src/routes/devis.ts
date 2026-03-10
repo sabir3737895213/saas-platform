@@ -400,6 +400,10 @@ router.put("/:id", async (req: AuthRequest, res: Response) => {
     if (!d || d.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Not found" });
 
     const { items, status, title, marginPct } = req.body;
+    const VALID_STATUSES = ["DRAFT", "CONFIRMED", "SENT", "ARCHIVED"] as const;
+    if (status && !(VALID_STATUSES as readonly string[]).includes(status)) {
+      return res.status(400).json({ error: `Invalid status. Must be one of: ${VALID_STATUSES.join(", ")}` });
+    }
     const updatedItems: DevisItem[] = items ?? d.items;
     const updatedMarginPct = marginPct !== undefined ? Number(marginPct) : (d.marginPct ?? 0);
     const { subtotal, vatAmount, total } = computeTotals(updatedItems, d.vatRate, updatedMarginPct);
@@ -678,9 +682,10 @@ Rules:
 - Use "PATCH_ESTIMATE" only when the user asks to add, remove, or modify line items or quantities.
 - Use "INFO" for questions, explanations, or advice that does not modify the estimate.
 - When patching, return the FULL items array (existing + new/modified), never a partial list.
-- Each item must include: title, description, category (materials|labor|other), unit, quantity (number), unitPrice (number|null), assumption (string|null).
+- Each item must include: title, description, category (materials|labor|other), unit, quantity (number), unitPrice (number|null), assumption (string|null), tradeKey (string|null — exact key from the trade catalog, e.g. "painting", "plumbing_pipes". Choose from the available trade keys listed below if applicable, otherwise null).
 - DO NOT compute totals — the server recalculates subtotal, VAT, and total.
 - Respond in the same language as the estimate: "${d.language}".
+- Available trade keys for this estimate: ${Array.isArray(d.tradeTypes) && (d.tradeTypes as string[]).length > 0 ? (d.tradeTypes as string[]).join(", ") : "not specified"}.
 
 Current estimate:
 ${JSON.stringify({
@@ -718,15 +723,35 @@ Pricing context: ${profile ? `${profile.name} (${d.countryCode}), currency ${pro
     }
 
     if (data.action === "PATCH_ESTIMATE" && Array.isArray(data.patch?.items)) {
-      const updatedItems: DevisItem[] = data.patch.items.map((item: any) => ({
-        title: String(item.title ?? ""),
-        description: String(item.description ?? ""),
-        category: ["materials", "labor", "other"].includes(item.category) ? item.category : "other",
-        unit: String(item.unit ?? "unit"),
-        quantity: Number(item.quantity ?? 0),
-        unitPrice: item.unitPrice != null ? Number(item.unitPrice) : null,
-        assumption: item.assumption ? String(item.assumption) : null,
-      }));
+      // ── Enforce company priceBook — mirrors main generate flow (lines 298–317) ──
+      const assistantSettings = await storage.getDevisSettings(d.tenantId);
+      const assistantPriceBook = assistantSettings?.priceBook as Record<string, { cheap: number; standard: number; pro: number }> | null | undefined;
+      const assistantPriceLookup: Record<string, number> = {};
+      if (assistantPriceBook && typeof assistantPriceBook === "object") {
+        const resolvedAssistantPlan = (["cheap", "standard", "pro"].includes(d.plan ?? "") ? d.plan! : "standard") as "cheap" | "standard" | "pro";
+        for (const [tk, entry] of Object.entries(assistantPriceBook) as [string, any][]) {
+          if (entry && typeof entry === "object") {
+            const price = entry[resolvedAssistantPlan] ?? entry.standard ?? 0;
+            if (price > 0) assistantPriceLookup[tk] = price;
+          }
+        }
+      }
+
+      const updatedItems: DevisItem[] = data.patch.items.map((item: any) => {
+        const aiTradeKey = item.tradeKey ? String(item.tradeKey).trim() : null;
+        const enforcedPrice = aiTradeKey && assistantPriceLookup[aiTradeKey] !== undefined
+          ? assistantPriceLookup[aiTradeKey]
+          : null;
+        return {
+          title: String(item.title ?? ""),
+          description: String(item.description ?? ""),
+          category: ["materials", "labor", "other"].includes(item.category) ? item.category : "other",
+          unit: String(item.unit ?? "unit"),
+          quantity: Number(item.quantity ?? 0),
+          unitPrice: enforcedPrice !== null ? enforcedPrice : (item.unitPrice != null ? Number(item.unitPrice) : null),
+          assumption: item.assumption ? String(item.assumption) : null,
+        };
+      });
 
       const { subtotal, vatAmount, total } = computeTotals(updatedItems, Number(d.vatRate), d.marginPct ?? 0);
 
