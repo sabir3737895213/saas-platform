@@ -30,6 +30,7 @@ type WAStatus = "CONNECTED" | "WAITING_FOR_SCAN" | "RECONNECTING" | "DISCONNECTE
 interface StatusResponse {
   status: WAStatus;
   phone: string | null;
+  simulated?: boolean;
 }
 
 interface QrResponse {
@@ -61,6 +62,8 @@ export default function WhatsApp() {
   const isConnected = status === "CONNECTED";
   const isScanning = status === "WAITING_FOR_SCAN";
   const isReconnecting = status === "RECONNECTING";
+  const isSimulated = statusData?.simulated === true;
+  const [simCountdown, setSimCountdown] = useState<number | null>(null);
 
   const { data: qrData } = useQuery<QrResponse>({
     queryKey: ["/api/tenant/whatsapp/qr"],
@@ -72,11 +75,19 @@ export default function WhatsApp() {
   useEffect(() => {
     if (isConnected && active) {
       toast({
-        title: "WhatsApp connected!",
-        description: `Phone: ${statusData?.phone ?? ""}`,
+        title: isSimulated ? "DEV simulation connected" : "WhatsApp connected!",
+        description: isSimulated ? "Simulated session — not a real WhatsApp connection." : `Phone: ${statusData?.phone ?? ""}`,
       });
+      setSimCountdown(null);
     }
   }, [isConnected]);
+
+  useEffect(() => {
+    if (!isSimulated || !isScanning) { setSimCountdown(null); return; }
+    setSimCountdown(20);
+    const id = setInterval(() => setSimCountdown((c) => (c !== null && c > 0 ? c - 1 : null)), 1000);
+    return () => clearInterval(id);
+  }, [isSimulated, isScanning]);
 
   const connectMutation = useMutation({
     mutationFn: async () => {
@@ -194,7 +205,7 @@ export default function WhatsApp() {
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
                   <p className="font-semibold" data-testid="text-wa-status">
                     {isConnected ? "Connected" : isScanning ? "Waiting for Scan" : isReconnecting ? "Connecting…" : "Disconnected"}
                   </p>
@@ -205,10 +216,24 @@ export default function WhatsApp() {
                   >
                     {isConnected ? "🟢 Online" : isScanning ? "🟡 Scanning" : isReconnecting ? "🔵 Connecting" : "🔴 Offline"}
                   </Badge>
+                  {isSimulated && (
+                    <Badge className="bg-amber-500 text-white text-[10px] font-bold tracking-wide" data-testid="badge-dev-sim">
+                      DEV SIM
+                    </Badge>
+                  )}
                 </div>
                 {isConnected && statusData?.phone ? (
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      Phone: <strong className="text-foreground" data-testid="text-wa-phone">{statusData.phone}</strong>
+                    </p>
+                    {isSimulated && (
+                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">Simulated session — not a real WhatsApp connection</p>
+                    )}
+                  </div>
+                ) : isScanning && isSimulated ? (
                   <p className="text-sm text-muted-foreground">
-                    Phone: <strong className="text-foreground" data-testid="text-wa-phone">{statusData.phone}</strong>
+                    Dev simulation active — auto-connects in <strong>{simCountdown ?? "…"}s</strong>
                   </p>
                 ) : isScanning ? (
                   <p className="text-sm text-muted-foreground">Open WhatsApp → Linked Devices → Link a Device</p>
@@ -223,23 +248,37 @@ export default function WhatsApp() {
             {/* QR Code panel — shown while waiting for scan */}
             {active && !isConnected && (
               <div className="flex flex-col items-center py-6 gap-4 border rounded-xl bg-muted/20">
+                {isSimulated && (
+                  <div className="w-full px-4">
+                    <div className="rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-center space-y-1" data-testid="banner-dev-sim">
+                      <p className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-widest">⚠ DEV SIMULATION</p>
+                      <p className="text-xs text-amber-700/80 dark:text-amber-400/80">Real WhatsApp QR is not available in this environment. A real server with a non-datacenter IP is required in production.</p>
+                    </div>
+                  </div>
+                )}
                 {qrData?.qrDataUrl ? (
                   <>
                     <p className="text-sm font-medium text-muted-foreground">
-                      Scan this QR code with WhatsApp on your phone
+                      {isSimulated ? "Simulated QR — for UI testing only" : "Scan this QR code with WhatsApp on your phone"}
                     </p>
                     <img
                       src={qrData.qrDataUrl}
                       alt="WhatsApp QR Code"
-                      className="w-48 h-48 rounded-lg border border-border bg-white p-2"
+                      className={`w-48 h-48 rounded-lg border bg-white p-2 ${isSimulated ? "border-amber-400 opacity-60" : "border-border"}`}
                       data-testid="img-wa-qr"
                     />
-                    <p className="text-xs text-muted-foreground">QR refreshes automatically</p>
+                    <p className="text-xs text-muted-foreground">
+                      {isSimulated
+                        ? `Simulated connection in ${simCountdown ?? "…"}s…`
+                        : "QR refreshes automatically"}
+                    </p>
                   </>
                 ) : (
                   <>
                     <Loader2 className="w-8 h-8 text-muted-foreground animate-spin" />
-                    <p className="text-sm text-muted-foreground">Generating QR code…</p>
+                    <p className="text-sm text-muted-foreground">
+                      {isSimulated ? "Starting dev simulator…" : "Generating QR code…"}
+                    </p>
                   </>
                 )}
               </div>
@@ -308,21 +347,48 @@ export default function WhatsApp() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">How It Works</CardTitle>
-          <CardDescription>Powered by Baileys — the WhatsApp Web API library</CardDescription>
+          <CardDescription>
+            {isSimulated
+              ? "Running in DEV simulation mode — real WhatsApp is unavailable here"
+              : "Powered by Baileys — the WhatsApp Web API library"}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {[
-            "Click 'Connect WhatsApp' to start a Baileys session and generate a real QR code",
-            "Open WhatsApp on your phone → Settings → Linked Devices → Link a Device",
-            "Scan the QR code — status updates to Connected automatically within seconds",
-            "Once connected, the AI bot auto-replies to incoming messages using your configured model",
-            "Token usage is tracked per message and deducted from your plan balance",
-          ].map((text, i) => (
-            <div key={i} className="flex items-start gap-3">
-              <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-muted-foreground">{text}</p>
-            </div>
-          ))}
+          {isSimulated ? (
+            <>
+              <div className="rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 space-y-2">
+                <p className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-widest">⚠ Dev Environment Limitations</p>
+                <p className="text-sm text-amber-700/80 dark:text-amber-400/80">Real WhatsApp connections are blocked in Replit's datacenter by WhatsApp's servers (HTTP 405). This is expected.</p>
+              </div>
+              {[
+                "In production, deploy on a VPS or cloud VM with a residential/non-datacenter IP",
+                "The simulator generates a placeholder QR and auto-connects after 20 seconds",
+                "The [DEV] phone number and session are fake — no real messages are sent or received",
+                "AI token billing and credit logic behave normally; only the WhatsApp transport is simulated",
+                "All other platform features (Devis, AI control, tenant management) work normally",
+              ].map((text, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <CheckCircle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                  <p className="text-sm text-muted-foreground">{text}</p>
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              {[
+                "Click 'Connect WhatsApp' to start a Baileys session and generate a real QR code",
+                "Open WhatsApp on your phone → Settings → Linked Devices → Link a Device",
+                "Scan the QR code — status updates to Connected automatically within seconds",
+                "Once connected, the AI bot auto-replies to incoming messages using your configured model",
+                "Token usage is tracked per message and deducted from your plan balance",
+              ].map((text, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
+                  <p className="text-sm text-muted-foreground">{text}</p>
+                </div>
+              ))}
+            </>
+          )}
         </CardContent>
       </Card>
 

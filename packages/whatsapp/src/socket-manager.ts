@@ -213,7 +213,7 @@ export class WhatsAppSocketManager extends EventEmitter {
         : simulatedRaw;
       this.state = { connected: false, qrCode: qrDataUrl, simulated: true };
       this.emit("qr", qrDataUrl);
-      await new Promise((r) => setTimeout(r, 8000));
+      await new Promise((r) => setTimeout(r, 20000));
       if (!this.simulating) return;
       rawQrCodes.delete(this.tenantId);
       this.state = { connected: true, phone: "[DEV] +1 (555) 234-5678", simulated: true };
