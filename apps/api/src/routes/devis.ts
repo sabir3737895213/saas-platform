@@ -582,6 +582,60 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
     section("Client Questions", d.clientQuestions as string[]);
     section("Exclusions", d.exclusions as string[]);
 
+    // ── Appendix — Work Stages ─────────────────────────────────────────────────
+    // Build deduplicated list of parent trades (tradeTypes may include sub-trades)
+    const tradeTypesArr: string[] = Array.isArray(d.tradeTypes) ? (d.tradeTypes as string[]) : [];
+    const seenStageKeys = new Set<string>();
+    const appendixTrades: { name: string; stages: any[] }[] = [];
+    for (const tradeKey of tradeTypesArr) {
+      const stageKey = (TRADE_BASE_RATES as any)[tradeKey]?.parentKey ?? tradeKey;
+      if (seenStageKeys.has(stageKey)) continue;
+      const stages = WORK_STAGES[stageKey] ?? [];
+      if (stages.length === 0) continue;
+      seenStageKeys.add(stageKey);
+      const displayName = stageKey.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
+      appendixTrades.push({ name: displayName, stages });
+    }
+    if (appendixTrades.length > 0) {
+      doc.addPage();
+      let stY = 50;
+      doc.rect(50, stY, 495, 20).fill("#0f172a");
+      doc.fontSize(11).font("Helvetica-Bold").fillColor("#ffffff");
+      doc.text("Appendix \u2014 Work Stages", 55, stY + 4);
+      stY += 26;
+      for (const { name, stages } of appendixTrades) {
+        doc.y = stY; ensureSpace(doc, 24); stY = doc.y;
+        doc.fontSize(10).font("Helvetica-Bold").fillColor("#0f172a");
+        doc.text(name, 50, stY);
+        stY += 14;
+        for (const stage of stages) {
+          doc.y = stY; ensureSpace(doc, 28); stY = doc.y;
+          doc.fontSize(9).font("Helvetica-Bold").fillColor("#334155").text(stage.title, 60, stY);
+          stY += 12;
+          const h = doc.heightOfString(stage.description, { width: 460 });
+          doc.y = stY; ensureSpace(doc, h + 4); stY = doc.y;
+          doc.fontSize(8).font("Helvetica").fillColor("#475569").text(stage.description, 68, stY, { width: 460 });
+          stY += h + 2;
+          if (stage.notes) {
+            const nh = doc.heightOfString(`Note: ${stage.notes}`, { width: 460 });
+            doc.y = stY; ensureSpace(doc, nh + 4); stY = doc.y;
+            doc.fontSize(8).font("Helvetica-Oblique").fillColor("#64748b").text(`Note: ${stage.notes}`, 68, stY, { width: 460 });
+            stY += nh + 2;
+          }
+          if (Array.isArray(stage.qualityChecks) && stage.qualityChecks.length > 0) {
+            doc.fontSize(8).font("Helvetica").fillColor("#0f766e");
+            for (const qc of stage.qualityChecks) {
+              doc.y = stY; ensureSpace(doc, 14); stY = doc.y;
+              doc.text(`\u2713 ${qc}`, 72, stY, { width: 458 });
+              stY += 10;
+            }
+          }
+          stY += 4;
+        }
+        stY += 8;
+      }
+    }
+
     drawPdfFooter(doc, company.companyName);
     doc.end();
   } catch (e: any) {
