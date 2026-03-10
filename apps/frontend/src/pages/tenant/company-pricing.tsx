@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from "@/components/ui/card";
-import { Tag, Save, RotateCcw, Info } from "lucide-react";
+import { Tag, Save, RotateCcw, Info, Search, X } from "lucide-react";
 
 interface Trade {
   key: string;
@@ -120,6 +120,23 @@ export default function CompanyPricingPage() {
 
   const isLoading = tradesLoading || pricingLoading;
 
+  const [search, setSearch] = useState("");
+  const searchQuery = search.trim().toLowerCase();
+
+  const subTradeCountByParent = allTrades.reduce<Record<string, number>>((acc, t) => {
+    if (t.parentKey) acc[t.parentKey] = (acc[t.parentKey] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  const filteredParentTrades = searchQuery
+    ? parentTrades.filter((t) =>
+        t.label.toLowerCase().includes(searchQuery) ||
+        t.key.toLowerCase().includes(searchQuery) ||
+        (t.description ?? "").toLowerCase().includes(searchQuery) ||
+        (t.group ?? "").toLowerCase().includes(searchQuery)
+      )
+    : parentTrades;
+
   return (
     <div className="max-w-4xl mx-auto space-y-6 p-6">
       <div className="flex items-center justify-between">
@@ -160,16 +177,42 @@ export default function CompanyPricingPage() {
         </CardContent>
       </Card>
 
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+        <Input
+          placeholder="Search trades… (e.g. plumbing, insulation, exterior)"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-9 pr-9"
+          data-testid="input-pricing-search"
+        />
+        {search && (
+          <button
+            onClick={() => setSearch("")}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            data-testid="button-pricing-search-clear"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
       {isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-24 w-full" />
           ))}
         </div>
+      ) : filteredParentTrades.length === 0 ? (
+        <div className="text-center py-10 text-muted-foreground" data-testid="text-no-trades-pricing">
+          <Search className="h-8 w-8 mx-auto mb-2 opacity-30" />
+          <p className="font-medium">No trades match "{search}"</p>
+          <p className="text-sm mt-1">Try a different keyword</p>
+        </div>
       ) : (
         <div className="space-y-4">
           {Object.entries(
-            parentTrades.reduce<Record<string, Trade[]>>((acc, t) => {
+            filteredParentTrades.reduce<Record<string, Trade[]>>((acc, t) => {
               const g = t.group ?? "other";
               if (!acc[g]) acc[g] = [];
               acc[g].push(t);
@@ -178,9 +221,14 @@ export default function CompanyPricingPage() {
           ).map(([group, trades]) => (
             <Card key={group}>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold uppercase tracking-wide text-muted-foreground capitalize">
-                  {group}
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm font-semibold uppercase tracking-wide text-muted-foreground capitalize">
+                    {group}
+                  </CardTitle>
+                  <Badge variant="secondary" className="text-xs">
+                    {trades.length} {trades.length === 1 ? "trade" : "trades"}
+                  </Badge>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 {trades.map((trade) => {
@@ -195,15 +243,22 @@ export default function CompanyPricingPage() {
                           onCheckedChange={() => toggleTrade(trade.key)}
                           data-testid={`checkbox-trade-${trade.key}`}
                         />
-                        <div className="flex-1">
+                        <div className="flex-1 min-w-0">
                           <Label htmlFor={`trade-${trade.key}`} className="text-sm font-medium cursor-pointer">
                             {trade.label}
                           </Label>
-                          <p className="text-xs text-muted-foreground">{trade.description}</p>
+                          <p className="text-xs text-muted-foreground line-clamp-1">{trade.description}</p>
                         </div>
-                        <Badge variant="outline" className="text-xs">
-                          {trade.unit}
-                        </Badge>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {(subTradeCountByParent[trade.key] ?? 0) > 0 && (
+                            <Badge variant="secondary" className="text-xs" data-testid={`badge-subtrades-${trade.key}`}>
+                              {subTradeCountByParent[trade.key]} sub-trades
+                            </Badge>
+                          )}
+                          <Badge variant="outline" className="text-xs">
+                            {trade.unit}
+                          </Badge>
+                        </div>
                       </div>
 
                       {isEnabled && (

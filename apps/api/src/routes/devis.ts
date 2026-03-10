@@ -40,6 +40,7 @@ STRICT RULES:
 7) UNITS: Use local common units — m2 for flooring/tiling/paint, unit for electrical points, hour for plumbing/carpentry.
 8) LANGUAGE: All text fields must be written in {LANGUAGE}.
 9) SAFETY: Professional, legal, ethical advice only.
+10) TITLES: Line item titles must be professional construction-standard: 3–8 words, starting with a work verb. Good examples: "Supply & Install Underfloor Heating Mat", "Apply Two-Coat Matte Finish", "Remove and Dispose Existing Screed", "Commission EV Charger & Test". Bad examples: "Underfloor heating", "Painting walls", "Electrical work".
 
 COUNTRY PRICE PROFILE:
 {COUNTRY_PRICE_PROFILE_JSON}
@@ -66,15 +67,15 @@ JSON SCHEMA TO OUTPUT (no additional keys):
   "pricingNotes": "string",
   "items": [
     {
-      "title": "string",
-      "description": "string",
+      "title": "string — 3–8 words, work verb first: Supply & Install | Apply | Remove | Commission | Fabricate | Fix | Lay | Hang",
+      "description": "string — 1–2 professional sentences: material spec + finish/standard + method. Min 10 words.",
       "category": "materials|labor|other",
       "trade": "string",
       "tradeKey": "string|null",
       "unit": "m2|m|hour|unit|day|m3",
       "quantity": number,
       "unitPrice": number|null,
-      "assumption": "string|null"
+      "assumption": "string|null — Only when quantity/scope/price is estimated or unconfirmed. Null if all data is confirmed."
     }
   ],
   "globalAssumptions": ["string"],
