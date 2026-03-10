@@ -28,7 +28,7 @@ interface ConvItem {
   customer: { name: string | null; phone: string };
   lastMessage?: { sender: string; content: string };
 }
-interface WhatsAppSession { connected?: boolean; phone?: string | null }
+interface WAStatusResponse { status: "CONNECTED" | "WAITING_FOR_SCAN" | "RECONNECTING" | "DISCONNECTED"; phone: string | null }
 interface DevisSettings { country: string; currency: string; vatRateDefault: number; defaultMarginPct: number }
 interface MetricsOverview {
   kpis: {
@@ -127,15 +127,15 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
 
   const { data: tenant }                               = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
-  const { data: session,  isLoading: sessionLoading }  = useQuery<WhatsAppSession | null>({ queryKey: ["/api/tenant/session"] });
+  const { data: session,  isLoading: sessionLoading }  = useQuery<WAStatusResponse | null>({ queryKey: ["/api/tenant/whatsapp/status"] });
   const { data: metrics,  isLoading: metricsLoading }  = useQuery<MetricsOverview>({ queryKey: ["/api/tenant/metrics/overview"] });
   const { data: convs,    isLoading: convsLoading }    = useQuery<ConvItem[]>({ queryKey: ["/api/tenant/conversations"] });
   const { data: devisSettings, isLoading: devisLoading } = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
 
   const plan        = tenant?.plan ?? "PRO";
   const kpis        = metrics?.kpis;
-  const isConnected = (session as any)?.connected === true;
-  const waPhone     = (session as any)?.phone ?? null;
+  const isConnected = session?.status === "CONNECTED";
+  const waPhone     = session?.phone ?? null;
   const tokenPct    = kpis?.tokenLimitPct ?? 0;
 
   const activityData = useMemo(() => {

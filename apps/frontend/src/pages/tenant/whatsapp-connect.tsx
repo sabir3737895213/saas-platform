@@ -44,6 +44,13 @@ export default function WhatsApp() {
   const { t } = useTranslation();
   const [active, setActive] = useState(false);
 
+  useEffect(() => {
+    apiRequest("GET", "/api/tenant/whatsapp/status")
+      .then((r) => r.json())
+      .then((data: StatusResponse) => { if (data.status !== "DISCONNECTED") setActive(true); })
+      .catch(() => {});
+  }, []);
+
   const { data: statusData, isLoading: statusLoading } = useQuery<StatusResponse>({
     queryKey: ["/api/tenant/whatsapp/status"],
     refetchInterval: 2000,
