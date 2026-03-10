@@ -1,0 +1,77 @@
+Do a FULL SERVICE AUDIT for the Customers module only.
+No edits yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Audit first, no code changes yet
+- Show exact file paths + line numbers
+- Do NOT refactor anything
+- Do NOT change casing of existing filenames
+- Preserve all existing SaaS flows
+- Focus only on the Customers service in this pass
+
+GOAL:
+We are doing a service-by-service product hardening pass.
+Now audit the Customers service and tell us:
+
+1) what exists
+2) what works
+3) what is missing
+4) what is weak or fragile
+5) what should be improved
+6) what should NOT be changed
+
+AUDIT THE CUSTOMERS SERVICE ACROSS:
+- sidebar route/page
+- customer list UI
+- customer detail/edit flow if any
+- data fetching
+- backend routes/services
+- DB schema/storage methods
+- linkage with Conversations / WhatsApp / leads
+- tenant isolation
+- empty states
+- status/loading/error states
+- search/filter UX
+- whether customers are actually populated from real system activity
+- whether duplicate customers can be created accidentally
+- whether phone numbers/emails are normalized or not
+
+PLEASE INSPECT:
+- all frontend files related to customers/contacts
+- all backend routes/services used by customers
+- DB schema + storage methods for customers/contacts
+- any linkage from WhatsApp / Conversations / inbound persistence
+- any create/update/delete flows
+- any dead code or unused components
+- any admin visibility if it exists
+
+SEARCH FOR:
+- customer
+- customers
+- contact
+- contacts
+- lead
+- leads
+- getCustomers
+- createCustomer
+- updateCustomer
+- phone
+- email
+- normalize
+- whatsapp
+- conversation
+
+OUTPUT FORMAT:
+1) Customers architecture summary
+2) Exact file paths + line numbers
+3) What is already solid
+4) Bugs / weak spots / UX gaps
+5) Missing linkage or missing persistence
+6) Smallest safe improvements (max 5)
+7) Recommended implementation order
+8) Do NOT implement yet
+Wait for approval
