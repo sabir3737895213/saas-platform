@@ -11,6 +11,7 @@ export interface WAConnectionState {
   qrCode?: string;
   phone?: string;
   error?: string;
+  simulated?: boolean;
 }
 
 export declare interface WhatsAppSocketManager {
@@ -23,12 +24,15 @@ export declare interface WhatsAppSocketManager {
 /** Raw QR strings keyed by tenantId — used by /whatsapp/qr endpoint */
 export const rawQrCodes = new Map<string, string>();
 
+const IS_DEV = process.env.NODE_ENV !== "production";
+
 export class WhatsAppSocketManager extends EventEmitter {
   private tenantId: string;
   private state: WAConnectionState = { connected: false };
   private socket: any = null;
   private connecting = false;
   private reconnectScheduled = false;
+  private simulating = false;
 
   constructor(tenantId: string) {
     super();
@@ -44,19 +48,19 @@ export class WhatsAppSocketManager extends EventEmitter {
   }
 
   isConnecting(): boolean {
-    return this.connecting || this.reconnectScheduled;
+    return this.connecting || this.reconnectScheduled || this.simulating;
   }
 
   getStatus(): "CONNECTED" | "WAITING_FOR_SCAN" | "RECONNECTING" | "DISCONNECTED" {
     if (this.state.connected) return "CONNECTED";
     if (rawQrCodes.has(this.tenantId) || this.state.qrCode) return "WAITING_FOR_SCAN";
-    if (this.connecting || this.reconnectScheduled) return "RECONNECTING";
+    if (this.connecting || this.reconnectScheduled || this.simulating) return "RECONNECTING";
     return "DISCONNECTED";
   }
 
   async connect(): Promise<void> {
-    if (this.socket || this.connecting) {
-      console.log(`[WhatsApp] Tenant ${this.tenantId} — socket already active, skipping re-connect`);
+    if (this.socket || this.connecting || this.simulating) {
+      console.log(`[WhatsApp] Tenant ${this.tenantId} — socket already active or simulating, skipping re-connect`);
       return;
     }
 
@@ -66,8 +70,8 @@ export class WhatsAppSocketManager extends EventEmitter {
       const baileys = await import("@whiskeysockets/baileys").catch(() => null);
       if (!baileys) {
         console.warn("[WhatsApp] @whiskeysockets/baileys not available — using simulator");
-        await this._simulateConnect();
         this.connecting = false;
+        await this._simulateConnect();
         return;
       }
 
@@ -106,13 +110,35 @@ export class WhatsAppSocketManager extends EventEmitter {
           this.connecting = false;
           const closeError = lastDisconnect?.error as any;
           const statusCode = closeError?.output?.statusCode;
-          const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+          const isAtnRejection = closeError?.data?.location === "atn";
+          const shouldReconnect = statusCode !== DisconnectReason.loggedOut && !isAtnRejection;
+
           console.log(
-            `[WhatsApp] Tenant ${this.tenantId} — connection closed. code=${statusCode ?? "?"} err=${closeError?.message ?? closeError ?? "unknown"} reconnect=${shouldReconnect}`
+            `[WhatsApp] Tenant ${this.tenantId} — connection closed. code=${statusCode ?? "?"} err=${closeError?.message ?? "unknown"} atn=${isAtnRejection} reconnect=${shouldReconnect}`
           );
+
           this.state = { connected: false };
           this.socket = null;
           this.emit("disconnected");
+
+          if (isAtnRejection) {
+            if (IS_DEV) {
+              console.warn(
+                `[WhatsApp] Tenant ${this.tenantId} — atn/405: WhatsApp rejected this IP (datacenter). DEV mode: starting simulator.`
+              );
+              this._simulateConnect().catch(() => {});
+            } else {
+              console.error(
+                `[WhatsApp] Tenant ${this.tenantId} — atn/405: WhatsApp rejected this IP in PRODUCTION. Use a non-datacenter IP.`
+              );
+              this.state = {
+                connected: false,
+                error: "WhatsApp auth rejected (atn/405). Ensure your server uses a non-datacenter IP.",
+              };
+            }
+            return;
+          }
+
           if (shouldReconnect) {
             this.reconnectScheduled = true;
             console.log(`[WhatsApp] Tenant ${this.tenantId} — reconnecting in 5s...`);
@@ -154,6 +180,7 @@ export class WhatsAppSocketManager extends EventEmitter {
   async disconnect(): Promise<void> {
     rawQrCodes.delete(this.tenantId);
     this.connecting = false;
+    this.simulating = false;
     if (this.socket) {
       await this.socket.logout().catch(() => {});
       this.socket = null;
@@ -176,14 +203,24 @@ export class WhatsAppSocketManager extends EventEmitter {
   }
 
   private async _simulateConnect(): Promise<void> {
-    const simulatedRaw = "SIMULATED_QR_STRING_" + this.tenantId;
-    rawQrCodes.set(this.tenantId, simulatedRaw);
-    this.state = { connected: false, qrCode: "SIMULATED_QR" };
-    this.emit("qr", "SIMULATED_QR");
-    await new Promise((r) => setTimeout(r, 6000));
-    rawQrCodes.delete(this.tenantId);
-    this.state = { connected: true, phone: "+1 (555) 234-5678" };
-    this.emit("connected", "+1 (555) 234-5678");
+    this.simulating = true;
+    try {
+      const simulatedRaw = "WhatsDash-DEV-SIM-" + this.tenantId;
+      rawQrCodes.set(this.tenantId, simulatedRaw);
+      const qrcodeLib = await import("qrcode").catch(() => null);
+      const qrDataUrl = qrcodeLib
+        ? await (qrcodeLib as any).default.toDataURL(simulatedRaw)
+        : simulatedRaw;
+      this.state = { connected: false, qrCode: qrDataUrl, simulated: true };
+      this.emit("qr", qrDataUrl);
+      await new Promise((r) => setTimeout(r, 8000));
+      if (!this.simulating) return;
+      rawQrCodes.delete(this.tenantId);
+      this.state = { connected: true, phone: "[DEV] +1 (555) 234-5678", simulated: true };
+      this.emit("connected", "[DEV] +1 (555) 234-5678");
+    } finally {
+      this.simulating = false;
+    }
   }
 }
 

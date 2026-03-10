@@ -143,7 +143,8 @@ router.get("/whatsapp/status", (req: AuthRequest, res: Response) => {
   const tenantId = req.tenant!.id;
   try {
     const manager = getSocketManager(tenantId);
-    res.json({ status: manager.getStatus(), phone: manager.connectionState.phone ?? null });
+    const state = manager.connectionState;
+    res.json({ status: manager.getStatus(), phone: state.phone ?? null, simulated: state.simulated ?? false });
   } catch {
     res.json({ status: "DISCONNECTED", phone: null });
   }
