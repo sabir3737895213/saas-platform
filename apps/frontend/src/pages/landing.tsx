@@ -2,6 +2,7 @@ import { Navigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/store/auth";
 import { useLanguage, SUPPORTED_LOCALES } from "@/hooks/useLanguage";
+import { LocaleFlag } from "@/components/locale-flag";
 import heroImage from "@assets/premium-cinematic-3d-render-on-a-dark-minimal-back_1772858844478.png";
 import {
   Zap,
@@ -84,9 +85,9 @@ export default function Landing() {
                 >
                   <Globe className="w-4 h-4" />
                   <span className="hidden sm:inline">
-                    {currentLocaleData?.flag} {currentLocaleData?.label}
+                    <LocaleFlag locale={currentLocale} /> {currentLocaleData?.label}
                   </span>
-                  <span className="sm:hidden">{currentLocaleData?.flag}</span>
+                  <span className="sm:hidden"><LocaleFlag locale={currentLocale} /></span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -102,7 +103,7 @@ export default function Landing() {
                     }`}
                     data-testid={`option-lang-${loc.locale}`}
                   >
-                    <span className="me-2">{loc.flag}</span>
+                    <LocaleFlag locale={loc.locale} className="me-2" />
                     {loc.label}
                   </DropdownMenuItem>
                 ))}

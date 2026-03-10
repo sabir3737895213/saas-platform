@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useEffect } from "react";
-import { Globe, LogOut, User, ChevronDown, Bell, Zap, Building2, CreditCard, AlertTriangle, Check } from "lucide-react";
+import { LogOut, User, ChevronDown, Bell, Zap, Building2, CreditCard, AlertTriangle, Check } from "lucide-react";
+import { LocaleFlag } from "@/components/locale-flag";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
@@ -147,8 +148,8 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
             className="gap-1.5 h-8 px-2 text-muted-foreground hover:text-foreground transition-colors duration-200"
             data-testid="button-language-switcher"
           >
-            <Globe className="w-4 h-4" />
-            <span className="text-sm hidden lg:inline">{currentLocaleInfo.flag} {currentLocaleInfo.label}</span>
+            <LocaleFlag locale={currentLocale} />
+            <span className="text-sm hidden lg:inline">{currentLocaleInfo.label}</span>
             <ChevronDown className="w-3 h-3 opacity-60" />
           </Button>
         </DropdownMenuTrigger>
@@ -164,7 +165,7 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
               className="gap-2 cursor-pointer"
               data-testid={`lang-option-${loc.locale}`}
             >
-              <span className="text-base leading-none w-5 text-center">{loc.flag}</span>
+              <LocaleFlag locale={loc.locale} />
               <span className="flex-1 text-sm">{loc.label}</span>
               {currentLocale === loc.locale && (
                 <Check className="w-3.5 h-3.5 text-primary ms-auto flex-shrink-0" />
