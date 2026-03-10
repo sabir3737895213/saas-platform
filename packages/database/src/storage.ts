@@ -243,7 +243,7 @@ export class DrizzleStorage implements IStorage {
 
   // ── Customers ──────────────────────────────────────────────────────────────
   async getCustomers(tenantId: string) {
-    return db.select().from(customers).where(eq(customers.tenantId, tenantId)) as Promise<Customer[]>;
+    return db.select().from(customers).where(eq(customers.tenantId, tenantId)).orderBy(desc(customers.createdAt)) as Promise<Customer[]>;
   }
 
   async getCustomer(id: string) {

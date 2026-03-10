@@ -2,6 +2,7 @@ import { Router, type Response } from "express";
 import axios from "axios";
 import { z } from "zod";
 import { storage } from "@whatsdash/database";
+import { insertCustomerSchema } from "@shared/schema";
 import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGateway.js";
 import { getRemainingTokens } from "../services/limits.js";
 import { PLAN_LIMITS } from "../config/limits.js";
@@ -90,16 +91,29 @@ router.get("/customers", async (req: AuthRequest, res: Response) => {
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 router.post("/customers", async (req: AuthRequest, res: Response) => {
-  try { res.json(await storage.createCustomer({ ...req.body, tenantId: req.tenant!.id })); }
-  catch (e: any) { res.status(400).json({ error: e.message }); }
+  try {
+    const parsed = insertCustomerSchema.omit({ tenantId: true }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+    res.json(await storage.createCustomer({ ...parsed.data, tenantId: req.tenant!.id }));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 router.patch("/customers/:id", async (req: AuthRequest, res: Response) => {
-  try { res.json(await storage.updateCustomer(req.params.id, req.body)); }
-  catch (e: any) { res.status(400).json({ error: e.message }); }
+  try {
+    const customer = await storage.getCustomer(req.params.id);
+    if (!customer || customer.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Customer not found" });
+    const { tenantId: _, ...body } = req.body;
+    const parsed = insertCustomerSchema.omit({ tenantId: true }).partial().safeParse(body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+    res.json(await storage.updateCustomer(req.params.id, parsed.data));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 router.delete("/customers/:id", async (req: AuthRequest, res: Response) => {
-  try { await storage.deleteCustomer(req.params.id); res.json({ success: true }); }
-  catch (e: any) { res.status(500).json({ error: e.message }); }
+  try {
+    const customer = await storage.getCustomer(req.params.id);
+    if (!customer || customer.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Customer not found" });
+    await storage.deleteCustomer(req.params.id);
+    res.json({ success: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 // ── Conversations ──────────────────────────────────────────────────────────────

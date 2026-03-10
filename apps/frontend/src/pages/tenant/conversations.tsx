@@ -40,6 +40,7 @@ export default function Conversations() {
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const urlId = searchParams.get("id");
+  const urlCustomerId = searchParams.get("customerId");
 
   const [selectedId, setSelectedId] = useState<string | null>(urlId);
   const [search, setSearch] = useState("");
@@ -68,6 +69,12 @@ export default function Conversations() {
   useEffect(() => {
     if (urlId) setSelectedId(urlId);
   }, [urlId]);
+
+  useEffect(() => {
+    if (!urlCustomerId || !conversations) return;
+    const conv = conversations.find(c => c.customerId === urlCustomerId);
+    if (conv) setSelectedId(conv.id);
+  }, [urlCustomerId, conversations]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
