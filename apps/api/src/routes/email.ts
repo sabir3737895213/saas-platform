@@ -130,7 +130,7 @@ router.post("/campaigns/:id/send", async (req: Request, res: Response) => {
     return res.status(400).json({ error: `Campaign already ${campaign.status.toLowerCase()}` });
   }
 
-  const plan = tenant.plan ?? "FREE";
+  const plan = tenant.plan ?? "PRO";
   const monthlyLimit = EMAIL_LIMITS[plan] ?? 0;
   if (monthlyLimit === 0) {
     return res.status(403).json({ error: "Email marketing requires PRO or BUSINESS plan" });
@@ -258,7 +258,7 @@ router.post("/test-send", async (req: Request, res: Response) => {
 router.get("/stats", async (req: Request, res: Response) => {
   const tenantId = (req as any).tenant.id;
   const tenant = (req as any).tenant;
-  const plan = tenant.plan ?? "FREE";
+  const plan = tenant.plan ?? "PRO";
   const monthlyLimit = EMAIL_LIMITS[plan] ?? 0;
   const stats = await storage.getEmailStats(tenantId);
   res.json({ ...stats, monthlyLimit, plan });

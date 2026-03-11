@@ -4,7 +4,7 @@ export const insertTenantSchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
   passwordHash: z.string(),
-  plan: z.enum(["FREE", "PRO", "BUSINESS"]).optional().default("FREE"),
+  plan: z.enum(["FREE", "PRO", "BUSINESS"]).optional().default("PRO"),
   status: z.enum(["ACTIVE", "SUSPENDED"]).optional().default("ACTIVE"),
   paymentVerified: z.boolean().optional().default(false),
   tokensUsed: z.number().optional().default(0),

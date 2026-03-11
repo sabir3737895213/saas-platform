@@ -1,7 +1,7 @@
 import { PLAN_LIMITS } from "../config/limits.js";
 
 export const getRemainingTokens = (tenant: { plan?: string | null; tokensUsed?: number | null }): number => {
-  const limit = PLAN_LIMITS[tenant.plan ?? "FREE"] ?? PLAN_LIMITS.FREE;
+  const limit = PLAN_LIMITS[tenant.plan ?? "PRO"] ?? PLAN_LIMITS.PRO;
   return limit - Number(tenant.tokensUsed ?? 0);
 };
 

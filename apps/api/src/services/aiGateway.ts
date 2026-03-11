@@ -19,7 +19,7 @@ export async function callOpenRouterForTenant(params: {
 }> {
   const { tenant, messages, purpose } = params;
 
-  const planLimit = PLAN_LIMITS[tenant.plan ?? "FREE"] ?? PLAN_LIMITS.FREE;
+  const planLimit = PLAN_LIMITS[tenant.plan ?? "PRO"] ?? PLAN_LIMITS.PRO;
   const effectiveThreshold = Math.max(1, Math.min(MIN_TOKENS_THRESHOLD, Math.floor(planLimit * 0.05)));
   assertHasCredits(tenant, effectiveThreshold);
 

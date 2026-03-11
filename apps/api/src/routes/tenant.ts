@@ -494,9 +494,8 @@ router.get("/metrics/overview", async (req: AuthRequest, res: Response) => {
       storage.getAdminSettings(),
     ]);
 
-    const plan = req.tenant!.plan ?? "FREE";
-    const LIMITS: Record<string, number> = { FREE: 100_000, PRO: 10_000_000, BUSINESS: 100_000_000 };
-    const planLimit      = LIMITS[plan] ?? LIMITS.FREE;
+    const plan = req.tenant!.plan ?? "PRO";
+    const planLimit      = PLAN_LIMITS[plan] ?? PLAN_LIMITS.PRO;
     const tokensUsed     = stats.tokensUsed;
     const tokensRemaining = Math.max(0, planLimit - tokensUsed);
     const tokenLimitPct  = planLimit > 0 ? Math.min(Math.round((tokensUsed / planLimit) * 100), 100) : 0;
@@ -562,9 +561,9 @@ router.get("/billing/usage-summary", async (req: AuthRequest, res: Response) => 
   try {
     const tenant = req.tenant!;
     const adminSettings = await storage.getAdminSettings();
-    const plan = tenant.plan ?? "FREE";
+    const plan = tenant.plan ?? "PRO";
     const tokensUsed = tenant.tokensUsed ?? 0;
-    const planLimit = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS] ?? PLAN_LIMITS.FREE;
+    const planLimit = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS] ?? PLAN_LIMITS.PRO;
     const remainingTokens = Math.max(0, planLimit - tokensUsed);
 
     const sellPricePer1M = parseFloat(adminSettings?.sellTokenPricePer1M ?? "0.75");

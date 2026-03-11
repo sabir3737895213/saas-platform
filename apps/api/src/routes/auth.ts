@@ -33,7 +33,7 @@ router.post("/register", async (req: Request, res: Response) => {
       name: body.name,
       email: body.email,
       passwordHash,
-      plan: "FREE",
+      plan: "PRO",
       status: "ACTIVE",
       paymentVerified: false,
       tokensUsed: 0,
