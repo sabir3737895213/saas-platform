@@ -6,7 +6,7 @@ import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import { storage } from "@whatsdash/database";
-import { insertCustomerSchema, insertProductSchema, insertOrderSchema } from "@shared/schema";
+import { insertCustomerSchema, insertProductSchema, insertOrderSchema, insertCampaignSchema } from "@shared/schema";
 
 import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGateway.js";
 import { getRemainingTokens } from "../services/limits.js";
@@ -329,33 +329,51 @@ router.get("/campaigns", async (req: AuthRequest, res: Response) => {
   try { res.json(await storage.getCampaigns(req.tenant!.id)); }
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
+
 router.post("/campaigns", async (req: AuthRequest, res: Response) => {
-  try { res.json(await storage.createCampaign({ ...req.body, tenantId: req.tenant!.id, status: "PENDING" })); }
-  catch (e: any) { res.status(400).json({ error: e.message }); }
-});
-router.patch("/campaigns/:id", async (req: AuthRequest, res: Response) => {
-  try { res.json(await storage.updateCampaign(req.params.id, req.body)); }
-  catch (e: any) { res.status(400).json({ error: e.message }); }
-});
-router.delete("/campaigns/:id", async (req: AuthRequest, res: Response) => {
-  try { await storage.deleteCampaign(req.params.id); res.json({ success: true }); }
-  catch (e: any) { res.status(500).json({ error: e.message }); }
+  try {
+    const parsed = insertCampaignSchema.omit({ tenantId: true, status: true }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+    res.status(201).json(await storage.createCampaign({ ...parsed.data, tenantId: req.tenant!.id, status: "PENDING" }));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 
-// POST /campaigns/:id/run — accepts optional { message } in body for broadcast text
+router.patch("/campaigns/:id", async (req: AuthRequest, res: Response) => {
+  try {
+    const camp = await storage.getCampaign(req.params.id);
+    if (!camp || camp.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Campaign not found" });
+    const parsed = insertCampaignSchema.omit({ tenantId: true }).partial().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+    res.json(await storage.updateCampaign(req.params.id, parsed.data));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
+});
+
+router.delete("/campaigns/:id", async (req: AuthRequest, res: Response) => {
+  try {
+    const camp = await storage.getCampaign(req.params.id);
+    if (!camp || camp.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Campaign not found" });
+    await storage.deleteCampaign(req.params.id);
+    res.json({ success: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// POST /campaigns/:id/run — uses stored camp.message as broadcast text
 router.post("/campaigns/:id/run", async (req: AuthRequest, res: Response) => {
   try {
     const tenantId = req.tenant!.id;
     const camp = await storage.getCampaign(req.params.id);
-    if (!camp) return res.status(404).json({ error: "Campaign not found" });
+    if (!camp || camp.tenantId !== tenantId) return res.status(404).json({ error: "Campaign not found" });
+    if (!camp.message) return res.status(400).json({ error: "Campaign has no message to send" });
 
     const customers = await storage.getCustomers(tenantId);
-    const updated = await storage.updateCampaign(req.params.id, { status: "RUNNING", tasks: customers.length });
+    if (customers.length === 0) return res.status(400).json({ error: "No customers to send to" });
+
+    const updated = await storage.updateCampaign(req.params.id, { status: "RUNNING", tasks: customers.length, completed: 0 });
 
     await enqueueCampaign({
       campaignId: camp.id,
       tenantId,
-      message: req.body?.message ?? `Campaign: ${camp.name}`,
+      message: camp.message,
       customerIds: customers.map((c) => c.id),
     });
 

@@ -112,6 +112,8 @@ export async function runCampaignInProcess(job: CampaignJob): Promise<void> {
 
   await storage.updateCampaign(campaignId, { status: "RUNNING", tasks: customerIds.length, completed: 0 });
 
+  let successCount = 0;
+
   for (const customerId of customerIds) {
     const customer = await storage.getCustomer(customerId);
     if (!customer) continue;
@@ -123,8 +125,16 @@ export async function runCampaignInProcess(job: CampaignJob): Promise<void> {
         messageText: message,
         campaignId,
       });
+      successCount++;
     } catch (err: any) {
       console.warn(`[Campaign] Failed for ${customer.phone}:`, err.message);
     }
+  }
+
+  // If every send attempt failed, mark campaign FAILED
+  const resolvedCustomers = customerIds.length;
+  if (resolvedCustomers > 0 && successCount === 0) {
+    await storage.updateCampaign(campaignId, { status: "FAILED" });
+    console.error(`[Campaign] All ${resolvedCustomers} sends failed — campaign ${campaignId} marked FAILED`);
   }
 }

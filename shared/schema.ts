@@ -97,9 +97,11 @@ export const campaigns = pgTable("campaigns", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
-  status: text("status").notNull().default("PENDING"), // PENDING, RUNNING, COMPLETED
+  message: text("message"),
+  status: text("status").notNull().default("PENDING"), // PENDING, RUNNING, COMPLETED, FAILED
   tasks: integer("tasks").default(0),
   completed: integer("completed").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const adminSettings = pgTable("admin_settings", {
@@ -147,7 +149,7 @@ export const insertCustomerSchema = createInsertSchema(customers).omit({ id: tru
 export const insertOrderSchema = createInsertSchema(orders).omit({ id: true, createdAt: true });
 export const insertConversationSchema = createInsertSchema(conversations).omit({ id: true, createdAt: true });
 export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true });
-export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true });
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, createdAt: true });
 
 // ── Inferred types ─────────────────────────────────────────────────────────────
 export type Admin = typeof admins.$inferSelect;

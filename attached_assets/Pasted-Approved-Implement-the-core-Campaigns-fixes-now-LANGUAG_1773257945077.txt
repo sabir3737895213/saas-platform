@@ -1,0 +1,68 @@
+Approved. Implement the core Campaigns fixes now.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve current SaaS flows
+- Do NOT touch the separate Email Campaigns system
+- Do NOT touch anti-ban jitter logic
+- Do NOT touch BullMQ/in-process fallback architecture
+- Do NOT broaden scope into audience segmentation or product targeting
+
+IMPLEMENT THESE 4 FIX GROUPS:
+
+T001 — Schema + startup migration
+1) Add `message` TEXT column to campaigns table
+2) Add `createdAt` TIMESTAMP DEFAULT NOW() to campaigns table
+3) Add safe startup migration / portable schema sync for both columns
+
+T002 — Backend hardening
+4) Add ownership guards to:
+   - PATCH /campaigns/:id
+   - DELETE /campaigns/:id
+   - POST /campaigns/:id/run
+5) Add Zod validation on POST /campaigns using the existing schema pattern
+6) Add Zod validation on PATCH if needed in the smallest safe way
+
+T003 — Real message usage
+7) Fix /campaigns/:id/run so it uses the stored `camp.message`
+8) Remove the broken fallback behavior that sends only the campaign name unless absolutely required as a last-resort fallback
+
+T004 — FAILED state correctness
+9) Update the worker so FAILED status becomes reachable in a real, safe way
+10) If all sends fail, campaign status should become FAILED
+11) Keep current conversation persistence and anti-ban delay behavior untouched
+
+DO NOT IMPLEMENT NOW:
+- audience segmentation
+- product linkage
+- pause/cancel
+- stop/resume
+- frontend redesign
+- email campaigns changes
+
+BEFORE EDITING:
+Show exact files to change and confirm:
+- Email campaigns are untouched
+- anti-ban jitter is untouched
+- BullMQ/fallback architecture is untouched
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - campaign message persists
+   - createdAt exists and frontend no longer breaks
+   - ownership guards work
+   - run uses stored message
+   - FAILED status can occur when all sends fail

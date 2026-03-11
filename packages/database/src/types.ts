@@ -64,9 +64,11 @@ export interface Campaign {
   id: string;
   tenantId: string;
   name: string;
+  message: string | null;
   status: string;
   tasks: number | null;
   completed: number | null;
+  createdAt: Date;
 }
 
 export interface Admin {
