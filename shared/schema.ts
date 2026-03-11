@@ -19,7 +19,7 @@ export const tenants = pgTable("tenants", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
-  plan: planEnum("plan").default("FREE"),
+  plan: planEnum("plan").default("PRO"),
   status: statusEnum("status").default("ACTIVE"),
   paymentVerified: boolean("payment_verified").notNull().default(false),
   tokensUsed: integer("tokens_used").default(0),

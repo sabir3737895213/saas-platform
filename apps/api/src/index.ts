@@ -117,6 +117,7 @@ async function runStartupMigrations() {
     await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT NOW()`);
     await db.execute(sql`ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS message TEXT`);
     await db.execute(sql`ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS created_at TIMESTAMP NOT NULL DEFAULT NOW()`);
+    await db.execute(sql`ALTER TABLE tenants ALTER COLUMN plan SET DEFAULT 'PRO'::plan`);
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS orders (
         id          VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
