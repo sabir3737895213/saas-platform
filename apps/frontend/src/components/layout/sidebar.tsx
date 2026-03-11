@@ -11,7 +11,7 @@ import {
   CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
   Mail, HardHat, Hammer, Search, Download, Building, Tag,
   ShoppingCart, Plug, AppWindow,
-  MessageSquare, Users, Package, GitBranch, FileText,
+  MessageSquare, Users, Package, GitBranch, FileText, SlidersHorizontal,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -56,11 +56,12 @@ const NAV_GROUPS = [
   {
     labelKey: "sidebar.settingsGroup",
     items: [
-      { key: "billing",          url: "/billing",           icon: CreditCard, labelKey: "nav.billing" },
-      { key: "settings",         url: "/settings",          icon: Settings,   labelKey: "nav.settings" },
-      { key: "company-profile",  url: "/company-profile",   icon: Building,   labelKey: "nav.companyProfile" },
-      { key: "company-pricing",  url: "/company-pricing",   icon: Tag,        labelKey: "nav.companyPricing", label: "Pricing Plans" },
-      { key: "integrations",     url: "/integrations",      icon: Plug,       labelKey: "nav.integrations",  label: "Integrations" },
+      { key: "billing",          url: "/billing",           icon: CreditCard,        labelKey: "nav.billing" },
+      { key: "settings",         url: "/settings",          icon: Settings,          labelKey: "nav.settings" },
+      { key: "company-profile",  url: "/company-profile",   icon: Building,          labelKey: "nav.companyProfile" },
+      { key: "company-pricing",  url: "/company-pricing",   icon: Tag,               labelKey: "nav.companyPricing",  label: "Pricing Plans" },
+      { key: "devis-settings",   url: "/devis-settings",    icon: SlidersHorizontal, labelKey: "nav.devisSettings",   label: "Devis Config" },
+      { key: "integrations",     url: "/integrations",      icon: Plug,              labelKey: "nav.integrations",    label: "Integrations" },
     ],
   },
 ] as const;

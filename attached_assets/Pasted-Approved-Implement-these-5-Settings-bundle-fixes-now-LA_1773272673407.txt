@@ -1,0 +1,67 @@
+Approved. Implement these 5 Settings bundle fixes now.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve all existing SaaS flows
+- Do NOT add new backend routes
+- Do NOT change DB schema
+- Focus only on the 5 small fixes identified in the audit
+
+IMPLEMENT NOW:
+
+1) Fix Settings save
+- In settings.tsx, change the account update request from PUT to PATCH
+- This must match the existing backend route
+
+2) Fix misleading success toast
+- In settings.tsx, change the success description text
+- Do NOT use "business profile" wording for tenant name/email save
+- Use honest wording like "Account settings saved."
+
+3) Neutralize the dead Delete Account button
+- Keep the button visible if desired
+- But disable it and add an honest tooltip/helper text like:
+  "Contact support to delete your account"
+- Do NOT leave a dead clickable button
+
+4) Add Devis Settings to the sidebar Settings group
+- Route already exists
+- Add a clear sidebar item for it
+- Keep naming honest and understandable (for example "Devis Config" if appropriate)
+
+5) Clarify Company Profile subtitle
+- Make it explicitly clear this page stores legal/company details for PDF/devis output
+- Also make clear it is separate from the AI Agent identity/business profile
+
+DO NOT IMPLEMENT NOW:
+- plan cards redesign
+- billing pricing consistency overhaul
+- messages vs tokens wording overhaul
+- backend/schema changes
+
+BEFORE EDITING:
+Show exact files to change and confirm:
+- backend is untouched
+- DB schema is untouched
+- scope is limited to these 5 UI/config fixes
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - settings save now works
+   - toast wording is correct
+   - delete account button is no longer misleading
+   - devis settings is reachable from sidebar
+   - company profile wording is clearer

@@ -38,12 +38,12 @@ export default function Settings() {
 
   const saveMutation = useMutation({
     mutationFn: async (data: SettingsForm) => {
-      const res = await apiRequest("PUT", "/api/tenant", data);
+      const res = await apiRequest("PATCH", "/api/tenant", data);
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tenant"] });
-      toast({ title: "Settings saved", description: "Your business profile has been updated." });
+      toast({ title: "Settings saved", description: "Account settings updated." });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -141,9 +141,9 @@ export default function Settings() {
           <div className="flex items-center justify-between py-3">
             <div>
               <p className="text-sm font-medium text-destructive">Danger Zone</p>
-              <p className="text-xs text-muted-foreground">Permanently delete your account</p>
+              <p className="text-xs text-muted-foreground">To permanently delete your account, contact support.</p>
             </div>
-            <Button variant="outline" size="sm" className="border-destructive/40 text-destructive hover:bg-destructive/10">
+            <Button variant="outline" size="sm" className="border-destructive/40 text-destructive hover:bg-destructive/10" disabled>
               Delete Account
             </Button>
           </div>

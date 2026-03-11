@@ -69,7 +69,7 @@ export default function CompanyProfile() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Company Profile</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          This information appears in the header of every PDF (devis and quotes).
+          Legal company details printed on every PDF (devis and quotes). This is separate from your AI Agent identity configured in the AI Agent page.
         </p>
       </div>
 
@@ -79,7 +79,7 @@ export default function CompanyProfile() {
             <Building2 className="w-4 h-4 text-primary" /> Company Details
           </CardTitle>
           <CardDescription className="text-xs">
-            Fill in your company details to brand your PDF documents.
+            These details appear in the header of every generated PDF. They do not affect your AI Agent or WhatsApp profile.
           </CardDescription>
         </CardHeader>
         <CardContent>
