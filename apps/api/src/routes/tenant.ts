@@ -1,12 +1,37 @@
 import { Router, type Response } from "express";
 import axios from "axios";
 import { z } from "zod";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+import crypto from "crypto";
 import { storage } from "@whatsdash/database";
 import { insertCustomerSchema, insertProductSchema } from "@shared/schema";
+
 import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGateway.js";
 import { getRemainingTokens } from "../services/limits.js";
 import { PLAN_LIMITS } from "../config/limits.js";
 import { enqueueCampaign } from "@whatsdash/campaign";
+
+const PRODUCT_UPLOADS_DIR = path.resolve(process.cwd(), "uploads", "products");
+fs.mkdirSync(PRODUCT_UPLOADS_DIR, { recursive: true });
+
+const imageStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, PRODUCT_UPLOADS_DIR),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, "");
+    const unique = crypto.randomBytes(12).toString("hex");
+    cb(null, `${unique}${ext}`);
+  },
+});
+const imageUpload = multer({
+  storage: imageStorage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) cb(null, true);
+    else cb(new Error("Only image files are allowed"));
+  },
+});
 import { getSocketManager, getOrCreateSession, removeSocketManager } from "@whatsdash/whatsapp";
 import type { AuthRequest } from "../middleware/tenant.js";
 
@@ -68,6 +93,16 @@ router.put("/profile", async (req: AuthRequest, res: Response) => {
 });
 
 // ── Products ───────────────────────────────────────────────────────────────────
+router.post("/products/upload-image", imageUpload.single("image"), (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: "No image uploaded" });
+    const url = `/api/uploads/products/${req.file.filename}`;
+    res.json({ url });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 router.get("/products", async (req: AuthRequest, res: Response) => {
   try { res.json(await storage.getProducts(req.tenant!.id)); }
   catch (e: any) { res.status(500).json({ error: e.message }); }

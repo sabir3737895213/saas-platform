@@ -1,0 +1,78 @@
+Proceed with Products Pass 3: SIMPLE DIRECT IMAGE UPLOAD + FORM POLISH.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe change only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve current SaaS flows
+- Do NOT implement a full media library in this pass
+- Do NOT implement multi-image gallery
+- Do NOT implement stock/inventory changes
+- Do NOT touch Orders logic
+- Keep this focused on product image upload + better form UX
+
+GOAL:
+Upgrade the Products form so users can upload a product image directly from their PC instead of pasting an image URL.
+
+CURRENT PROBLEM:
+The current imageUrl text field is not professional enough.
+Users should be able to:
+- choose an image file from their computer
+- see a clear preview before saving
+- save the product with that uploaded image
+The form should also feel more spacious and professional.
+
+IMPLEMENT ONLY:
+1) Add simple direct product image upload
+- user selects image from local device
+- backend stores it safely in the simplest existing-compatible way
+- saved product still ends up with an imageUrl value
+- keep the implementation minimal and production-safe
+
+2) Add image preview in the Add/Edit Product form
+- large, clear preview area
+- show placeholder when no image selected
+- support replacing/removing the selected image before save
+
+3) Improve form layout
+- make the modal/dialog wider
+- improve spacing and visual hierarchy
+- make the product image area look professional
+
+4) Improve product card image display
+- make the card preview larger and cleaner
+- keep fallback behavior safe if no image exists
+
+DO NOT IMPLEMENT NOW:
+- media library integration
+- drag & drop advanced uploader
+- multiple images
+- image cropping
+- external storage bucket migration
+- AI catalog upgrades
+
+BEFORE EDITING:
+Show exact files to change and confirm:
+- full media library is excluded
+- Orders is untouched
+- this pass is limited to direct upload + form/card polish
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) how the upload is stored
+4) manual verification checklist for:
+   - choose image from PC
+   - preview before save
+   - save product with uploaded image
+   - edit/replace/remove image
+   - larger cleaner form layout

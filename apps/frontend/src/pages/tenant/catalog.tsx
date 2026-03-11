@@ -1,6 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { type Product } from "@shared/schema";
 import { z } from "zod";
-import { Plus, Package, Pencil, Trash2, Search, Image } from "lucide-react";
+import { Plus, Package, Pencil, Trash2, Search, ImagePlus, X, Loader2, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z.object({
@@ -32,11 +32,10 @@ const formSchema = z.object({
   sku: z.string().optional(),
   category: z.string().optional(),
   status: z.enum(["active", "archived"]).default("active"),
-  imageUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  imageUrl: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
-
 type StatusFilter = "all" | "active" | "archived";
 
 export default function Products() {
@@ -46,6 +45,8 @@ export default function Products() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: products, isLoading } = useQuery<Product[]>({ queryKey: ["/api/tenant/products"] });
 
@@ -53,6 +54,8 @@ export default function Products() {
     resolver: zodResolver(formSchema),
     defaultValues: { name: "", price: 0, description: "", sku: "", category: "", status: "active", imageUrl: "" },
   });
+
+  const currentImageUrl = form.watch("imageUrl");
 
   const openCreate = () => {
     setEditProduct(null);
@@ -72,6 +75,32 @@ export default function Products() {
       imageUrl: p.imageUrl ?? "",
     });
     setDialogOpen(true);
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const res = await fetch("/api/tenant/products/upload-image", {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Upload failed" }));
+        throw new Error(err.error ?? "Upload failed");
+      }
+      const { url } = await res.json();
+      form.setValue("imageUrl", url, { shouldDirty: true });
+    } catch (e: any) {
+      toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   };
 
   const createMutation = useMutation({
@@ -113,7 +142,12 @@ export default function Products() {
   });
 
   const onSubmit = (data: FormValues) => {
-    const payload = { ...data, imageUrl: data.imageUrl || null, sku: data.sku || null, category: data.category || null };
+    const payload = {
+      ...data,
+      imageUrl: data.imageUrl || null,
+      sku: data.sku || null,
+      category: data.category || null,
+    };
     if (editProduct) updateMutation.mutate({ id: editProduct.id, data: payload as FormValues });
     else createMutation.mutate(payload as FormValues);
   };
@@ -151,7 +185,7 @@ export default function Products() {
 
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-48" />)}
+          {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-56" />)}
         </div>
       ) : !products?.length ? (
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
@@ -189,20 +223,28 @@ export default function Products() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filtered.map(p => (
-                <Card key={p.id} className="hover-elevate flex flex-col" data-testid={`card-product-${p.id}`}>
-                  {p.imageUrl && (
-                    <div className="w-full h-36 overflow-hidden rounded-t-lg bg-muted/40">
+                <Card key={p.id} className="hover-elevate flex flex-col overflow-hidden" data-testid={`card-product-${p.id}`}>
+                  <div className="w-full h-44 bg-muted/40 flex items-center justify-center overflow-hidden">
+                    {p.imageUrl ? (
                       <img
                         src={p.imageUrl}
                         alt={p.name}
                         className="w-full h-full object-cover"
-                        onError={e => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                        onError={e => {
+                          const el = e.currentTarget as HTMLImageElement;
+                          el.style.display = "none";
+                          (el.nextElementSibling as HTMLElement | null)?.classList.remove("hidden");
+                        }}
                         data-testid={`img-product-${p.id}`}
                       />
+                    ) : null}
+                    <div className={`flex flex-col items-center gap-1 text-muted-foreground/40 ${p.imageUrl ? "hidden" : ""}`}>
+                      <Package className="w-8 h-8" />
                     </div>
-                  )}
+                  </div>
+
                   <CardContent className="p-5 flex-1">
-                    <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex items-start justify-between gap-2 mb-1">
                       <p className="font-semibold text-base leading-tight">{p.name}</p>
                       <Badge
                         variant="outline"
@@ -250,12 +292,77 @@ export default function Products() {
         </>
       )}
 
+      {/* ── Add / Edit Dialog ─────────────────────────────────────────────────── */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-xl max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editProduct ? "Edit Product" : "Add Product"}</DialogTitle>
-            <DialogDescription>The AI will reference your catalog when answering customer questions about pricing and availability.</DialogDescription>
+            <DialogDescription>
+              The AI will reference your catalog when answering customer questions about pricing and availability.
+            </DialogDescription>
           </DialogHeader>
+
+          {/* ── Image upload area ─────────────────────────────────────────────── */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleFileChange}
+            data-testid="input-product-image-file"
+          />
+
+          <div className="relative w-full h-48 rounded-lg border border-border/60 bg-muted/30 overflow-hidden flex items-center justify-center">
+            {uploading ? (
+              <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                <Loader2 className="w-8 h-8 animate-spin" />
+                <span className="text-xs">Uploading…</span>
+              </div>
+            ) : currentImageUrl ? (
+              <>
+                <img
+                  src={currentImageUrl}
+                  alt="Product preview"
+                  className="w-full h-full object-cover"
+                  onError={e => { (e.currentTarget as HTMLImageElement).src = ""; }}
+                  data-testid="img-product-preview"
+                />
+                <div className="absolute inset-0 bg-black/0 hover:bg-black/30 transition-colors flex items-center justify-center gap-2 opacity-0 hover:opacity-100">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => fileInputRef.current?.click()}
+                    data-testid="button-replace-image"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Replace
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => form.setValue("imageUrl", "", { shouldDirty: true })}
+                    data-testid="button-remove-image"
+                  >
+                    <X className="w-3.5 h-3.5 mr-1.5" /> Remove
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex flex-col items-center gap-2 text-muted-foreground hover:text-foreground transition-colors p-6 w-full h-full justify-center"
+                data-testid="button-upload-product-image"
+              >
+                <ImagePlus className="w-9 h-9" />
+                <span className="text-sm font-medium">Click to upload product image</span>
+                <span className="text-xs opacity-70">PNG, JPG, WEBP up to 5 MB</span>
+              </button>
+            )}
+          </div>
+
+          {/* ── Form fields ───────────────────────────────────────────────────── */}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField control={form.control} name="name" render={({ field }) => (
@@ -328,21 +435,9 @@ export default function Products() {
                 </FormItem>
               )} />
 
-              <FormField control={form.control} name="imageUrl" render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="flex items-center gap-1.5">
-                    <Image className="w-3.5 h-3.5" /> Image URL <span className="text-muted-foreground text-xs">(optional)</span>
-                  </FormLabel>
-                  <FormControl>
-                    <Input placeholder="https://example.com/image.jpg" data-testid="input-product-image-url" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-submit-product">
+                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending || uploading} data-testid="button-submit-product">
                   {editProduct ? "Update Product" : "Add Product"}
                 </Button>
               </DialogFooter>
@@ -351,6 +446,7 @@ export default function Products() {
         </DialogContent>
       </Dialog>
 
+      {/* ── Delete confirm ───────────────────────────────────────────────────── */}
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

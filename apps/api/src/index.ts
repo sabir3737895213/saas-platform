@@ -5,6 +5,8 @@
 import express, { type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import { createServer } from "http";
+import path from "path";
+import fs from "fs";
 import authRouter from "./routes/auth.js";
 import tenantRouter from "./routes/tenant.js";
 import adminRouter from "./routes/admin.js";
@@ -32,6 +34,11 @@ const API_PORT = parseInt(process.env.API_PORT ?? "3000", 10);
 
 // ── CORS ───────────────────────────────────────────────────────────────────────
 app.use(cors({ origin: [`http://localhost:${process.env.PORT ?? 5000}`, /\.replit\.app$/] }));
+
+// ── Static: uploaded product images ───────────────────────────────────────────
+const UPLOADS_DIR = path.resolve(process.cwd(), "uploads");
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+app.use("/api/uploads", express.static(UPLOADS_DIR));
 
 // ── Webhooks: raw body BEFORE express.json so Stripe sig verification works ───
 app.use("/api/webhooks", express.raw({ type: "application/json" }), webhookRouter);
