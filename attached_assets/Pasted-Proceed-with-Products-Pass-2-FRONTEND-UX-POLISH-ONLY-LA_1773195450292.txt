@@ -1,0 +1,76 @@
+Proceed with Products Pass 2: FRONTEND UX / POLISH ONLY.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe frontend-only changes
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve current SaaS flows
+- Do NOT touch backend logic in this pass
+- Do NOT touch Orders logic
+- Do NOT implement file upload / media picker / stock system / CSV import
+- Do NOT change DB schema in this pass
+
+GOAL:
+Upgrade the Products UI from a minimal/basic form into a more professional V1 catalog UX.
+
+IMPLEMENT ONLY THESE FRONTEND IMPROVEMENTS:
+
+1) Remove duplicate "Add Product" CTA in the empty state flow
+- keep the UX clean and intentional
+- prefer one clear primary CTA, not two competing ones
+
+2) Upgrade the Add/Edit Product form to include the new schema fields:
+- sku
+- category
+- status
+- imageUrl
+Keep them simple and optional where appropriate
+
+3) Improve product cards/list display
+- show status badge (active / archived)
+- show category and SKU when present
+- show image preview if imageUrl exists
+- keep layout compact and clean
+
+4) Add client-side search/filter UX
+- search by name / SKU / category
+- add a simple status filter (All / Active / Archived)
+- keep it lightweight and frontend-only
+
+5) Improve price display
+- stop using a generic hardcoded product feel
+- use the product currency field if present
+- if no product currency exists in the current API response, keep current price display clean and neutral without inventing backend changes
+
+DO NOT IMPLEMENT NOW:
+- media library integration
+- image upload
+- AI prompt/catalog logic upgrades
+- advanced inventory
+- variants
+- orders linkage
+
+BEFORE EDITING:
+Show exact frontend files to change and confirm:
+- backend is untouched
+- Orders is untouched
+- media/file upload is excluded
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - single Add Product CTA behavior
+   - new fields visible in form
+   - status badge on cards
+   - search/filter works
+   - image preview works when imageUrl is provided
