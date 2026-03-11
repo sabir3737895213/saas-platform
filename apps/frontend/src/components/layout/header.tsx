@@ -16,8 +16,6 @@ import { adminApiClient } from "@/services/api-client";
 import type { Tenant } from "@shared/schema";
 import { PLAN_LIMITS } from "@/lib/planLimits";
 
-const LOW_TOKEN_THRESHOLD = 500;
-
 interface AppHeaderProps {
   adminMode?: boolean;
 }
@@ -66,7 +64,8 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
   const tokensUsed = tenant?.tokensUsed ?? 0;
   const planLimit = PLAN_LIMITS[plan] ?? PLAN_LIMITS.FREE;
   const tokensRemaining = planLimit - tokensUsed;
-  const isLowTokens = !adminMode && tokensRemaining < LOW_TOKEN_THRESHOLD;
+  const lowTokenThreshold = Math.max(1, Math.floor(planLimit * 0.1));
+  const isLowTokens = !adminMode && tokensRemaining < lowTokenThreshold;
 
   const currentLocaleInfo = locales.find((l) => l.locale === currentLocale) ?? locales[0];
 

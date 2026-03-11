@@ -33,11 +33,11 @@ export function tenantMiddleware() {
           code: "SUSPENDED",
         });
       }
-      if ((tenant.messagesUsed ?? 0) >= (PLAN_LIMITS[tenant.plan ?? "FREE"] ?? 500)) {
+      if ((tenant.tokensUsed ?? 0) >= (PLAN_LIMITS[tenant.plan ?? "FREE"] ?? 100)) {
         return res.status(402).json({
-          error: `Plan message limit exceeded. Please upgrade your plan.`,
+          error: `AI token limit exceeded. Please upgrade your plan.`,
           code: "LIMIT_EXCEEDED",
-          messagesUsed: tenant.messagesUsed,
+          tokensUsed: tenant.tokensUsed,
           limit: PLAN_LIMITS[tenant.plan ?? "FREE"],
           plan: tenant.plan,
         });

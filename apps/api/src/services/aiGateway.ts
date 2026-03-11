@@ -2,6 +2,7 @@ import axios from "axios";
 import { storage } from "@whatsdash/database";
 import type { Tenant } from "@whatsdash/database";
 import { getRemainingTokens, assertHasCredits } from "./limits.js";
+import { PLAN_LIMITS } from "../config/limits.js";
 
 const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
 const MIN_TOKENS_THRESHOLD = parseInt(process.env.MIN_TOKENS_THRESHOLD ?? "500", 10);
@@ -18,7 +19,9 @@ export async function callOpenRouterForTenant(params: {
 }> {
   const { tenant, messages, purpose } = params;
 
-  assertHasCredits(tenant, MIN_TOKENS_THRESHOLD);
+  const planLimit = PLAN_LIMITS[tenant.plan ?? "FREE"] ?? PLAN_LIMITS.FREE;
+  const effectiveThreshold = Math.max(1, Math.min(MIN_TOKENS_THRESHOLD, Math.floor(planLimit * 0.05)));
+  assertHasCredits(tenant, effectiveThreshold);
 
   const settings = await storage.getAdminSettings();
   const model = settings?.defaultModel ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
