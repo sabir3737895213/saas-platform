@@ -1,0 +1,81 @@
+Approved. Implement AI Agent Phase 1 now: core correctness + real test console.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve current SaaS flows
+- Do NOT change WhatsApp production path
+- Do NOT change support-widget behavior
+- Do NOT change token accounting logic
+- Do NOT change admin model-selection architecture
+- Do NOT redesign the whole dashboard yet
+- Focus only on replacing the fake AI Agent test with a real one
+
+IMPLEMENT NOW:
+
+1) Add a real backend route:
+- POST /api/tenant/ai/agent-test
+- input: { message }
+- load the same tenant context used by handleIncomingMessage
+- inject the same profile + products system prompt logic
+- call callOpenRouterForTenant
+- use a dedicated purpose like "agent_test"
+- return:
+  - reply
+  - model
+  - usage
+  - remainingTokens
+
+2) Replace fake local simulation in ai-agent.tsx
+- remove SAMPLE_RESPONSES
+- remove getSimulatedResponse
+- remove fake keyword matching
+- replace with a real mutation to /api/tenant/ai/agent-test
+
+3) Make the AI Agent page honest and useful
+- the test console must now be real
+- show loading state while waiting
+- show model/provider badge if available from response
+- show token usage for each test reply if available
+- show remaining tokens if available
+
+4) Add token/model awareness to the page
+- use existing billing/usage-summary endpoint if needed
+- if one tiny backend addition is needed to expose model there, allow the smallest safe additive change only
+
+DO NOT IMPLEMENT YET:
+- full AI control center redesign
+- service access toggles
+- conversation history memory
+- customer/order/campaign context injection
+- schema changes for agentName or tone
+- sidebar changes for /ai-test
+- support widget changes
+- WhatsApp inbound flow changes
+
+BEFORE EDITING:
+Show exact files to change and confirm:
+- WhatsApp inbound path remains untouched
+- support widget remains untouched
+- token accounting remains untouched
+- scope is limited to making the AI Agent test real
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - AI Agent test is no longer fake
+   - profile fields affect the reply
+   - products affect the reply
+   - tokens are consumed and shown
+   - model is shown

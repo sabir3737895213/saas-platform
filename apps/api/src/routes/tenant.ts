@@ -414,6 +414,72 @@ router.post("/ai/test", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// ── AI Agent Test — uses the tenant's configured profile + products as context ─
+router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
+  try {
+    const { message } = req.body;
+    if (!message || typeof message !== "string" || message.trim().length === 0 || message.length > 2000) {
+      return res.status(400).json({ error: "message must be a non-empty string (max 2000 chars)" });
+    }
+
+    const tenant = req.tenant!;
+    const threshold = parseInt(process.env.MIN_TOKENS_THRESHOLD ?? "500", 10);
+    const remaining = getRemainingTokens(tenant);
+
+    if (remaining < threshold) {
+      return res.status(402).json({
+        error: "Insufficient AI credits. Please top up to continue.",
+        remaining,
+      });
+    }
+
+    const ctx = await storage.getTenantContext(tenant.id);
+    if (!ctx.isConfigured) {
+      return res.status(422).json({ error: "Agent not configured. Please fill in and save your business profile first." });
+    }
+
+    const { profile, products } = ctx;
+
+    const systemPrompt = [
+      `You are an AI assistant for ${profile!.profession}.`,
+      `Description: ${profile!.description}`,
+      profile!.offers     ? `Offers: ${profile!.offers}`         : "",
+      profile!.faq        ? `FAQ: ${profile!.faq}`               : "",
+      profile!.guidelines ? `Guidelines: ${profile!.guidelines}` : "",
+      products.length
+        ? `Products: ${products.map((p: any) => `${p.name} ($${p.price})`).join(", ")}`
+        : "",
+      "",
+      "RULES:",
+      "- Reply in short, conversational WhatsApp-style messages.",
+      '- NEVER invent information. If you don\'t know, say: "I will transfer you to a human."',
+      "- Detect the user's language and reply in the same language.",
+      "- If taking an order, explicitly ask for the shipping address.",
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+
+    const { replyText, model, usage, remainingTokens } = await callOpenRouterForTenant({
+      tenant,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user",   content: message.trim() },
+      ],
+      purpose: "agent_test",
+    });
+
+    res.json({ reply: replyText, model, usage, remainingTokens });
+  } catch (e: any) {
+    console.error("[AI Agent Test] Error:", e.message);
+    if (e.message?.includes("INSUFFICIENT_CREDITS")) {
+      return res.status(402).json({ error: e.message, code: "INSUFFICIENT_CREDITS" });
+    }
+    const status = e.response?.status ?? 500;
+    res.status(status).json({ error: e.response?.data?.error?.message ?? e.message });
+  }
+});
+
 // ── WhatsApp Worker — health / backup / restore proxy ─────────────────────
 // GET /whatsapp/health → Worker GET /health
 router.get("/whatsapp/health", async (_req: AuthRequest, res: Response) => {
