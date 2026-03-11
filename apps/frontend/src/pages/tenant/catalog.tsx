@@ -91,7 +91,7 @@ export default function Products() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: "Upload failed" }));
-        throw new Error(err.error ?? "Upload failed");
+        throw new Error(err.error ?? err.message ?? "Upload failed");
       }
       const { url } = await res.json();
       form.setValue("imageUrl", url, { shouldDirty: true });
