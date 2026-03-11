@@ -24,6 +24,7 @@ import { type Product } from "@shared/schema";
 import { z } from "zod";
 import { Plus, Package, Pencil, Trash2, Search, ImagePlus, X, Loader2, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { getToken } from "@/lib/auth";
 
 const formSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -87,6 +88,7 @@ export default function Products() {
       const res = await fetch("/api/tenant/products/upload-image", {
         method: "POST",
         credentials: "include",
+        headers: { Authorization: `Bearer ${getToken()}` },
         body: formData,
       });
       if (!res.ok) {
