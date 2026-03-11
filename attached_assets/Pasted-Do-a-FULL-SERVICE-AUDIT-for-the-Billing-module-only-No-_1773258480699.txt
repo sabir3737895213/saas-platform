@@ -1,0 +1,76 @@
+Do a FULL SERVICE AUDIT for the Billing module only.
+No edits yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Audit first, no code changes yet
+- Show exact file paths + line numbers
+- Do NOT refactor anything
+- Do NOT change casing of existing filenames
+- Preserve all existing SaaS flows
+- Focus only on the Billing service in this pass
+
+GOAL:
+We are doing a service-by-service product hardening pass.
+Now audit the Billing service and tell us:
+
+1) what exists
+2) what works
+3) what is missing
+4) what is weak or fragile
+5) what should be improved
+6) what should NOT be changed
+
+AUDIT THE BILLING SERVICE ACROSS:
+- sidebar route/page
+- billing page UI
+- plan display / plan switching flow
+- token/credit display
+- backend routes/services
+- DB schema/storage methods
+- linkage with tenant plan / tokensUsed / tokenLimit / remainingTokens
+- admin top-up / admin billing controls
+- empty/error/loading states
+- tenant isolation
+- whether billing is real or mocked
+- whether upgrade/top-up flows are real or placeholder
+- whether plan limits shown in UI match backend truth
+
+PLEASE INSPECT:
+- all frontend files related to billing/plans/subscriptions/credits
+- all backend routes/services used by billing
+- DB schema + storage methods for tenant plans/tokens/admin settings if relevant
+- any admin routes used for payment verification / top-up / plan change
+- any dead code or mocked UI
+- any token/accounting linkage to AI usage
+
+SEARCH FOR:
+- billing
+- plan
+- plans
+- subscription
+- token
+- tokens
+- credits
+- topup
+- payment
+- verify
+- upgrade
+- downgrade
+- remainingTokens
+- tokenLimit
+- PLAN_LIMITS
+
+OUTPUT FORMAT:
+1) Billing architecture summary
+2) Exact file paths + line numbers
+3) What is already solid
+4) Bugs / weak spots / mocked parts
+5) Missing linkage or missing persistence
+6) Smallest safe improvements (max 5)
+7) Recommended implementation order
+8) Do NOT implement yet
+Wait for approval
