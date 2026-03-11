@@ -1,0 +1,71 @@
+Approved. Implement the Final Tenant Pass now.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve all existing SaaS flows
+- Do NOT build new backend systems in this pass
+- Focus only on removing misleading fake tenant pages, deleting dead code, and closing one cross-service UX gap
+
+IMPLEMENT NOW:
+
+1) Replace /apps with an honest Coming Soon page
+- Remove fake marketplace data
+- Do not show fake ratings, fake install counts, fake installed states
+- Keep the route and page
+- Show an honest Coming Soon / Notify Me style UI
+
+2) Replace /flow-builder with an honest Coming Soon page
+- Remove fake flow cards/statuses
+- Keep the route and page
+- Show an honest Coming Soon state
+
+3) Replace /media with an honest Coming Soon page
+- Remove fake file rows, fake sizes, fake dates
+- Keep the route and page
+- Show an honest Coming Soon state
+
+4) Delete dead file:
+- apps/frontend/src/pages/tenant/profile-edit.tsx
+- only if it is truly unreferenced and redundant with company-profile
+- confirm it is not routed/imported before deleting
+
+5) Add Orders → Conversations deep link
+- In orders.tsx, when customerId exists, add a clear link/icon/button to open:
+  /conversations?customerId=<id>
+- Keep it lightweight and read-only
+- Do not change order data shape
+
+DO NOT IMPLEMENT NOW:
+- real apps marketplace
+- real flow builder backend
+- real media library
+- email contacts ↔ WhatsApp customers bridge
+- WhatsApp campaign targeting
+- ai-test sidebar change
+
+BEFORE EDITING:
+Show exact files to change and confirm:
+- backend is untouched
+- only fake/misleading tenant pages are being cleaned up
+- profile-edit.tsx is truly dead before deleting
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - apps page is no longer misleading
+   - flow-builder page is no longer misleading
+   - media page is no longer misleading
+   - profile-edit.tsx is removed safely
+   - orders row can open the related conversation

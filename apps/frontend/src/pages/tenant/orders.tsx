@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShoppingCart, TrendingUp, Clock, CheckCircle, XCircle, Search, Download, Plus, AlertCircle, CircleCheck } from "lucide-react";
+import { ShoppingCart, TrendingUp, Clock, CheckCircle, XCircle, Search, Download, Plus, AlertCircle, CircleCheck, MessageSquare } from "lucide-react";
+import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -291,7 +292,18 @@ export default function Orders() {
                           data-testid={`order-row-${order.id}`}
                         >
                           <td className="px-6 py-4 font-mono text-xs text-slate-500">{order.id.slice(0, 8)}…</td>
-                          <td className="px-6 py-4 font-semibold text-slate-200">{custName}</td>
+                          <td className="px-6 py-4 font-semibold text-slate-200">
+                            {order.customerId ? (
+                              <Link
+                                to={`/conversations?customerId=${order.customerId}`}
+                                className="inline-flex items-center gap-1.5 hover:text-teal-400 transition-colors group"
+                                data-testid={`link-order-conversation-${order.id}`}
+                              >
+                                {custName}
+                                <MessageSquare className="w-3.5 h-3.5 text-slate-600 group-hover:text-teal-400 transition-colors flex-shrink-0" />
+                              </Link>
+                            ) : custName}
+                          </td>
                           <td className="px-6 py-4 text-slate-400">{prodName}</td>
                           <td className="px-6 py-4 font-bold text-white tabular-nums">{order.amount.toFixed(2)} {order.currency}</td>
                           <td className="px-6 py-4">
