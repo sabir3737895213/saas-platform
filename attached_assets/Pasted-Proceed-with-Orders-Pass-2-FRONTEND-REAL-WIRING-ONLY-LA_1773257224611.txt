@@ -1,0 +1,85 @@
+Proceed with Orders Pass 2: FRONTEND REAL WIRING ONLY.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe frontend-focused changes
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve current SaaS flows
+- Do NOT touch payment logic
+- Do NOT touch WhatsApp logic
+- Do NOT touch backend schema/routes unless absolutely required for a tiny compatibility fix
+- Replace mocked Orders UI with real data and a usable V1 create flow
+
+GOAL:
+Upgrade the Orders page from mocked demo data to a real V1 orders management flow using the backend routes that already exist.
+
+IMPLEMENT ONLY:
+
+1) Replace mocked orders data in the Orders page
+- remove hardcoded mock array usage
+- fetch real data from GET /api/tenant/orders
+
+2) Replace mocked KPI calculations
+- compute counts/totals from real fetched orders data
+
+3) Add a real empty state
+- if there are zero orders, show a proper empty state with CTA
+- do not show an empty fake table
+
+4) Add a simple "New Order" dialog
+- create order via POST /api/tenant/orders
+- fields:
+  - customer
+  - product
+  - amount
+  - currency
+  - note (optional)
+  - status (default pending)
+- use existing customers/products APIs for dropdowns
+- keep it simple and V1-safe
+
+5) Add status update UI
+- allow changing order status using PATCH /api/tenant/orders/:id/status
+- keep it minimal and safe
+- use the existing allowed statuses only
+
+6) Keep the current UI style professional
+- preserve the overall visual style
+- use real empty/loading/error states
+- keep search working on real data
+
+DO NOT IMPLEMENT NOW:
+- export logic
+- order details page
+- invoices
+- advanced line items
+- payments linkage
+- WhatsApp automation linkage
+- shipping workflow
+
+BEFORE EDITING:
+Show exact frontend files to change and confirm:
+- backend foundation is reused as-is
+- payment logic is untouched
+- WhatsApp is untouched
+- no advanced line items in this pass
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - real orders list loads
+   - empty state works
+   - create order works
+   - customer/product dropdowns work
+   - status update works
+   - KPIs reflect real data
