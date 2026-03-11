@@ -14,8 +14,8 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { adminApiClient } from "@/services/api-client";
 import type { Tenant } from "@shared/schema";
+import { PLAN_LIMITS } from "@/lib/planLimits";
 
-const PLAN_LIMITS: Record<string, number> = { FREE: 100_000, PRO: 10_000_000, BUSINESS: 100_000_000 };
 const LOW_TOKEN_THRESHOLD = 500;
 
 interface AppHeaderProps {

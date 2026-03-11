@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
-import { CreditCard, Zap, CheckCircle, ArrowRight, BarChart3, Info } from "lucide-react";
+import { CreditCard, Zap, CheckCircle, ArrowRight, BarChart3, Info, AlertTriangle, Ban } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { Tenant } from "@shared/schema";
 
@@ -125,15 +125,33 @@ export default function Billing() {
             <div className="flex items-center gap-3">
               <div>
                 <p className="text-2xl font-bold">{currentPlan}</p>
-                <p className="text-xs text-muted-foreground">Active subscription · renews monthly</p>
+                <p className="text-xs text-muted-foreground">
+                  {tenant?.status === "SUSPENDED"
+                    ? "Account suspended · contact support"
+                    : tenant?.paymentVerified
+                    ? "Active subscription · renews monthly"
+                    : "Payment not verified · complete setup to unlock"}
+                </p>
               </div>
-              <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/20">
-                <CheckCircle className="w-3 h-3 me-1" />
-                Active
-              </Badge>
+              {tenant?.status === "SUSPENDED" ? (
+                <Badge className="bg-destructive/15 text-destructive border-destructive/20">
+                  <Ban className="w-3 h-3 me-1" />
+                  Suspended
+                </Badge>
+              ) : tenant?.paymentVerified ? (
+                <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/20">
+                  <CheckCircle className="w-3 h-3 me-1" />
+                  Active
+                </Badge>
+              ) : (
+                <Badge className="bg-yellow-500/15 text-yellow-500 border-yellow-500/20">
+                  <AlertTriangle className="w-3 h-3 me-1" />
+                  Unverified
+                </Badge>
+              )}
             </div>
           )}
-          <Button variant="outline" size="sm" className="border-border/60">
+          <Button variant="outline" size="sm" className="border-border/60" onClick={() => navigate("/checkout")}>
             Manage Payment
           </Button>
         </CardContent>
@@ -177,7 +195,7 @@ export default function Billing() {
                     : "bg-primary hover:bg-primary/90 text-white"
                   }`}
                   disabled={currentPlan === plan.name}
-                  onClick={() => currentPlan !== plan.name && navigate("/checkout")}
+                  onClick={() => currentPlan !== plan.name && navigate(`/checkout?plan=${plan.name}`)}
                   data-testid={`button-select-${plan.name.toLowerCase()}`}
                 >
                   {currentPlan === plan.name ? "Current Plan" : "Upgrade"}
@@ -195,23 +213,9 @@ export default function Billing() {
           <CardTitle className="text-sm font-semibold">Invoice History</CardTitle>
           <CardDescription className="text-xs">Your recent billing activity</CardDescription>
         </CardHeader>
-        <CardContent className="p-0">
-          {[
-            { date: "Feb 1, 2026", desc: `${currentPlan} Plan`, amount: currentPlan === "BUSINESS" ? "$99.00" : "$29.00", status: "Paid" },
-            { date: "Jan 1, 2026", desc: `${currentPlan} Plan`, amount: currentPlan === "BUSINESS" ? "$99.00" : "$29.00", status: "Paid" },
-          ].map((inv, i) => (
-            <div key={i} className="flex items-center justify-between px-5 py-3.5 border-b last:border-b-0 border-border/40 hover:bg-muted/20 transition-colors">
-              <div>
-                <p className="text-sm font-medium">{inv.desc}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{inv.date}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="font-semibold text-sm">{inv.amount}</span>
-                <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/20 text-[10px]">{inv.status}</Badge>
-                <Button variant="ghost" size="sm" className="text-xs text-primary h-7">Download</Button>
-              </div>
-            </div>
-          ))}
+        <CardContent className="px-5 py-8 text-center" data-testid="invoice-empty-state">
+          <p className="text-sm text-muted-foreground">No invoices yet.</p>
+          <p className="text-xs text-muted-foreground mt-1">Invoices will appear here once payments are processed.</p>
         </CardContent>
       </Card>
     </div>

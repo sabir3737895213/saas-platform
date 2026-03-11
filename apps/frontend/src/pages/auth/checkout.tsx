@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,14 +27,17 @@ const PLANS = [
 
 export default function Checkout() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const qc = useQueryClient();
   const { tenant } = useTenant();
-  const [selectedPlan, setSelectedPlan] = useState<"PRO" | "BUSINESS">("PRO");
+  const urlPlan = searchParams.get("plan");
+  const initialPlan: "PRO" | "BUSINESS" = urlPlan === "BUSINESS" ? "BUSINESS" : "PRO";
+  const [selectedPlan, setSelectedPlan] = useState<"PRO" | "BUSINESS">(initialPlan);
 
   const checkoutMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiClient.post("/api/auth/activate", {}, { skipRedirectOn401: true });
+      const res = await apiClient.post("/api/auth/activate", { plan: selectedPlan }, { skipRedirectOn401: true });
       return res.json();
     },
     onSuccess: (data) => {

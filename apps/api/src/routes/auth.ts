@@ -71,15 +71,20 @@ router.get("/me", jwtOnly(), (req: AuthRequest, res: Response) => {
   res.json(sanitize(req.tenant!));
 });
 
-// Simulate payment verification (sets paymentVerified = true)
+// Simulate payment verification (sets paymentVerified = true and applies plan)
 router.post("/activate", jwtOnly(), async (req: AuthRequest, res: Response) => {
   try {
-    if (req.tenant!.paymentVerified) return res.json(sanitize(req.tenant!));
     if (req.tenant!.status === "SUSPENDED")
       return res.status(403).json({ error: "Account suspended. Please contact support." });
-    const updated = await storage.updateTenant(req.tenant!.id, { paymentVerified: true });
+    const { plan } = z.object({
+      plan: z.enum(["PRO", "BUSINESS"]).optional(),
+    }).parse(req.body);
+    const updates: Record<string, unknown> = { paymentVerified: true };
+    if (plan) updates.plan = plan;
+    const updated = await storage.updateTenant(req.tenant!.id, updates as any);
     res.json(sanitize(updated));
   } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
     res.status(500).json({ error: e.message });
   }
 });
