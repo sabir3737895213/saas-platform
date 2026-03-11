@@ -1,0 +1,91 @@
+Proceed with AI Agent Phase 2: professional AI control center UI.
+No backend architecture expansion yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes possible
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve current SaaS flows
+- Keep Phase 1 real test console intact
+- Do NOT change WhatsApp inbound production logic
+- Do NOT change support-widget logic
+- Do NOT change token accounting logic
+- Do NOT add new schema fields yet
+- Do NOT add customer/order/campaign context injection yet
+- Focus on turning the AI Agent page into a more professional control-center workspace
+
+GOAL:
+Upgrade the AI Agent page from a basic settings + chat page into a professional AI workspace/control center.
+
+IMPLEMENT ONLY:
+
+1) Better page structure / hierarchy
+- make the page feel like a premium AI workspace
+- improve layout, spacing, section hierarchy
+- keep the real test console from Phase 1
+
+2) Add Agent Status section
+Use existing real data only:
+- profile configured or not
+- WhatsApp connected or not (if existing endpoint already supports this)
+- tokens remaining / plan limit
+- active model/provider badge
+
+3) Add Linked Services / Data Access section
+Show honest current linkage state:
+- Products: connected
+- WhatsApp: connected if session exists, otherwise not connected
+- Customers: coming soon
+- Orders: coming soon
+- Campaigns: coming soon
+- Email: coming soon
+This should be informative UI only for now, not real permission toggles.
+
+4) Add Agent Context / Knowledge section
+Show what currently powers the agent:
+- business profile
+- offers
+- FAQ
+- guidelines
+- products catalog
+Be honest: do not claim customer/order/campaign memory if it does not exist.
+
+5) Improve the test console presentation
+- keep it real
+- make the chat/test area more premium
+- keep token usage and model visibility
+- make the page visually closer to an AI control center
+
+DO NOT IMPLEMENT YET:
+- new backend routes beyond tiny read-only additions if absolutely required
+- schema changes
+- customer/order/campaign/email data injection
+- real service permission toggles
+- conversation history memory
+- sidebar restructuring
+- separate multi-agent system
+
+BEFORE EDITING:
+Show exact files to change and confirm:
+- Phase 1 real test console remains intact
+- no fake service linking will be introduced
+- only honest current service linkage will be displayed
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) which linked services are real vs coming soon
+4) manual verification checklist for:
+   - page feels more professional
+   - real test console still works
+   - tokens/model/status are visible
+   - linked services section is honest

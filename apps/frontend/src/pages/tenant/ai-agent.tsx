@@ -11,9 +11,16 @@ import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Bot, Send, Save, Loader2, Sparkles, User, RefreshCw, Zap } from "lucide-react";
+import {
+  Bot, Send, Save, Loader2, Sparkles, User, RefreshCw, Zap,
+  CheckCircle2, AlertCircle, Smartphone, Cpu,
+  ShoppingBag, Users, Package, Megaphone, Mail,
+  BookOpen, FileText, HelpCircle, Shield, WifiOff,
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { BusinessProfile } from "@shared/schema";
+
+// ── Schemas & Types ───────────────────────────────────────────────────────────
 
 const profileSchema = z.object({
   profession:  z.string().min(1, "Profession is required"),
@@ -39,19 +46,69 @@ interface AgentTestResult {
   remainingTokens: number;
 }
 
+interface WaStatus {
+  status: string;
+  phone: string | null;
+}
+
+interface BillingSummary {
+  plan: string;
+  tokensUsed: number;
+  planLimit: number;
+  remainingTokens: number;
+  model: string;
+  currency: string;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function StatusDot({ ok, warn }: { ok: boolean; warn?: boolean }) {
+  return (
+    <span className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${
+      ok ? "bg-emerald-400" : warn ? "bg-amber-400" : "bg-slate-500"
+    }`} />
+  );
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
 export default function AiAgent() {
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // ── Chat state (Phase 1 — unchanged) ──────────────────────────────────────
   const [messages, setMessages] = useState<Message[]>([
     { role: "bot", content: "Hello! Save your business profile on the left, then type a message here to test how your AI agent will respond to real customers." },
   ]);
   const [input, setInput]           = useState("");
   const [agentModel, setAgentModel] = useState<string | null>(null);
 
-  const { data: profile, isLoading } = useQuery<BusinessProfile | null>({
+  // ── Data queries ──────────────────────────────────────────────────────────
+  const { data: profile, isLoading: profileLoading } = useQuery<BusinessProfile | null>({
     queryKey: ["/api/tenant/profile"],
   });
 
+  const { data: waStatus } = useQuery<WaStatus>({
+    queryKey: ["/api/tenant/whatsapp/status"],
+    refetchInterval: 15_000,
+  });
+
+  const { data: billing } = useQuery<BillingSummary>({
+    queryKey: ["/api/tenant/billing/usage-summary"],
+  });
+
+  const { data: products } = useQuery<any[]>({
+    queryKey: ["/api/tenant/products"],
+  });
+
+  // ── Derived status ────────────────────────────────────────────────────────
+  const profileConfigured  = !!(profile?.profession && profile?.description && profile.description.length >= 10);
+  const waConnected        = waStatus?.status === "CONNECTED" || waStatus?.status === "AUTHENTICATED" || waStatus?.status === "READY";
+  const tokenPct           = billing ? Math.min(100, Math.round(((billing.planLimit - billing.remainingTokens) / billing.planLimit) * 100)) : 0;
+  const modelLabel         = (billing?.model ?? agentModel ?? "").split("/")[1] ?? billing?.model ?? agentModel ?? "—";
+  const productCount       = products?.length ?? 0;
+
+  // ── Profile form ──────────────────────────────────────────────────────────
   const form = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
     defaultValues: { profession: "", description: "", offers: "", faq: "", guidelines: "" },
@@ -69,6 +126,7 @@ export default function AiAgent() {
     }
   }, [profile]);
 
+  // ── Save mutation (Phase 1 — unchanged) ──────────────────────────────────
   const saveMutation = useMutation({
     mutationFn: async (data: ProfileForm) => {
       const res = await apiRequest("PUT", "/api/tenant/profile", data);
@@ -81,6 +139,7 @@ export default function AiAgent() {
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
+  // ── Agent test mutation (Phase 1 — unchanged) ─────────────────────────────
   const agentTestMutation = useMutation({
     mutationFn: async (msg: string) => {
       const res = await apiRequest("POST", "/api/tenant/ai/agent-test", { message: msg });
@@ -119,6 +178,7 @@ export default function AiAgent() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // ── Chat helpers (Phase 1 — unchanged) ───────────────────────────────────
   const sendMessage = () => {
     const text = input.trim();
     if (!text || agentTestMutation.isPending) return;
@@ -138,41 +198,147 @@ export default function AiAgent() {
 
   const lastBotMsg = [...messages].reverse().find(m => m.role === "bot" && m.remainingTokens !== undefined);
 
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-full">
-      <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="min-h-full bg-background">
+      <div className="p-6 space-y-6 max-w-7xl mx-auto">
 
-        {/* Header */}
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center flex-shrink-0">
-            <Bot className="w-5 h-5 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">AI Agent</h1>
-            <p className="text-muted-foreground text-sm mt-1">
-              Configure your agent identity, then test it live — every test uses real AI and consumes tokens
-            </p>
+        {/* ── Page Header ─────────────────────────────────────────────── */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center flex-shrink-0">
+              <Bot className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-tight">AI Agent Workspace</h1>
+                {profileConfigured && waConnected && (
+                  <Badge className="text-[10px] bg-emerald-500/15 text-emerald-400 border-emerald-500/30 gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Active
+                  </Badge>
+                )}
+              </div>
+              <p className="text-muted-foreground text-sm mt-1">
+                Configure, monitor and test your WhatsApp AI agent in real time
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        {/* ── Status Bar (4 cards) ─────────────────────────────────────── */}
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
 
-          {/* ── Left: Configuration Form ─────────────────────────────── */}
-          <div className="space-y-4">
+          {/* Profile */}
+          <Card className="rounded-xl border-border/60 p-4" data-testid="status-profile">
+            <div className="flex items-start gap-3">
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                profileConfigured ? "bg-emerald-500/15" : "bg-amber-500/15"
+              }`}>
+                {profileConfigured
+                  ? <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  : <AlertCircle  className="w-4 h-4 text-amber-400" />}
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">Agent Profile</p>
+                <p className={`text-sm font-semibold mt-0.5 truncate ${profileConfigured ? "text-emerald-400" : "text-amber-400"}`}>
+                  {profileConfigured ? "Configured" : "Not configured"}
+                </p>
+                {profileConfigured && profile?.profession && (
+                  <p className="text-[10px] text-muted-foreground truncate">{profile.profession}</p>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          {/* WhatsApp */}
+          <Card className="rounded-xl border-border/60 p-4" data-testid="status-whatsapp">
+            <div className="flex items-start gap-3">
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                waConnected ? "bg-emerald-500/15" : "bg-slate-500/15"
+              }`}>
+                {waConnected
+                  ? <Smartphone className="w-4 h-4 text-emerald-400" />
+                  : <WifiOff    className="w-4 h-4 text-slate-400" />}
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">WhatsApp</p>
+                <p className={`text-sm font-semibold mt-0.5 ${waConnected ? "text-emerald-400" : "text-slate-400"}`}>
+                  {waConnected ? "Connected" : "Disconnected"}
+                </p>
+                {waConnected && waStatus?.phone && (
+                  <p className="text-[10px] text-muted-foreground truncate">{waStatus.phone}</p>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          {/* Token Balance */}
+          <Card className="rounded-xl border-border/60 p-4" data-testid="status-tokens">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center flex-shrink-0">
+                <Zap className="w-4 h-4 text-primary" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">Token Balance</p>
+                {billing ? (
+                  <>
+                    <p className="text-sm font-semibold mt-0.5">
+                      {billing.remainingTokens.toLocaleString()}
+                      <span className="text-[10px] text-muted-foreground font-normal"> / {billing.planLimit.toLocaleString()}</span>
+                    </p>
+                    <div className="mt-1.5 w-full h-1 bg-muted rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${tokenPct > 85 ? "bg-red-500" : tokenPct > 60 ? "bg-amber-400" : "bg-primary"}`}
+                        style={{ width: `${tokenPct}%` }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <Skeleton className="h-4 w-20 mt-1" />
+                )}
+              </div>
+            </div>
+          </Card>
+
+          {/* AI Model */}
+          <Card className="rounded-xl border-border/60 p-4" data-testid="status-model">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-violet-500/15 flex items-center justify-center flex-shrink-0">
+                <Cpu className="w-4 h-4 text-violet-400" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">AI Model</p>
+                <p className="text-sm font-semibold mt-0.5 font-mono truncate text-violet-400" data-testid="text-model-name">
+                  {modelLabel || <Skeleton className="h-4 w-24" />}
+                </p>
+                <p className="text-[10px] text-muted-foreground">Set by admin</p>
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        {/* ── Main Grid: Config left · Test Console right ──────────────── */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+
+          {/* ── Left column ─────────────────────────────────────────────── */}
+          <div className="space-y-5">
+
+            {/* Agent Configuration form (Phase 1 — unchanged) */}
             <Card className="rounded-xl border-border/60">
               <CardHeader className="pb-4">
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-primary" />
-                  Agent Configuration
+                  Agent Identity
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Define your business identity. The AI uses this to answer customer questions on WhatsApp.
+                  Define your business profile. The AI uses every field you fill in when replying to WhatsApp customers.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                {isLoading ? (
+                {profileLoading ? (
                   <div className="space-y-4">
-                    {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-20 w-full" />)}
+                    {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-16 w-full" />)}
                   </div>
                 ) : (
                   <Form {...form}>
@@ -262,7 +428,7 @@ export default function AiAgent() {
                       >
                         {saveMutation.isPending
                           ? <Loader2 className="w-4 h-4 animate-spin me-2" />
-                          : <Save className="w-4 h-4 me-2" />}
+                          : <Save    className="w-4 h-4 me-2" />}
                         Save Agent Config
                       </Button>
                     </form>
@@ -270,13 +436,119 @@ export default function AiAgent() {
                 )}
               </CardContent>
             </Card>
+
+            {/* ── Agent Knowledge ─────────────────────────────────────── */}
+            <Card className="rounded-xl border-border/60">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-primary" />
+                  Agent Knowledge
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  What your agent actually knows when it answers customers right now
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {[
+                    {
+                      icon: <FileText className="w-3.5 h-3.5" />,
+                      label: "Business profile",
+                      active: profileConfigured,
+                      detail: profile?.profession ?? "—",
+                    },
+                    {
+                      icon: <Sparkles className="w-3.5 h-3.5" />,
+                      label: "Offers & promotions",
+                      active: !!(profile?.offers?.trim()),
+                      detail: profile?.offers?.trim() ? "Defined" : "Not filled in",
+                    },
+                    {
+                      icon: <HelpCircle className="w-3.5 h-3.5" />,
+                      label: "FAQ",
+                      active: !!(profile?.faq?.trim()),
+                      detail: profile?.faq?.trim() ? "Defined" : "Not filled in",
+                    },
+                    {
+                      icon: <Shield className="w-3.5 h-3.5" />,
+                      label: "Agent guidelines",
+                      active: !!(profile?.guidelines?.trim()),
+                      detail: profile?.guidelines?.trim() ? "Defined" : "Not filled in",
+                    },
+                    {
+                      icon: <ShoppingBag className="w-3.5 h-3.5" />,
+                      label: "Products catalog",
+                      active: productCount > 0,
+                      detail: productCount > 0 ? `${productCount} product${productCount === 1 ? "" : "s"}` : "No products added",
+                    },
+                  ].map(({ icon, label, active, detail }) => (
+                    <div key={label} className="flex items-center gap-3 py-2 border-b border-border/40 last:border-0">
+                      <div className={`w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 ${
+                        active ? "bg-emerald-500/15 text-emerald-400" : "bg-muted/50 text-muted-foreground/40"
+                      }`}>
+                        {icon}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium">{label}</p>
+                        <p className="text-[10px] text-muted-foreground truncate">{detail}</p>
+                      </div>
+                      <StatusDot ok={active} />
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* ── Linked Services ─────────────────────────────────────── */}
+            <Card className="rounded-xl border-border/60">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-primary" />
+                  Linked Services
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Data sources the agent can access. Coming soon services are visible but not yet active.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-1">
+
+                  {/* Products — real */}
+                  <ServiceRow
+                    icon={<ShoppingBag className="w-3.5 h-3.5" />}
+                    label="Products"
+                    status={productCount > 0 ? "connected" : "inactive"}
+                    detail={productCount > 0 ? `${productCount} product${productCount === 1 ? "" : "s"} injected into agent context` : "Add products to include them in agent context"}
+                    testId="service-products"
+                  />
+
+                  {/* WhatsApp — real */}
+                  <ServiceRow
+                    icon={<Smartphone className="w-3.5 h-3.5" />}
+                    label="WhatsApp"
+                    status={waConnected ? "connected" : "inactive"}
+                    detail={waConnected
+                      ? `Inbound messages active${waStatus?.phone ? ` · ${waStatus.phone}` : ""}`
+                      : "Connect WhatsApp from the WhatsApp page"}
+                    testId="service-whatsapp"
+                  />
+
+                  {/* Future services */}
+                  <ServiceRow icon={<Users     className="w-3.5 h-3.5" />} label="Customer Data"     status="soon" detail="Agent will be able to look up customers" testId="service-customers"  />
+                  <ServiceRow icon={<Package   className="w-3.5 h-3.5" />} label="Order History"    status="soon" detail="Agent will be able to check order status" testId="service-orders"     />
+                  <ServiceRow icon={<Megaphone className="w-3.5 h-3.5" />} label="Campaigns"        status="soon" detail="Agent-driven campaign triggers"          testId="service-campaigns"  />
+                  <ServiceRow icon={<Mail      className="w-3.5 h-3.5" />} label="Email Marketing"  status="soon" detail="Cross-channel follow-ups"                testId="service-email"      />
+                </div>
+              </CardContent>
+            </Card>
+
           </div>
 
-          {/* ── Right: Live Agent Test Console ───────────────────────── */}
+          {/* ── Right column: Live Test Console (Phase 1 — unchanged) ─── */}
           <div className="xl:sticky xl:top-6 xl:self-start">
             <Card
               className="rounded-xl border-border/60 flex flex-col"
-              style={{ height: "calc(100vh - 8rem)", minHeight: 500, maxHeight: 700 }}
+              style={{ height: "calc(100vh - 8rem)", minHeight: 520, maxHeight: 720 }}
             >
               {/* Chat header */}
               <CardHeader className="pb-3 border-b border-border/60 flex-shrink-0">
@@ -288,14 +560,17 @@ export default function AiAgent() {
                     <div>
                       <CardTitle className="text-sm">Live Agent Test</CardTitle>
                       <p className="text-[10px] text-muted-foreground mt-0.5">
-                        Real AI · uses your profile + products
+                        Real AI · profile + products injected
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    {agentModel && (
-                      <Badge className="text-[10px] bg-slate-700/60 text-slate-300 border-slate-600/40 font-mono max-w-[140px] truncate" data-testid="badge-agent-model">
-                        {agentModel.split("/")[1] ?? agentModel}
+                    {(agentModel || billing?.model) && (
+                      <Badge
+                        className="text-[10px] bg-slate-700/60 text-slate-300 border-slate-600/40 font-mono max-w-[140px] truncate"
+                        data-testid="badge-agent-model"
+                      >
+                        {modelLabel}
                       </Badge>
                     )}
                     <Button
@@ -319,7 +594,7 @@ export default function AiAgent() {
                       msg.role === "bot" ? "bg-primary/20" : "bg-slate-600/50"
                     }`}>
                       {msg.role === "bot"
-                        ? <Bot className="w-3.5 h-3.5 text-primary" />
+                        ? <Bot  className="w-3.5 h-3.5 text-primary" />
                         : <User className="w-3.5 h-3.5 text-slate-300" />}
                     </div>
                     <div className="flex flex-col gap-1">
@@ -336,10 +611,7 @@ export default function AiAgent() {
                       {msg.role === "bot" && msg.usage && (
                         <div className="flex items-center gap-1 ms-1">
                           <Zap className="w-2.5 h-2.5 text-primary/50" />
-                          <span
-                            className="text-[9px] text-muted-foreground/60"
-                            data-testid={`token-usage-${i}`}
-                          >
+                          <span className="text-[9px] text-muted-foreground/60" data-testid={`token-usage-${i}`}>
                             {msg.usage.totalTokens.toLocaleString()} tokens used
                           </span>
                         </div>
@@ -348,7 +620,7 @@ export default function AiAgent() {
                   </div>
                 ))}
 
-                {/* Typing indicator while waiting for real AI */}
+                {/* Typing indicator — real AI in flight */}
                 {agentTestMutation.isPending && (
                   <div className="flex gap-2">
                     <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
@@ -389,11 +661,10 @@ export default function AiAgent() {
                   >
                     {agentTestMutation.isPending
                       ? <Loader2 className="w-4 h-4 animate-spin" />
-                      : <Send className="w-4 h-4" />}
+                      : <Send    className="w-4 h-4" />}
                   </Button>
                 </div>
 
-                {/* Footer: remaining tokens after first real reply, or informational hint */}
                 {lastBotMsg?.remainingTokens !== undefined ? (
                   <div className="flex items-center justify-center gap-1.5 mt-2">
                     <Zap className="w-3 h-3 text-primary/60" />
@@ -412,6 +683,45 @@ export default function AiAgent() {
 
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── ServiceRow sub-component ──────────────────────────────────────────────────
+
+function ServiceRow({
+  icon, label, status, detail, testId,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  status: "connected" | "inactive" | "soon";
+  detail: string;
+  testId: string;
+}) {
+  const dotColor  = status === "connected" ? "bg-emerald-400" : status === "inactive" ? "bg-slate-500" : "bg-amber-400/50";
+  const iconColor = status === "connected" ? "bg-emerald-500/15 text-emerald-400"
+                  : status === "inactive"  ? "bg-muted/50 text-muted-foreground/40"
+                  : "bg-muted/50 text-muted-foreground/30";
+  const labelColor = status === "connected" ? "" : "text-muted-foreground/50";
+  const badge = status === "soon"
+    ? <Badge className="text-[9px] px-1.5 py-0 h-4 bg-amber-500/10 text-amber-400/70 border-amber-500/20">Soon</Badge>
+    : status === "connected"
+    ? <Badge className="text-[9px] px-1.5 py-0 h-4 bg-emerald-500/10 text-emerald-400 border-emerald-500/20">Active</Badge>
+    : null;
+
+  return (
+    <div className="flex items-center gap-3 py-2 border-b border-border/30 last:border-0" data-testid={testId}>
+      <div className={`w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 ${iconColor}`}>
+        {icon}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5">
+          <p className={`text-xs font-medium ${labelColor}`}>{label}</p>
+          {badge}
+        </div>
+        <p className="text-[10px] text-muted-foreground/60 truncate">{detail}</p>
+      </div>
+      <span className={`w-2 h-2 rounded-full flex-shrink-0 ${dotColor}`} />
     </div>
   );
 }

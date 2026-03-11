@@ -644,6 +644,7 @@ router.get("/billing/usage-summary", async (req: AuthRequest, res: Response) => 
       estimatedCost,
       currency,
       sellTokenPricePer1M: sellPricePer1M,
+      model: adminSettings?.defaultModel ?? "openai/gpt-4o-mini",
       note: "Indicative cost. Final invoice will be issued separately.",
     });
   } catch (e: any) {
