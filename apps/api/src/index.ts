@@ -103,6 +103,11 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 async function runStartupMigrations() {
   try {
     await db.execute(sql`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT NOW()`);
+    await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS sku TEXT`);
+    await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS category TEXT`);
+    await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'`);
+    await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT`);
+    await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT NOW()`);
   } catch (err: any) {
     console.warn("[Migration] startup migration warning (non-fatal):", err.message);
   }

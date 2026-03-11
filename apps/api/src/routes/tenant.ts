@@ -2,7 +2,7 @@ import { Router, type Response } from "express";
 import axios from "axios";
 import { z } from "zod";
 import { storage } from "@whatsdash/database";
-import { insertCustomerSchema } from "@shared/schema";
+import { insertCustomerSchema, insertProductSchema } from "@shared/schema";
 import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGateway.js";
 import { getRemainingTokens } from "../services/limits.js";
 import { PLAN_LIMITS } from "../config/limits.js";
@@ -73,16 +73,29 @@ router.get("/products", async (req: AuthRequest, res: Response) => {
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 router.post("/products", async (req: AuthRequest, res: Response) => {
-  try { res.json(await storage.createProduct({ ...req.body, tenantId: req.tenant!.id })); }
-  catch (e: any) { res.status(400).json({ error: e.message }); }
+  try {
+    const parsed = insertProductSchema.omit({ tenantId: true }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+    res.json(await storage.createProduct({ ...parsed.data, tenantId: req.tenant!.id }));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 router.patch("/products/:id", async (req: AuthRequest, res: Response) => {
-  try { res.json(await storage.updateProduct(req.params.id, req.body)); }
-  catch (e: any) { res.status(400).json({ error: e.message }); }
+  try {
+    const product = await storage.getProduct(req.params.id);
+    if (!product || product.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Product not found" });
+    const { tenantId: _, ...body } = req.body;
+    const parsed = insertProductSchema.omit({ tenantId: true }).partial().safeParse(body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+    res.json(await storage.updateProduct(req.params.id, parsed.data));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 router.delete("/products/:id", async (req: AuthRequest, res: Response) => {
-  try { await storage.deleteProduct(req.params.id); res.json({ success: true }); }
-  catch (e: any) { res.status(500).json({ error: e.message }); }
+  try {
+    const product = await storage.getProduct(req.params.id);
+    if (!product || product.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Product not found" });
+    await storage.deleteProduct(req.params.id);
+    res.json({ success: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 // ── Customers ──────────────────────────────────────────────────────────────────

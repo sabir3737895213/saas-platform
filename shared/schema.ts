@@ -44,6 +44,11 @@ export const products = pgTable("products", {
   name: text("name").notNull(),
   price: real("price").notNull(),
   description: text("description"),
+  sku: text("sku"),
+  category: text("category"),
+  status: text("status").notNull().default("active"),
+  imageUrl: text("image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const customers = pgTable("customers", {
@@ -125,7 +130,7 @@ export const usageLogs = pgTable("usage_logs", {
 // ── Zod insert schemas ─────────────────────────────────────────────────────────
 export const insertTenantSchema = createInsertSchema(tenants).omit({ id: true });
 export const insertBusinessProfileSchema = createInsertSchema(businessProfiles).omit({ id: true });
-export const insertProductSchema = createInsertSchema(products).omit({ id: true });
+export const insertProductSchema = createInsertSchema(products).omit({ id: true, createdAt: true });
 export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true });
 export const insertConversationSchema = createInsertSchema(conversations).omit({ id: true, createdAt: true });
 export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true });

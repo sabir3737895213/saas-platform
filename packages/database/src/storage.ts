@@ -39,6 +39,7 @@ export interface IStorage {
   upsertBusinessProfile(data: InsertBusinessProfile): Promise<BusinessProfile>;
 
   getProducts(tenantId: string): Promise<Product[]>;
+  getProduct(id: string): Promise<Product | undefined>;
   createProduct(data: InsertProduct): Promise<Product>;
   updateProduct(id: string, data: Partial<InsertProduct>): Promise<Product>;
   deleteProduct(id: string): Promise<void>;
@@ -224,7 +225,12 @@ export class DrizzleStorage implements IStorage {
 
   // ── Products ───────────────────────────────────────────────────────────────
   async getProducts(tenantId: string) {
-    return db.select().from(products).where(eq(products.tenantId, tenantId)) as Promise<Product[]>;
+    return db.select().from(products).where(eq(products.tenantId, tenantId)).orderBy(desc(products.createdAt)) as Promise<Product[]>;
+  }
+
+  async getProduct(id: string) {
+    const rows = await db.select().from(products).where(eq(products.id, id));
+    return rows[0] as Product | undefined;
   }
 
   async createProduct(data: InsertProduct) {
