@@ -115,6 +115,19 @@ async function runStartupMigrations() {
     await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'`);
     await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT`);
     await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT NOW()`);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS orders (
+        id          VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id   VARCHAR NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        customer_id VARCHAR REFERENCES customers(id) ON DELETE SET NULL,
+        product_id  VARCHAR REFERENCES products(id) ON DELETE SET NULL,
+        amount      REAL NOT NULL,
+        currency    VARCHAR(3) NOT NULL DEFAULT 'USD',
+        status      TEXT NOT NULL DEFAULT 'pending',
+        note        TEXT,
+        created_at  TIMESTAMP NOT NULL DEFAULT NOW()
+      )
+    `);
   } catch (err: any) {
     console.warn("[Migration] startup migration warning (non-fatal):", err.message);
   }

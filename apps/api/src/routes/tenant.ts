@@ -6,7 +6,7 @@ import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import { storage } from "@whatsdash/database";
-import { insertCustomerSchema, insertProductSchema } from "@shared/schema";
+import { insertCustomerSchema, insertProductSchema, insertOrderSchema } from "@shared/schema";
 
 import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGateway.js";
 import { getRemainingTokens } from "../services/limits.js";
@@ -162,6 +162,34 @@ router.delete("/customers/:id", async (req: AuthRequest, res: Response) => {
     await storage.deleteCustomer(req.params.id);
     res.json({ success: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Orders ────────────────────────────────────────────────────────────────────
+const VALID_ORDER_STATUSES = ["pending", "confirmed", "completed", "cancelled"] as const;
+
+router.get("/orders", async (req: AuthRequest, res: Response) => {
+  try { res.json(await storage.getOrders(req.tenant!.id)); }
+  catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/orders", async (req: AuthRequest, res: Response) => {
+  try {
+    const parsed = insertOrderSchema.omit({ tenantId: true }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+    res.status(201).json(await storage.createOrder({ ...parsed.data, tenantId: req.tenant!.id }));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
+});
+
+router.patch("/orders/:id/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const order = await storage.getOrder(req.params.id);
+    if (!order || order.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Order not found" });
+    const { status } = req.body;
+    if (!status || !VALID_ORDER_STATUSES.includes(status)) {
+      return res.status(400).json({ error: `status must be one of: ${VALID_ORDER_STATUSES.join(", ")}` });
+    }
+    res.json(await storage.updateOrderStatus(req.params.id, status));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 
 // ── Conversations ──────────────────────────────────────────────────────────────

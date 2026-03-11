@@ -1,6 +1,7 @@
 import { db, eq, desc, sql, and, gte, isNull, or, isNotNull } from "./client.js";
 import {
   admins, tenants, businessProfiles, products, customers,
+  orders,
   conversations, messages, whatsappSessions, campaigns,
   usageLogs, adminAuditLogs, adminSettings,
   contacts, emailCampaigns, emailLogs,
@@ -13,6 +14,7 @@ import type {
   BusinessProfile, InsertBusinessProfile,
   Product, InsertProduct,
   Customer, InsertCustomer,
+  Order, InsertOrder,
   Conversation, InsertConversation,
   Message, InsertMessage,
   WhatsAppSession, Campaign, InsertCampaign,
@@ -50,6 +52,11 @@ export interface IStorage {
   createCustomer(data: InsertCustomer): Promise<Customer>;
   updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer>;
   deleteCustomer(id: string): Promise<void>;
+
+  getOrders(tenantId: string): Promise<Order[]>;
+  getOrder(id: string): Promise<Order | undefined>;
+  createOrder(data: InsertOrder): Promise<Order>;
+  updateOrderStatus(id: string, status: string): Promise<Order>;
 
   getConversations(tenantId: string): Promise<(Conversation & { customer: Customer; lastMessage?: Message })[]>;
   getConversation(id: string): Promise<Conversation | undefined>;
@@ -276,6 +283,26 @@ export class DrizzleStorage implements IStorage {
 
   async deleteCustomer(id: string) {
     await db.delete(customers).where(eq(customers.id, id));
+  }
+
+  // ── Orders ─────────────────────────────────────────────────────────────────
+  async getOrders(tenantId: string) {
+    return db.select().from(orders).where(eq(orders.tenantId, tenantId)).orderBy(desc(orders.createdAt)) as Promise<Order[]>;
+  }
+
+  async getOrder(id: string) {
+    const rows = await db.select().from(orders).where(eq(orders.id, id));
+    return rows[0] as Order | undefined;
+  }
+
+  async createOrder(data: InsertOrder) {
+    const rows = await db.insert(orders).values(data as any).returning();
+    return rows[0] as Order;
+  }
+
+  async updateOrderStatus(id: string, status: string) {
+    const rows = await db.update(orders).set({ status }).where(eq(orders.id, id)).returning();
+    return rows[0] as Order;
   }
 
   // ── Conversations ──────────────────────────────────────────────────────────

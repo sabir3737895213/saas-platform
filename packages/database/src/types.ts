@@ -186,6 +186,20 @@ export interface Devis {
 
 export type InsertDevis = Omit<Devis, "id" | "createdAt" | "updatedAt">;
 
+export interface Order {
+  id: string;
+  tenantId: string;
+  customerId: string | null;
+  productId: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  note: string | null;
+  createdAt: Date;
+}
+
+export type InsertOrder = Omit<Order, "id" | "createdAt">;
+
 // Insert types
 export type InsertTenant = Omit<Tenant, "id">;
 export type InsertBusinessProfile = Omit<BusinessProfile, "id">;
