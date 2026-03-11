@@ -35,7 +35,7 @@ router.post("/stripe", async (req: Request, res: Response) => {
         const tenantId = session.metadata?.tenantId;
         const planType = session.metadata?.planType as "PRO" | "BUSINESS" | undefined;
         if (tenantId) {
-          await storage.updateTenant(tenantId, { status: "ACTIVE", ...(planType ? { plan: planType } : {}) } as any);
+          await storage.updateTenant(tenantId, { status: "ACTIVE", paymentVerified: true, ...(planType ? { plan: planType } : {}) } as any);
           console.log(`✅ Tenant ${tenantId} activated. Plan: ${planType ?? "unchanged"}`);
         }
         break;
@@ -58,7 +58,10 @@ router.post("/stripe", async (req: Request, res: Response) => {
       case "invoice.payment_failed": {
         const invoice = event.data.object as Stripe.Invoice;
         const tenantId = invoice.subscription_details?.metadata?.tenantId;
-        if (tenantId) console.warn(`⚠️  Invoice payment failed for tenant ${tenantId}`);
+        if (tenantId) {
+          await storage.updateTenant(tenantId, { status: "SUSPENDED" } as any);
+          console.warn(`⚠️  Invoice payment failed for tenant ${tenantId} — account suspended`);
+        }
         break;
       }
     }
