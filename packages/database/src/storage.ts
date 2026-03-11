@@ -138,6 +138,7 @@ export interface IStorage {
   getContact(id: string): Promise<Contact | undefined>;
   upsertContacts(tenantId: string, rows: Array<{ email: string; firstName?: string; lastName?: string }>): Promise<{ imported: number; skipped: number }>;
   deleteContact(id: string): Promise<void>;
+  unsubscribeContact(id: string): Promise<void>;
 
   getEmailCampaigns(tenantId: string): Promise<EmailCampaign[]>;
   getEmailCampaign(id: string): Promise<EmailCampaign | undefined>;
@@ -638,6 +639,10 @@ export class DrizzleStorage implements IStorage {
 
   async deleteContact(id: string) {
     await db.delete(contacts).where(eq(contacts.id, id));
+  }
+
+  async unsubscribeContact(id: string) {
+    await db.update(contacts).set({ unsubscribedAt: new Date() }).where(eq(contacts.id, id));
   }
 
   async getEmailCampaigns(tenantId: string) {

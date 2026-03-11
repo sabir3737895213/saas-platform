@@ -1,0 +1,79 @@
+Approved. Implement Email Pass 1 now: critical security, correctness, and compliance fixes first.
+No dashboard redesign yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve current SaaS flows
+- Do NOT redesign the frontend in this pass
+- Do NOT change the DB schema unless absolutely required
+- Focus only on security, correctness, and unsubscribe compliance
+- Keep BullMQ/in-process fallback architecture intact
+- Keep requirePaymentVerified intact
+- Keep rate-limit sleep intact
+
+IMPLEMENT NOW:
+
+1) Ownership/security guards
+- Add ownership guard to:
+  - DELETE /contacts/:id
+  - PATCH /campaigns/:id
+  - DELETE /campaigns/:id
+- Use the same tenant ownership pattern already used elsewhere in the app
+
+2) Prevent deleting QUEUED campaigns
+- Backend must reject DELETE if campaign.status === "QUEUED"
+- Return a safe conflict response (409)
+
+3) Fix QUEUED-forever bug
+- If in-process email execution fails early (for example getResend() failure), do not leave campaign stuck in QUEUED
+- Ensure campaign becomes FAILED safely
+
+4) Real unsubscribe link
+- Replace {{UNSUBSCRIBE_URL}} with a real unsubscribe mechanism
+- Smallest safe approach:
+  - token-based unsubscribe
+  - public route
+  - no auth required
+  - sets unsubscribedAt correctly
+- Keep it simple and production-safe
+- Do not require a new table if avoidable
+
+5) Import cleanup
+- Import EMAIL_LIMITS directly from config/limits
+- Do not import it through the worker file
+
+DO NOT IMPLEMENT NOW:
+- dashboard redesign
+- Resend delivery webhooks
+- open/click tracking
+- manual single-contact add UI
+- import limits per plan
+- admin email stats frontend
+- major frontend redesign
+
+BEFORE EDITING:
+Show exact files to change and confirm:
+- frontend redesign is excluded
+- schema changes are avoided unless absolutely necessary
+- scope is limited to security + correctness + unsubscribe
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - contact/campaign ownership guard works
+   - QUEUED campaign cannot be deleted
+   - failed in-process send becomes FAILED
+   - unsubscribe link works and sets unsubscribedAt
+   - EMAIL_LIMITS import is direct and clean

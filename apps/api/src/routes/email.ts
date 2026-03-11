@@ -4,7 +4,8 @@ import { parse } from "csv-parse";
 import { Readable } from "stream";
 import { storage } from "@whatsdash/database";
 import { enqueueEmailCampaign } from "../lib/emailQueue.js";
-import { EMAIL_LIMITS, getResend } from "../workers/email.worker.js";
+import { EMAIL_LIMITS } from "../config/limits.js";
+import { getResend } from "../workers/email.worker.js";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -28,6 +29,9 @@ router.get("/contacts", async (req: Request, res: Response) => {
 });
 
 router.delete("/contacts/:id", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant.id;
+  const contact = await storage.getContact(req.params.id);
+  if (!contact || contact.tenantId !== tenantId) return res.status(404).json({ error: "Not found" });
   await storage.deleteContact(req.params.id);
   res.json({ ok: true });
 });
@@ -103,6 +107,9 @@ router.post("/campaigns", async (req: Request, res: Response) => {
 });
 
 router.patch("/campaigns/:id", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant.id;
+  const existing = await storage.getEmailCampaign(req.params.id);
+  if (!existing || existing.tenantId !== tenantId) return res.status(404).json({ error: "Not found" });
   const { name, subject, content, scheduledAt } = req.body;
   const campaign = await storage.updateEmailCampaign(req.params.id, {
     ...(name && { name }),
@@ -114,6 +121,10 @@ router.patch("/campaigns/:id", async (req: Request, res: Response) => {
 });
 
 router.delete("/campaigns/:id", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant.id;
+  const campaign = await storage.getEmailCampaign(req.params.id);
+  if (!campaign || campaign.tenantId !== tenantId) return res.status(404).json({ error: "Not found" });
+  if (campaign.status === "QUEUED") return res.status(409).json({ error: "Cannot delete a campaign that is currently being sent" });
   await storage.deleteEmailCampaign(req.params.id);
   res.json({ ok: true });
 });

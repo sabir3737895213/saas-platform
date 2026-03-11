@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import crypto from "crypto";
 import { storage } from "@whatsdash/database";
 import type { EmailJobData } from "../lib/emailQueue.js";
 import { EMAIL_LIMITS } from "../config/limits.js";
@@ -18,6 +19,13 @@ function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+function buildUnsubscribeUrl(contactId: string): string {
+  const secret = process.env.SESSION_SECRET ?? "whatsdash-unsub-secret";
+  const token = crypto.createHmac("sha256", secret).update(contactId).digest("hex");
+  const base = (process.env.APP_URL ?? "").replace(/\/$/, "") || "https://whatsdash.app";
+  return `${base}/api/email/unsubscribe?c=${encodeURIComponent(contactId)}&token=${encodeURIComponent(token)}`;
+}
+
 function wrapWithUnsubscribeFooter(html: string): string {
   return `${html}
 <br/><br/>
@@ -30,13 +38,24 @@ function wrapWithUnsubscribeFooter(html: string): string {
 
 export async function runEmailCampaignInProcess(data: EmailJobData): Promise<void> {
   const { tenantId, campaignId, contacts, subject, content, fromEmail } = data;
-  const html = wrapWithUnsubscribeFooter(content);
+
+  let resend: Resend;
+  try {
+    resend = getResend();
+  } catch (err: any) {
+    await storage.updateEmailCampaign(campaignId, { status: "FAILED" });
+    console.error(`[EmailWorker] Campaign ${campaignId} aborted — ${err.message}`);
+    return;
+  }
+
+  const htmlTemplate = wrapWithUnsubscribeFooter(content);
   let sentCount = 0;
   let failedCount = 0;
 
   for (const contact of contacts) {
     try {
-      const { data: result, error } = await getResend().emails.send({
+      const html = htmlTemplate.replace("{{UNSUBSCRIBE_URL}}", buildUnsubscribeUrl(contact.id));
+      const { data: result, error } = await resend.emails.send({
         from: fromEmail,
         to: contact.email,
         subject,

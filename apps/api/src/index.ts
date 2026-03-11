@@ -7,6 +7,7 @@ import cors from "cors";
 import { createServer } from "http";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 import authRouter from "./routes/auth.js";
 import tenantRouter from "./routes/tenant.js";
 import adminRouter from "./routes/admin.js";
@@ -76,7 +77,31 @@ app.use("/api/tenant", tenantMiddleware(), tenantRouter);
 // ── Admin routes ───────────────────────────────────────────────────────────────
 app.use("/api/admin", adminRouter);
 
-// ── Email Marketing (tenant-gated) ────────────────────────────────────────────
+// ── Public unsubscribe (no auth, token-verified) ────────────────────────────
+function unsubscribeHtml(title: string, message: string): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title></head><body style="font-family:sans-serif;text-align:center;padding:64px;background:#0f0f0f;color:#e5e5e5"><h2 style="color:#14b8a6">${title}</h2><p style="color:#aaa;max-width:400px;margin:16px auto">${message}</p></body></html>`;
+}
+
+app.get("/api/email/unsubscribe", async (req: Request, res: Response) => {
+  const { c: contactId, token } = req.query as { c?: string; token?: string };
+  if (!contactId || !token) {
+    return res.status(400).send(unsubscribeHtml("Invalid Link", "This unsubscribe link is missing required parameters."));
+  }
+  const secret = process.env.SESSION_SECRET ?? "whatsdash-unsub-secret";
+  const expected = crypto.createHmac("sha256", secret).update(contactId).digest("hex");
+  if (expected !== token) {
+    return res.status(400).send(unsubscribeHtml("Invalid Link", "This unsubscribe link is invalid or has expired."));
+  }
+  try {
+    const contact = await storage.getContact(contactId);
+    if (!contact) return res.status(404).send(unsubscribeHtml("Not Found", "Contact not found."));
+    if (!contact.unsubscribedAt) await storage.unsubscribeContact(contactId);
+    return res.send(unsubscribeHtml("Unsubscribed", "You have been removed from our mailing list and will no longer receive marketing emails."));
+  } catch (err: any) {
+    return res.status(500).send(unsubscribeHtml("Error", "Something went wrong. Please try again later."));
+  }
+});
+
 app.use("/api/tenant/email", tenantMiddleware(), emailRouter);
 app.use("/api/tenant/devis", tenantMiddleware(), devisRouter);
 app.use("/api/tenant/devis-settings", tenantMiddleware(), devisSettingsRouter);
