@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -6,30 +6,51 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Mail, Upload, Plus, Send, Trash2, BarChart2, Users, FileText, Calendar, CheckCircle, XCircle, Clock, AlertTriangle, FlaskConical,
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell,
+} from "recharts";
+import {
+  Mail, Upload, Plus, Send, Trash2, BarChart2, Users, FileText,
+  Calendar, CheckCircle, XCircle, Clock, AlertTriangle, FlaskConical,
+  TrendingUp, Inbox,
 } from "lucide-react";
 import type { Tenant } from "@shared/schema";
 
-interface EmailHealth { resendConfigured: boolean; fromEmailMasked: string | null; redisConfigured: boolean }
+// ── Types ──────────────────────────────────────────────────────────────────────
 
+interface EmailHealth { resendConfigured: boolean; fromEmailMasked: string | null; redisConfigured: boolean }
 interface Contact { id: string; email: string; firstName: string | null; lastName: string | null; unsubscribedAt: string | null; createdAt: string | null }
 interface Campaign { id: string; name: string; subject: string; content: string; status: string; scheduledAt: string | null; sentCount: number | null; failedCount: number | null; createdAt: string | null }
 interface EmailLog { id: string; email: string; status: string; resendId: string | null; error: string | null; createdAt: string | null }
 interface EmailStats { totalContacts: number; emailsSentThisMonth: number; campaignCount: number; monthlyLimit: number; plan: string }
 
+// ── Constants ─────────────────────────────────────────────────────────────────
+
 const STATUS_COLORS: Record<string, string> = {
-  DRAFT: "bg-slate-500/20 text-slate-300 border-slate-500/30",
-  QUEUED: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
+  DRAFT:     "bg-slate-500/20 text-slate-300 border-slate-500/30",
+  QUEUED:    "bg-yellow-500/20 text-yellow-300 border-yellow-500/30",
   SCHEDULED: "bg-blue-500/20 text-blue-300 border-blue-500/30",
-  SENT: "bg-green-500/20 text-green-300 border-green-500/30",
-  FAILED: "bg-red-500/20 text-red-300 border-red-500/30",
+  SENT:      "bg-green-500/20 text-green-300 border-green-500/30",
+  FAILED:    "bg-red-500/20 text-red-300 border-red-500/30",
 };
+
+const STATUS_DOT: Record<string, string> = {
+  DRAFT:     "bg-slate-400",
+  QUEUED:    "bg-yellow-400",
+  SCHEDULED: "bg-blue-400",
+  SENT:      "bg-green-400",
+  FAILED:    "bg-red-400",
+};
+
+const PIE_COLORS = ["#10b981", "#ef4444"];
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: string }) {
   return (
@@ -38,6 +59,24 @@ function StatusBadge({ status }: { status: string }) {
     </Badge>
   );
 }
+
+function QuotaBar({ used, limit }: { used: number; limit: number }) {
+  const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const color = pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-yellow-500" : "bg-emerald-500";
+  return (
+    <div className="space-y-1.5">
+      <div className="h-2.5 rounded-full bg-muted overflow-hidden">
+        <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
+      </div>
+      <div className="flex justify-between text-xs text-muted-foreground">
+        <span>{used.toLocaleString()} sent</span>
+        <span>{pct}% of {limit.toLocaleString()}</span>
+      </div>
+    </div>
+  );
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
 
 export default function EmailMarketing() {
   const { toast } = useToast();
@@ -53,15 +92,6 @@ export default function EmailMarketing() {
     queryKey: ["/api/tenant/email/health"],
     enabled: !!paymentVerified,
     refetchInterval: 30_000,
-  });
-
-  const testSendMutation = useMutation({
-    mutationFn: () => apiRequest("POST", "/api/tenant/email/test-send"),
-    onSuccess: async (res) => {
-      const d = await res.json();
-      toast({ title: "Test email sent", description: `Delivered to ${d.sentTo} (ID: ${d.resendId})` });
-    },
-    onError: (e: any) => toast({ title: "Test send failed", description: e.message, variant: "destructive" }),
   });
 
   const { data: stats, isLoading: statsLoading } = useQuery<EmailStats>({
@@ -85,6 +115,53 @@ export default function EmailMarketing() {
       headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
     }).then((r) => r.json()),
     enabled: !!selectedCampaign && !!paymentVerified,
+  });
+
+  // ── Computed real metrics ───────────────────────────────────────────────────
+
+  const agg = useMemo(() => {
+    const activeContacts = contacts?.filter(c => !c.unsubscribedAt).length ?? 0;
+    const unsubscribed   = contacts?.filter(c => !!c.unsubscribedAt).length ?? 0;
+    const totalSent      = campaigns?.reduce((s, c) => s + (c.sentCount   ?? 0), 0) ?? 0;
+    const totalFailed    = campaigns?.reduce((s, c) => s + (c.failedCount ?? 0), 0) ?? 0;
+    const deliveryRate   = totalSent + totalFailed > 0
+      ? Math.round((totalSent / (totalSent + totalFailed)) * 100)
+      : null;
+
+    const deliveryPie = totalSent + totalFailed > 0
+      ? [{ name: "Delivered", value: totalSent }, { name: "Failed", value: totalFailed }]
+      : [];
+
+    const byMonth: Record<string, { month: string; sent: number; failed: number }> = {};
+    campaigns?.forEach(c => {
+      if (!c.createdAt) return;
+      const d = new Date(c.createdAt);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleString("en", { month: "short", year: "2-digit" });
+      if (!byMonth[key]) byMonth[key] = { month: label, sent: 0, failed: 0 };
+      byMonth[key].sent   += c.sentCount   ?? 0;
+      byMonth[key].failed += c.failedCount ?? 0;
+    });
+    const sendActivity = Object.entries(byMonth)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, v]) => v);
+
+    const statusCounts: Record<string, number> = {};
+    campaigns?.forEach(c => { statusCounts[c.status] = (statusCounts[c.status] ?? 0) + 1; });
+    const statusDist = Object.entries(statusCounts).sort(([, a], [, b]) => b - a);
+
+    return { activeContacts, unsubscribed, totalSent, totalFailed, deliveryRate, deliveryPie, sendActivity, statusDist };
+  }, [contacts, campaigns]);
+
+  // ── Mutations ──────────────────────────────────────────────────────────────
+
+  const testSendMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/tenant/email/test-send"),
+    onSuccess: async (res) => {
+      const d = await res.json();
+      toast({ title: "Test email sent", description: `Delivered to ${d.sentTo} (ID: ${d.resendId})` });
+    },
+    onError: (e: any) => toast({ title: "Test send failed", description: e.message, variant: "destructive" }),
   });
 
   const importMutation = useMutation({
@@ -132,6 +209,8 @@ export default function EmailMarketing() {
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
+  // ── Paywall ────────────────────────────────────────────────────────────────
+
   if (!paymentVerified) {
     return (
       <div className="p-6 flex items-center justify-center h-full">
@@ -146,32 +225,67 @@ export default function EmailMarketing() {
     );
   }
 
+  const isDataLoading = statsLoading || contactsLoading || campaignsLoading;
+  const isEmpty = !isDataLoading && !contacts?.length && !campaigns?.length;
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-start justify-between gap-4">
+
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Email Marketing</h1>
           <p className="text-muted-foreground text-sm mt-1">Send targeted email campaigns to your contacts</p>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => testSendMutation.mutate()}
-          disabled={testSendMutation.isPending || !health?.resendConfigured}
-          className="shrink-0"
-          data-testid="button-test-send"
-        >
-          <FlaskConical className="w-4 h-4 mr-2" />
-          {testSendMutation.isPending ? "Sending…" : "Send Test Email"}
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => testSendMutation.mutate()}
+            disabled={testSendMutation.isPending || !health?.resendConfigured}
+            data-testid="button-test-send"
+          >
+            <FlaskConical className="w-4 h-4 mr-2" />
+            {testSendMutation.isPending ? "Sending…" : "Send Test"}
+          </Button>
+          <input
+            type="file"
+            accept=".csv"
+            ref={fileRef}
+            className="hidden"
+            data-testid="input-csv-file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) importMutation.mutate(f);
+              e.target.value = "";
+            }}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => fileRef.current?.click()}
+            disabled={importMutation.isPending}
+            data-testid="button-import-csv"
+          >
+            <Upload className="w-4 h-4 mr-2" />
+            {importMutation.isPending ? "Importing…" : "Import CSV"}
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => { setShowNewCampaign(true); setActiveTab("campaigns"); }}
+            data-testid="button-new-campaign-header"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            New Campaign
+          </Button>
+        </div>
       </div>
 
-      {/* Resend config banner */}
+      {/* ── Config banners ─────────────────────────────────────────────────── */}
       {health && !health.resendConfigured && (
-        <div
-          className="flex items-start gap-3 p-4 border border-amber-500/20 bg-amber-500/10 rounded-lg"
-          data-testid="banner-resend-unconfigured"
-        >
+        <div className="flex items-start gap-3 p-4 border border-amber-500/20 bg-amber-500/10 rounded-lg" data-testid="banner-resend-unconfigured">
           <AlertTriangle className="text-amber-400 h-5 w-5 mt-0.5 shrink-0" />
           <div className="text-sm">
             <p className="font-semibold text-amber-400">Email sending is not configured</p>
@@ -182,96 +296,252 @@ export default function EmailMarketing() {
           </div>
         </div>
       )}
-
       {health?.resendConfigured && health.fromEmailMasked && (
-        <div
-          className="flex items-center gap-2 px-3 py-2 border border-green-500/20 bg-green-500/10 rounded-lg text-sm text-green-400"
-          data-testid="banner-resend-configured"
-        >
+        <div className="flex items-center gap-2 px-3 py-2 border border-green-500/20 bg-green-500/10 rounded-lg text-sm text-green-400" data-testid="banner-resend-configured">
           <CheckCircle className="w-4 h-4 shrink-0" />
-          Resend configured — sending from <code className="ml-1 font-mono">{health.fromEmailMasked}</code>
-          {health.redisConfigured && <span className="ml-2 text-xs text-muted-foreground">(BullMQ enabled)</span>}
+          Sending from <code className="ml-1 font-mono">{health.fromEmailMasked}</code>
+          {health.redisConfigured && <span className="ml-2 text-xs text-muted-foreground">(BullMQ queue enabled)</span>}
         </div>
       )}
 
-      {/* Stats row */}
+      {/* ── Getting started (first-time empty state) ───────────────────────── */}
+      {isEmpty && (
+        <Card className="border-dashed border-border/60">
+          <CardContent className="pt-10 pb-10 text-center space-y-4">
+            <Inbox className="w-10 h-10 mx-auto text-muted-foreground/50" />
+            <div>
+              <p className="font-semibold text-sm">Start building your audience</p>
+              <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                Import a CSV of contacts, then create and send your first campaign. Your delivery stats will appear here automatically.
+              </p>
+            </div>
+            <div className="flex justify-center gap-3 flex-wrap">
+              <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} data-testid="button-import-csv-empty">
+                <Upload className="w-4 h-4 mr-2" /> Import CSV
+              </Button>
+              <Button size="sm" onClick={() => { setShowNewCampaign(true); setActiveTab("campaigns"); }} data-testid="button-new-campaign-empty">
+                <Plus className="w-4 h-4 mr-2" /> New Campaign
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── KPI cards ──────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {statsLoading ? (
+        {isDataLoading ? (
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)
         ) : (
           <>
             <Card data-testid="stat-total-contacts">
               <CardContent className="pt-5 pb-4">
-                <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><Users className="w-3.5 h-3.5" /> Contacts</div>
-                <p className="text-2xl font-bold">{stats?.totalContacts ?? 0}</p>
+                <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                  <Users className="w-3.5 h-3.5" /> Total Contacts
+                </div>
+                <p className="text-2xl font-bold">{contacts?.length ?? 0}</p>
+                {agg.unsubscribed > 0 && (
+                  <p className="text-xs text-muted-foreground mt-0.5">{agg.unsubscribed} unsubscribed</p>
+                )}
               </CardContent>
             </Card>
+
+            <Card data-testid="stat-active-subscribers">
+              <CardContent className="pt-5 pb-4">
+                <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                  <CheckCircle className="w-3.5 h-3.5" /> Active Subscribers
+                </div>
+                <p className="text-2xl font-bold">{agg.activeContacts}</p>
+                {contacts?.length ? (
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {contacts.length > 0 ? Math.round((agg.activeContacts / contacts.length) * 100) : 0}% of list
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+
             <Card data-testid="stat-emails-sent">
               <CardContent className="pt-5 pb-4">
-                <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><Send className="w-3.5 h-3.5" /> Sent this month</div>
+                <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                  <Send className="w-3.5 h-3.5" /> Sent This Month
+                </div>
                 <p className="text-2xl font-bold">{stats?.emailsSentThisMonth ?? 0}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">of {(stats?.monthlyLimit ?? 0).toLocaleString()} limit</p>
               </CardContent>
             </Card>
-            <Card data-testid="stat-monthly-limit">
-              <CardContent className="pt-5 pb-4">
-                <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><Mail className="w-3.5 h-3.5" /> Monthly limit</div>
-                <p className="text-2xl font-bold">{stats?.monthlyLimit ?? 0}</p>
-              </CardContent>
-            </Card>
+
             <Card data-testid="stat-campaigns">
               <CardContent className="pt-5 pb-4">
-                <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1"><FileText className="w-3.5 h-3.5" /> Campaigns</div>
+                <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                  <FileText className="w-3.5 h-3.5" /> Campaigns
+                </div>
                 <p className="text-2xl font-bold">{stats?.campaignCount ?? 0}</p>
+                {agg.statusDist.length > 0 && (
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {agg.statusDist.find(([s]) => s === "SENT")?.[1] ?? 0} sent
+                  </p>
+                )}
               </CardContent>
             </Card>
           </>
         )}
       </div>
 
+      {/* ── Visualization row ──────────────────────────────────────────────── */}
+      {!isDataLoading && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+          {/* Monthly quota */}
+          <Card data-testid="card-monthly-quota">
+            <CardHeader className="pb-2 pt-4 px-5">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-muted-foreground" /> Monthly Quota
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-5 pb-5 space-y-3">
+              {stats ? (
+                <>
+                  <QuotaBar used={stats.emailsSentThisMonth} limit={stats.monthlyLimit} />
+                  <p className="text-xs text-muted-foreground">
+                    {Math.max(0, stats.monthlyLimit - stats.emailsSentThisMonth).toLocaleString()} emails remaining this month on {stats.plan} plan
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">No data</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Delivery overview */}
+          <Card data-testid="card-delivery-overview">
+            <CardHeader className="pb-2 pt-4 px-5">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <BarChart2 className="w-4 h-4 text-muted-foreground" /> Delivery Overview
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-5 pb-5">
+              {agg.deliveryPie.length > 0 ? (
+                <div className="flex items-center gap-4">
+                  <PieChart width={80} height={80}>
+                    <Pie data={agg.deliveryPie} cx={35} cy={35} innerRadius={22} outerRadius={38} dataKey="value" strokeWidth={0}>
+                      {agg.deliveryPie.map((_, i) => <Cell key={i} fill={PIE_COLORS[i]} />)}
+                    </Pie>
+                  </PieChart>
+                  <div className="space-y-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+                      <span className="text-muted-foreground">Delivered</span>
+                      <span className="font-semibold ml-auto">{agg.totalSent.toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
+                      <span className="text-muted-foreground">Failed</span>
+                      <span className="font-semibold ml-auto">{agg.totalFailed.toLocaleString()}</span>
+                    </div>
+                    {agg.deliveryRate !== null && (
+                      <div className="pt-1 border-t border-border">
+                        <span className="text-muted-foreground">Delivery rate</span>
+                        <span className="font-bold ml-2 text-emerald-400">{agg.deliveryRate}%</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground py-4 text-center">No send data yet</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Campaign status breakdown */}
+          <Card data-testid="card-status-breakdown">
+            <CardHeader className="pb-2 pt-4 px-5">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <Clock className="w-4 h-4 text-muted-foreground" /> Campaign Status
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-5 pb-5">
+              {agg.statusDist.length > 0 ? (
+                <div className="space-y-2">
+                  {agg.statusDist.map(([status, count]) => (
+                    <div key={status} className="flex items-center gap-2 text-xs">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[status] ?? "bg-muted"}`} />
+                      <span className="text-muted-foreground flex-1">{status}</span>
+                      <span className="font-semibold">{count}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground py-4 text-center">No campaigns yet</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* ── Send activity chart (real data: campaigns grouped by month) ────── */}
+      {!isDataLoading && agg.sendActivity.length > 0 && (
+        <Card data-testid="card-send-activity">
+          <CardHeader className="pb-2 pt-4 px-5">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-muted-foreground" /> Send Activity
+              <span className="ml-auto text-xs font-normal text-muted-foreground">emails sent per campaign month</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 pb-5">
+            <ResponsiveContainer width="100%" height={160}>
+              <BarChart data={agg.sendActivity} barCategoryGap="30%">
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#888" }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: "#888" }} axisLine={false} tickLine={false} allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{ background: "#1a1a1a", border: "1px solid #333", borderRadius: "8px", fontSize: 12 }}
+                  labelStyle={{ color: "#aaa" }}
+                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                />
+                <Bar dataKey="sent" name="Delivered" fill="#10b981" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="failed" name="Failed" fill="#ef4444" radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── Tabs ───────────────────────────────────────────────────────────── */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="mb-4">
-          <TabsTrigger value="contacts" data-testid="tab-contacts">Contacts</TabsTrigger>
-          <TabsTrigger value="campaigns" data-testid="tab-campaigns">Campaigns</TabsTrigger>
+          <TabsTrigger value="contacts" data-testid="tab-contacts">
+            Contacts {contacts?.length ? <span className="ml-1.5 text-xs text-muted-foreground">({contacts.length})</span> : null}
+          </TabsTrigger>
+          <TabsTrigger value="campaigns" data-testid="tab-campaigns">
+            Campaigns {campaigns?.length ? <span className="ml-1.5 text-xs text-muted-foreground">({campaigns.length})</span> : null}
+          </TabsTrigger>
           <TabsTrigger value="analytics" data-testid="tab-analytics">Analytics</TabsTrigger>
         </TabsList>
 
-        {/* ── Contacts Tab ───────────────────────────────────────────────────── */}
+        {/* ── Contacts Tab ─────────────────────────────────────────────────── */}
         <TabsContent value="contacts" className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium text-muted-foreground">{contacts?.length ?? 0} contacts</h2>
-            <div className="flex gap-2">
-              <input
-                type="file"
-                accept=".csv"
-                ref={fileRef}
-                className="hidden"
-                data-testid="input-csv-file"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) importMutation.mutate(f);
-                  e.target.value = "";
-                }}
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => fileRef.current?.click()}
-                disabled={importMutation.isPending}
-                data-testid="button-import-csv"
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                {importMutation.isPending ? "Importing…" : "Import CSV"}
-              </Button>
-            </div>
+            <h2 className="text-sm font-medium text-muted-foreground">
+              {agg.activeContacts} active · {agg.unsubscribed} unsubscribed
+            </h2>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => fileRef.current?.click()}
+              disabled={importMutation.isPending}
+              data-testid="button-import-csv-tab"
+            >
+              <Upload className="w-4 h-4 mr-2" />
+              {importMutation.isPending ? "Importing…" : "Import CSV"}
+            </Button>
           </div>
 
           {contactsLoading ? (
-            <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
+            <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
           ) : !contacts?.length ? (
             <Card>
               <CardContent className="pt-10 pb-10 text-center text-muted-foreground text-sm">
                 <Upload className="w-8 h-8 mx-auto mb-3 opacity-40" />
-                No contacts yet. Import a CSV file with email, first_name, last_name columns.
+                <p className="font-medium">No contacts yet</p>
+                <p className="text-xs mt-1">Upload a CSV file with <code>email</code>, <code>first_name</code>, <code>last_name</code> columns.</p>
               </CardContent>
             </Card>
           ) : (
@@ -288,9 +558,9 @@ export default function EmailMarketing() {
                   </thead>
                   <tbody>
                     {contacts.map((c) => (
-                      <tr key={c.id} className="border-b border-border last:border-0 hover:bg-muted/30" data-testid={`row-contact-${c.id}`}>
+                      <tr key={c.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors" data-testid={`row-contact-${c.id}`}>
                         <td className="px-4 py-2.5 font-mono text-xs">{c.email}</td>
-                        <td className="px-4 py-2.5 text-muted-foreground">
+                        <td className="px-4 py-2.5 text-muted-foreground text-xs">
                           {[c.firstName, c.lastName].filter(Boolean).join(" ") || "—"}
                         </td>
                         <td className="px-4 py-2.5">
@@ -320,28 +590,13 @@ export default function EmailMarketing() {
           )}
         </TabsContent>
 
-        {/* ── Campaigns Tab ──────────────────────────────────────────────────── */}
+        {/* ── Campaigns Tab ────────────────────────────────────────────────── */}
         <TabsContent value="campaigns" className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium text-muted-foreground">{campaigns?.length ?? 0} campaigns</h2>
-            <Dialog open={showNewCampaign} onOpenChange={setShowNewCampaign}>
-              <DialogTrigger asChild>
-                <Button size="sm" data-testid="button-new-campaign">
-                  <Plus className="w-4 h-4 mr-2" /> New Campaign
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-lg">
-                <DialogHeader>
-                  <DialogTitle>Create Campaign</DialogTitle>
-                </DialogHeader>
-                <NewCampaignForm
-                  onCreated={() => {
-                    setShowNewCampaign(false);
-                    queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/campaigns"] });
-                  }}
-                />
-              </DialogContent>
-            </Dialog>
+            <Button size="sm" onClick={() => setShowNewCampaign(true)} data-testid="button-new-campaign">
+              <Plus className="w-4 h-4 mr-2" /> New Campaign
+            </Button>
           </div>
 
           {campaignsLoading ? (
@@ -350,30 +605,36 @@ export default function EmailMarketing() {
             <Card>
               <CardContent className="pt-10 pb-10 text-center text-muted-foreground text-sm">
                 <FileText className="w-8 h-8 mx-auto mb-3 opacity-40" />
-                No campaigns yet. Create your first email campaign.
+                <p className="font-medium">No campaigns yet</p>
+                <p className="text-xs mt-1">Create a campaign, write your content, and send it to your active subscribers.</p>
               </CardContent>
             </Card>
           ) : (
             <div className="space-y-3">
               {campaigns.map((c) => (
                 <Card key={c.id} data-testid={`card-campaign-${c.id}`}>
-                  <CardContent className="pt-4 pb-4">
+                  <CardContent className="pt-4 pb-4 px-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium truncate" data-testid={`text-campaign-name-${c.id}`}>{c.name}</span>
+                          <span className="font-medium text-sm truncate" data-testid={`text-campaign-name-${c.id}`}>{c.name}</span>
                           <StatusBadge status={c.status} />
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5 truncate">{c.subject}</p>
-                        <div className="flex gap-3 mt-1.5 text-xs text-muted-foreground">
-                          {c.sentCount != null && c.sentCount > 0 && (
-                            <span className="flex items-center gap-1"><CheckCircle className="w-3 h-3 text-green-400" />{c.sentCount} sent</span>
+                        <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+                          {(c.sentCount ?? 0) > 0 && (
+                            <span className="flex items-center gap-1"><CheckCircle className="w-3 h-3 text-green-400" />{c.sentCount} delivered</span>
                           )}
-                          {c.failedCount != null && c.failedCount > 0 && (
+                          {(c.failedCount ?? 0) > 0 && (
                             <span className="flex items-center gap-1"><XCircle className="w-3 h-3 text-red-400" />{c.failedCount} failed</span>
                           )}
                           {c.scheduledAt && (
                             <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{new Date(c.scheduledAt).toLocaleString()}</span>
+                          )}
+                          {c.createdAt && (
+                            <span className="flex items-center gap-1 text-muted-foreground/60">
+                              Created {new Date(c.createdAt).toLocaleDateString()}
+                            </span>
                           )}
                         </div>
                       </div>
@@ -420,7 +681,7 @@ export default function EmailMarketing() {
           )}
         </TabsContent>
 
-        {/* ── Analytics Tab ─────────────────────────────────────────────────── */}
+        {/* ── Analytics Tab ────────────────────────────────────────────────── */}
         <TabsContent value="analytics" className="space-y-4">
           <div className="flex items-center gap-3">
             <select
@@ -432,9 +693,9 @@ export default function EmailMarketing() {
               }}
               data-testid="select-campaign-logs"
             >
-              <option value="">-- Select a campaign --</option>
+              <option value="">— Select a campaign —</option>
               {campaigns?.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>{c.name} ({c.status})</option>
               ))}
             </select>
           </div>
@@ -443,7 +704,8 @@ export default function EmailMarketing() {
             <Card>
               <CardContent className="pt-10 pb-10 text-center text-muted-foreground text-sm">
                 <BarChart2 className="w-8 h-8 mx-auto mb-3 opacity-40" />
-                Select a campaign to view delivery logs.
+                <p className="font-medium">Select a campaign</p>
+                <p className="text-xs mt-1">Choose a campaign above to see per-recipient delivery logs.</p>
               </CardContent>
             </Card>
           ) : logsLoading ? (
@@ -473,7 +735,7 @@ export default function EmailMarketing() {
                         <td className="px-4 py-2.5 font-mono text-xs">{l.email}</td>
                         <td className="px-4 py-2.5">
                           {l.status === "SENT" ? (
-                            <span className="flex items-center gap-1 text-green-400 text-xs"><CheckCircle className="w-3 h-3" /> Sent</span>
+                            <span className="flex items-center gap-1 text-green-400 text-xs"><CheckCircle className="w-3 h-3" /> Delivered</span>
                           ) : (
                             <span className="flex items-center gap-1 text-red-400 text-xs"><XCircle className="w-3 h-3" /> Failed</span>
                           )}
@@ -492,9 +754,27 @@ export default function EmailMarketing() {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* ── New Campaign Dialog ───────────────────────────────────────────── */}
+      <Dialog open={showNewCampaign} onOpenChange={setShowNewCampaign}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create Campaign</DialogTitle>
+          </DialogHeader>
+          <NewCampaignForm
+            onCreated={() => {
+              setShowNewCampaign(false);
+              queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/campaigns"] });
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
+
+// ── New Campaign Form ─────────────────────────────────────────────────────────
 
 function NewCampaignForm({ onCreated }: { onCreated: () => void }) {
   const { toast } = useToast();

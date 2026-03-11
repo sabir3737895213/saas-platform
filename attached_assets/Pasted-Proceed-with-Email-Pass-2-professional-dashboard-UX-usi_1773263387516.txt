@@ -1,0 +1,88 @@
+Proceed with Email Pass 2: professional dashboard UX using REAL DATA ONLY.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes possible
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve current SaaS flows
+- Do NOT touch backend security/correctness fixes from Pass 1
+- Do NOT invent fake analytics
+- Do NOT add mocked charts or fake open/click metrics
+- Use only real data that already exists in the backend
+- Keep the email sending architecture untouched
+
+GOAL:
+Upgrade the Email Marketing page from a functional/basic tab page into a more professional SaaS dashboard using real existing data only.
+
+IMPLEMENT ONLY:
+
+1) Better dashboard hierarchy
+- make the page feel like a real pro dashboard
+- keep tabs if useful, but improve the overall information architecture
+- include a strong Overview section
+
+2) KPI cards using real data only
+Use only real metrics already available from the existing backend/storage:
+- total contacts
+- active subscribers
+- sent this month
+- campaigns total
+- failed sends
+- success/delivery ratio if derivable from real sent/failed data
+
+3) Real charts/visual summaries only
+Using existing real data only, add lightweight visualizations such as:
+- send trend over time
+- list growth or contacts growth
+- campaign status distribution
+- sent vs failed distribution
+If a metric is not truly available, do NOT fake it.
+
+4) Better quick actions
+Make top actions more visible and professional:
+- Import CSV
+- New campaign
+- Send test email
+- Add contact only if it can be supported without broad backend work; otherwise do not fake it
+
+5) Better empty states and sectioning
+- more professional empty states
+- clearer guidance for first-time users
+- better spacing, cards, and layout hierarchy
+
+6) Keep Contacts / Campaigns / Analytics usable
+- improve presentation and UX
+- do not break existing real functionality
+
+DO NOT IMPLEMENT NOW:
+- fake open-rate or click-rate
+- Resend webhook analytics
+- manual add-contact backend if it does not already exist
+- major backend rewrites
+- new email provider logic
+
+BEFORE EDITING:
+Show exact frontend files to change and confirm:
+- backend logic remains untouched
+- analytics will use real data only
+- no fake metrics will be introduced
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) which metrics are real vs not implemented
+4) manual verification checklist for:
+   - dashboard feels more professional
+   - KPIs use real data
+   - charts use real data only
+   - no fake analytics are shown
+   - existing contacts/campaigns flows still work
