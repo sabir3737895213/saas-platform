@@ -1,0 +1,95 @@
+Do a FULL PRODUCT + ARCHITECTURE AUDIT for the tenant-side AI Agents module.
+No edits yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Audit first, no code changes yet
+- Show exact file paths + line numbers
+- Do NOT refactor anything
+- Do NOT change casing of existing filenames
+- Preserve all existing SaaS flows
+- Focus only on the tenant-side AI Agents module in this pass
+
+IMPORTANT PRODUCT CONTEXT:
+The current AI Agent page is too basic.
+We do NOT want only a simple settings form.
+
+We want a PROFESSIONAL AI Agents workspace where the tenant can:
+1) configure the agent identity/personality
+2) chat with the agent directly in a test console
+3) choose which SaaS services/data the AI agent can access
+4) bind the agent to a real AI model/provider
+5) understand that every AI action consumes tokens
+6) use the AI agent across multiple services (WhatsApp, Email, Customers, Conversations, Products, Orders, Campaigns, etc.)
+
+DESIRED PRODUCT DIRECTION:
+The AI Agents area should feel more like a real "AI control center" or "agent workspace", not just a settings page.
+Think:
+- agent dashboard
+- service/data access toggles
+- linked services overview
+- live test chat
+- model/provider visibility
+- token usage awareness
+- safe permissions by service
+
+AUDIT THESE AREAS:
+1) Current tenant AI Agent page
+2) AI test page / preview chat
+3) support widget linkage
+4) backend AI routes/services
+5) business profile save/load
+6) token accounting for AI usage
+7) storage/persistence
+8) what services the AI can already access
+9) what services it cannot access yet
+10) whether the current architecture can support a true cross-service AI agent
+
+INSPECT SPECIFICALLY:
+- sidebar route/page for Agents IA
+- ai-agent frontend page
+- ai-test frontend page
+- support widget frontend
+- tenant AI routes
+- aiGateway.ts
+- handleIncomingMessage
+- callOpenRouterForTenant
+- any profile/config storage
+- any admin AI/shared logic that could be reused
+- token usage / billing linkage
+- any mocked or partial AI behavior
+
+SEARCH FOR:
+- ai-agent
+- ai test
+- ai profile
+- business profile
+- support-chat
+- aiGateway
+- callOpenRouterForTenant
+- handleIncomingMessage
+- assistant
+- model
+- token
+- provider
+- save profile
+- load profile
+
+OUTPUT FORMAT:
+1) AI Agents architecture summary
+2) Exact file paths + line numbers
+3) What already exists and is solid
+4) What is too basic / weak / fragile
+5) Which SaaS services are already linked to the AI
+6) Which SaaS services are NOT linked yet
+7) What a professional AI Agents workspace should include for V1
+8) Smallest safe implementation plan split into phases
+   - Phase 1: core correctness / persistence / linkage
+   - Phase 2: pro dashboard / permissions / service linking UI
+   - Phase 3: advanced agent capabilities if needed
+9) What should NOT be changed yet
+10) Do NOT implement yet
+Wait for approval
