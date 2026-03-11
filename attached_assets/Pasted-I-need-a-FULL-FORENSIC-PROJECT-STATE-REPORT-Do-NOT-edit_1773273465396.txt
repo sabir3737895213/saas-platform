@@ -1,0 +1,99 @@
+I need a FULL FORENSIC PROJECT STATE REPORT.
+Do NOT edit any code.
+
+LANGUAGE:
+- English
+- Short, structured, practical
+
+CRITICAL:
+I suspect the project was rolled back / overwritten / reset.
+I need the CURRENT real state of the repo before any edits.
+
+DO NOT CHANGE ANY FILE.
+DO NOT FIX ANYTHING.
+ONLY AUDIT.
+
+Produce a general report with these sections:
+
+1) Git / workspace state
+- git status
+- git branch
+- git log --oneline -n 20
+- whether there are unstaged / untracked / deleted files
+- whether this looks like a rollback or overwrite
+
+2) Route/page inventory
+List all currently registered tenant routes from App.tsx and sidebar entries from sidebar.tsx.
+Highlight anything missing compared to a normal SaaS tenant app:
+- dashboard
+- whatsapp
+- conversations
+- customers
+- devis builder
+- devis
+- downloads devis
+- ai test
+- ai agent
+- flow builder
+- price quotes
+- email marketing
+- campaigns
+- products
+- orders
+- apps
+- billing
+- settings
+- company profile
+- pricing plans
+- integrations
+
+3) Devis module current state
+Inspect all Devis-related files and tell me:
+- what pages currently exist
+- what backend routes currently exist
+- what settings pages currently exist
+- what pricing/company profile pages currently exist
+- what is real vs missing
+- whether anything looks reverted to an older version
+
+Search for:
+- devis
+- quote
+- pdf
+- company-profile
+- company-pricing
+- devis-settings
+- downloads devis
+- preview-rates
+- public quote
+- price book
+- enabledTrades
+
+4) File damage / missing work
+Identify:
+- pages that became “Coming Soon”
+- deleted files
+- dead files
+- routes that exist but are no longer reachable
+- places where advanced work appears missing or reverted
+
+5) Cross-check clues
+Point out signs of reset/overwrite such as:
+- hardcoded old UI returning
+- previously real pages now missing
+- missing routes
+- old constants reappearing
+- components/pages no longer referenced
+
+6) Output format
+Return:
+- CURRENT STATE SUMMARY
+- LIKELY WHAT HAPPENED
+- HIGH-RISK MISSING AREAS
+- DEVIS STATUS
+- ROUTES CURRENTLY PRESENT
+- FILES THAT LOOK REVERTED OR LOST
+
+Again:
+DO NOT EDIT ANYTHING.
+JUST AUDIT THE CURRENT REAL STATE.
