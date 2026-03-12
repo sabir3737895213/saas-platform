@@ -252,4 +252,19 @@ router.post("/ai-chat", adminMiddleware(), async (req: AdminRequest, res: Respon
   }
 });
 
+router.get("/openrouter-budget", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try {
+    const key = process.env.OPENROUTER_API_KEY;
+    if (!key) return res.json({ available: false, reason: "OPENROUTER_API_KEY not configured" });
+    const r = await fetch("https://openrouter.ai/api/v1/auth/key", {
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    if (!r.ok) return res.json({ available: false, reason: `OpenRouter responded ${r.status}` });
+    const body = await r.json() as any;
+    res.json({ available: true, data: body.data });
+  } catch (e: any) {
+    res.json({ available: false, reason: e.message });
+  }
+});
+
 export default router;

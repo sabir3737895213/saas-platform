@@ -39,6 +39,7 @@ import AuditLogs from "@/pages/admin/audit-logs";
 import AdminSettingsPage from "@/pages/admin/admin-settings";
 import AiUsagePage from "@/pages/admin/ai-usage";
 import AdminAiAgent from "@/pages/admin/admin-ai-agent";
+import CreditsPage from "@/pages/admin/credits";
 import EmailMarketing from "@/pages/tenant/email-marketing";
 import DevisAI from "@/pages/tenant/devis";
 import DevisBuilder from "@/pages/tenant/devis-builder";
@@ -140,6 +141,7 @@ function AdminLayout() {
               <Route path="audit-logs" element={<AdminRoute><AuditLogs /></AdminRoute>} />
               <Route path="ai-agent"   element={<AdminRoute><AdminAiAgent /></AdminRoute>} />
               <Route path="ai-usage"   element={<AdminRoute><AiUsagePage /></AdminRoute>} />
+              <Route path="credits"    element={<AdminRoute><CreditsPage /></AdminRoute>} />
               <Route path="settings"   element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
               <Route path="*"          element={<NotFound />} />
             </Routes>

@@ -1,0 +1,91 @@
+Implement an Admin Credits & Usage pass.
+This is for the SaaS owner/admin control panel.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes possible
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve current tenant flows
+- Preserve current billing/token accounting logic
+- Focus only on admin-side visibility and admin-side manual token top-up controls
+
+IMPORTANT PRODUCT CONTEXT:
+The SaaS owner wants to test the product using their own OpenRouter credits.
+The admin panel must help the owner:
+1) see real OpenRouter budget/credit information if possible
+2) manually add token allowance to tenants/users for testing
+3) see real consumption/usage clearly
+4) remove demo-feeling and make admin data more operational
+
+GOAL:
+Upgrade the admin panel so it becomes a real control surface for:
+- OpenRouter usage visibility
+- tenant token management
+- manual top-up for testing and operations
+
+IMPLEMENT IN PHASED, SAFE WAY:
+
+PHASE 1 — Audit existing admin token/top-up controls
+- inspect what admin routes already exist for:
+  - tenant patch/update
+  - payment verification
+  - token top-up
+  - usage stats
+- inspect what admin pages already show
+- identify what is already real and reusable
+
+PHASE 2 — Add/upgrade admin UI
+Use existing real routes wherever possible.
+Add to the admin panel:
+1) a real Tenant Credit Control section
+   - select/search tenant
+   - show current plan
+   - show tokens used / remaining if available
+   - allow admin top-up from the UI
+   - include quick top-up presets + custom amount
+
+2) a real Usage / Consumption section
+   - recent usage
+   - per-tenant usage if already available
+   - top-up actions visible if already logged
+
+3) improve admin dashboard honesty
+   - remove or reduce demo-feeling metrics where appropriate
+   - prefer real DB-driven values only
+
+PHASE 3 — OpenRouter budget visibility
+- check whether the current OpenRouter integration can safely expose remaining API key credits/budget
+- if possible, add a read-only OpenRouter budget/info block for admin
+- if not safely possible right now, add an honest placeholder/status note instead of fake numbers
+
+IMPORTANT:
+Do NOT invent a fixed "$5 = X exact tokens" rule.
+OpenRouter cost depends on model and token type (input/output), so if you show any estimate:
+- label it clearly as an estimate
+- tie it to the current default model
+- do not present it as an exact guaranteed conversion
+
+BEFORE EDITING:
+Show exact files/routes to change and confirm:
+- what top-up backend already exists
+- what admin UI already exists
+- whether OpenRouter budget can be read safely or not
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) what is real vs estimated
+3) why it is safe
+4) manual verification checklist for:
+   - admin can top up a tenant
+   - updated tenant balance is visible
+   - usage data is real
+   - OpenRouter budget block is honest

@@ -5,7 +5,7 @@ import {
   SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, Megaphone, ShieldCheck, ScrollText, Settings, Activity, Bot } from "lucide-react";
+import { LayoutDashboard, Users, Megaphone, ShieldCheck, ScrollText, Settings, Activity, Bot, Coins } from "lucide-react";
 
 export function AdminSidebar() {
   const { t } = useTranslation();
@@ -16,6 +16,7 @@ export function AdminSidebar() {
     { key: "tenants",         url: "/admin/tenants",      icon: Users,           label: t("nav.tenants") },
     { key: "globalCampaigns", url: "/admin/campaigns",    icon: Megaphone,       label: t("nav.globalCampaigns") },
     { key: "aiAgent",         url: "/admin/ai-agent",     icon: Bot,             label: "AI Agent" },
+    { key: "credits",         url: "/admin/credits",      icon: Coins,           label: "Credits & Usage" },
     { key: "aiUsage",         url: "/admin/ai-usage",     icon: Activity,        label: "AI Usage" },
     { key: "auditLogs",       url: "/admin/audit-logs",   icon: ScrollText,      label: "Audit Logs" },
     { key: "settings",        url: "/admin/settings",     icon: Settings,        label: "Platform Settings" },
