@@ -1,0 +1,74 @@
+Approved. Implement ONLY these 2 light fixes in Devis Builder.
+Keep the scope minimal and preserve the current good result.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve all current Devis/Quotes/PDF flows
+- Do NOT change the final generated result quality
+- Do NOT change Project step behavior unless required by step removal
+- Do NOT change Generate step behavior unless required by step removal
+- Focus only on:
+  1) fixing Location dropdown data
+  2) removing the Trades step entirely
+
+IMPLEMENT NOW:
+
+1) Fix Location step
+- Investigate why Country options are no longer appearing
+- Fix the Country dropdown so the list loads correctly again
+- Investigate why the Language dropdown only shows FR / incomplete options
+- Restore the full intended language options
+- Keep the current design/layout
+
+2) Remove Trades step completely
+- Remove the Trades stage from the Devis Builder flow
+- The flow must become:
+  1) Location
+  2) Project
+  3) Generate
+
+- Remove Trades from:
+  - step indicators / progress UI
+  - navigation logic
+  - next/back step logic
+  - any unnecessary empty-state messaging related to trades
+  - any unnecessary search/filter UI related to trades
+
+- Preserve the current good result of Project and Generate
+- If the AI previously inferred trades automatically, keep the best safe behavior without forcing a separate Trades step
+- Do not degrade the generated output
+
+IMPORTANT:
+- We want a lighter, cleaner builder
+- Do not break generation
+- Do not break existing backend routes
+- Do not touch unrelated Devis pages
+
+BEFORE EDITING:
+Show exact files to change and confirm:
+- Project step will remain intact
+- Generate step will remain intact
+- PDF/quotes/devis routes are untouched
+- scope is limited to Location fix + Trades removal
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist for:
+   - Country dropdown works again
+   - Language dropdown shows full expected options
+   - Devis Builder now has only 3 steps
+   - Project step still works
+   - Generate step still works
+   - final generated result is preserved

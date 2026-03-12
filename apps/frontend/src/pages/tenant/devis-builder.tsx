@@ -14,7 +14,6 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -22,13 +21,10 @@ import {
 } from "@/components/ui/table";
 import {
   Hammer, ChevronRight, ChevronLeft, Check, Loader2,
-  MapPin, Wrench, FileText, Sparkles, ArrowRight, Settings,
-  ChevronDown, ChevronUp, ListChecks, Upload, X,
+  MapPin, FileText, Sparkles, ArrowRight, Settings, Upload, X,
 } from "lucide-react";
 
 interface Country { code: string; name: string; currency: string; vatRate: number; languages: string[] }
-interface WorkStage { id: string; title: string; description: string; unit?: string; notes?: string; qualityChecks?: string[] }
-interface Trade { key: string; label: string; unit: string; description: string; baseTotal: number; parentKey?: string | null; group?: string | null; stages?: WorkStage[] }
 interface DevisSettings { country: string; city: string | null; defaultMarginPct: number; vatRateDefault: number; locale: string }
 interface RatePreview {
   country: string; city: string | null; currency: string; vatRate: number;
@@ -36,11 +32,15 @@ interface RatePreview {
   rates: Record<string, { label: string; unit: string; laborRate: number; materialRate: number; totalRate: number }>;
 }
 
+const LANGUAGE_LABELS: Record<string, string> = {
+  FR: "French", DE: "German", IT: "Italian", NL: "Dutch",
+  ES: "Spanish", PT: "Portuguese", AR: "Arabic", PL: "Polish", EN: "English",
+};
+
 const STEPS = [
   { id: 1, title: "Location", icon: MapPin },
-  { id: 2, title: "Trades",   icon: Wrench },
-  { id: 3, title: "Project",  icon: FileText },
-  { id: 4, title: "Generate", icon: Sparkles },
+  { id: 2, title: "Project",  icon: FileText },
+  { id: 3, title: "Generate", icon: Sparkles },
 ];
 
 export default function DevisBuilderPage() {
@@ -55,9 +55,6 @@ export default function DevisBuilderPage() {
   const [vatOverride, setVatOverride] = useState<string>("");
 
   const [selectedTrades, setSelectedTrades] = useState<string[]>([]);
-  const [showAdvancedTrades, setShowAdvancedTrades] = useState(false);
-  const [expandedStages, setExpandedStages] = useState<string | null>(null);
-  const [tradeSearch, setTradeSearch] = useState("");
 
   const [projectTitle, setProjectTitle] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
@@ -75,8 +72,7 @@ export default function DevisBuilderPage() {
   const [pdfFileName, setPdfFileName] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
 
-  const { data: countries = [] } = useQuery<Country[]>({ queryKey: ["/api/tenant/devis/countries"] });
-  const { data: allTrades = [] } = useQuery<Trade[]>({ queryKey: ["/api/tenant/devis/trades"] });
+  const { data: countries = [], isLoading: countriesLoading } = useQuery<Country[]>({ queryKey: ["/api/tenant/devis/countries"] });
   const { data: settings, isLoading: settingsLoading } = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
   const { data: companyProfile } = useQuery<{ companyName?: string | null }>({ queryKey: ["/api/tenant/devis-settings/company-profile"] });
 
@@ -145,8 +141,7 @@ export default function DevisBuilderPage() {
         setProjectDescription((prev) => (prev.trim() ? prev + "\n\n" + data.extractedText.slice(0, 800) : data.extractedText.slice(0, 800)));
       }
       if (data.structured?.tradeHints?.length && selectedTrades.length === 0) {
-        const hints = data.structured.tradeHints as string[];
-        setSelectedTrades((prev) => [...new Set([...prev, ...hints.filter((h) => allTrades.some((t) => t.key === h))])]);
+        setSelectedTrades(data.structured.tradeHints as string[]);
       }
     } catch (err: any) {
       setPdfError(err.message ?? "PDF upload failed");
@@ -154,7 +149,7 @@ export default function DevisBuilderPage() {
     } finally {
       setPdfUploading(false);
     }
-  }, [projectTitle, allTrades, selectedTrades]);
+  }, [projectTitle, selectedTrades]);
 
   const generateMutation = useMutation({
     mutationFn: () =>
@@ -180,58 +175,9 @@ export default function DevisBuilderPage() {
     },
     onError: (e: any) => {
       toast({ title: "Generation failed", description: e.message, variant: "destructive" });
-      setStep(3);
+      setStep(2);
     },
   });
-
-  const toggleTrade = (key: string) => {
-    setSelectedTrades((prev) =>
-      prev.includes(key) ? prev.filter((t) => t !== key) : [...prev, key]
-    );
-  };
-
-  const parentTrades = useMemo(() => allTrades.filter((t) => !t.parentKey), [allTrades]);
-
-  const tradesByParent = useMemo(() => {
-    const map: Record<string, Trade[]> = {};
-    allTrades.filter((t) => !!t.parentKey).forEach((t) => {
-      const pk = t.parentKey!;
-      if (!map[pk]) map[pk] = [];
-      map[pk].push(t);
-    });
-    return map;
-  }, [allTrades]);
-
-  const searchQuery = tradeSearch.trim().toLowerCase();
-
-  const filteredParentTrades = useMemo(() => {
-    if (!searchQuery) return parentTrades;
-    return parentTrades.filter((t) =>
-      t.label.toLowerCase().includes(searchQuery) ||
-      t.description.toLowerCase().includes(searchQuery)
-    );
-  }, [parentTrades, searchQuery]);
-
-  const filteredTradesByParent = useMemo(() => {
-    if (!searchQuery) return tradesByParent;
-    const map: Record<string, Trade[]> = {};
-    Object.entries(tradesByParent).forEach(([pk, children]) => {
-      const filtered = children.filter((t) =>
-        t.label.toLowerCase().includes(searchQuery) ||
-        t.description.toLowerCase().includes(searchQuery)
-      );
-      if (filtered.length > 0) map[pk] = filtered;
-    });
-    return map;
-  }, [tradesByParent, searchQuery]);
-
-  const filteredParentsWithResults = useMemo(() => {
-    if (!searchQuery) return parentTrades;
-    return parentTrades.filter((p) =>
-      filteredParentTrades.some((t) => t.key === p.key) ||
-      (filteredTradesByParent[p.key]?.length ?? 0) > 0
-    );
-  }, [parentTrades, filteredParentTrades, filteredTradesByParent, searchQuery]);
 
   const canNext1 = country.length === 2 && !!language;
   const canNext3 = projectDescription.trim().length >= 20;
@@ -246,18 +192,17 @@ export default function DevisBuilderPage() {
       return;
     }
     setShowDescError(false);
-    setStep(4);
+    setStep(3);
     generateMutation.mutate();
   }, [canNext3, generateMutation]);
 
   const stepDetails = [
     { label: "Country", value: selectedCountryProfile?.name ?? country },
     { label: "City", value: city || "Not specified" },
-    { label: "Language", value: language },
+    { label: "Language", value: LANGUAGE_LABELS[language] ?? language },
     { label: "Quality", value: quality },
     { label: "Plan", value: plan.charAt(0).toUpperCase() + plan.slice(1) },
     { label: "VAT", value: vatOverride ? vatOverride + "%" : "Country default" },
-    { label: "Trades", value: selectedTrades.length === 0 ? "All applicable" : selectedTrades.length + " selected" },
     { label: "Margin", value: marginPct + "%" },
   ];
 
@@ -354,18 +299,22 @@ export default function DevisBuilderPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Country *</Label>
-                <Select value={country} onValueChange={setCountry}>
-                  <SelectTrigger data-testid="select-builder-country">
-                    <SelectValue placeholder="Select country" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {countries.map((c) => (
-                      <SelectItem key={c.code} value={c.code}>
-                        {c.name} ({c.code}) — {c.currency} · VAT {c.vatRate}%
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {countriesLoading ? (
+                  <Skeleton className="h-9 w-full rounded-md" data-testid="skeleton-country" />
+                ) : (
+                  <Select value={country} onValueChange={setCountry}>
+                    <SelectTrigger data-testid="select-builder-country">
+                      <SelectValue placeholder="Select country" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {countries.map((c) => (
+                        <SelectItem key={c.code} value={c.code}>
+                          {c.name} ({c.code}) — {c.currency} · VAT {c.vatRate}%
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -385,8 +334,8 @@ export default function DevisBuilderPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(selectedCountryProfile?.languages ?? ["FR"]).map((l) => (
-                      <SelectItem key={l} value={l}>{l}</SelectItem>
+                    {(selectedCountryProfile?.languages ?? ["FR", "EN", "DE", "ES", "IT", "PT", "NL", "AR", "PL"]).map((l) => (
+                      <SelectItem key={l} value={l}>{LANGUAGE_LABELS[l] ?? l}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -427,7 +376,7 @@ export default function DevisBuilderPage() {
                 disabled={!canNext1}
                 data-testid="button-step1-next"
               >
-                Next: Select Trades
+                Next: Project Details
                 <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
             </div>
@@ -436,288 +385,6 @@ export default function DevisBuilderPage() {
       )}
 
       {step === 2 && (
-        <div className="space-y-4">
-          {!settingsLoading && !settings && (
-            <button
-              onClick={() => navigate("/devis-settings")}
-              data-testid="badge-devis-not-configured"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-[11px] font-medium text-amber-400 hover:bg-amber-500/20 transition-colors cursor-pointer"
-            >
-              <Settings className="w-3 h-3" />
-              <span>Devis not configured — using FR defaults</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          )}
-          <Card>
-            <CardHeader>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Wrench className="h-4 w-4 text-teal-400" />
-                    Select Trades
-                  </CardTitle>
-                  <CardDescription className="mt-1">
-                    Choose the trades involved. Leave all unchecked to let the AI determine them from your description.
-                  </CardDescription>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAdvancedTrades((v) => !v)}
-                  className="shrink-0 flex items-center gap-1.5 text-xs text-muted-foreground border border-border rounded-md px-2.5 py-1.5 hover:bg-accent transition-colors"
-                  data-testid="toggle-advanced-trades"
-                >
-                  {showAdvancedTrades ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                  {showAdvancedTrades ? "Simple view" : "Advanced trades"}
-                </button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {/* Search box */}
-              <div className="relative mb-4">
-                <Input
-                  placeholder="Search trades… (e.g. waterproof, LED, screed)"
-                  value={tradeSearch}
-                  onChange={(e) => setTradeSearch(e.target.value)}
-                  className="pl-8 h-8 text-sm"
-                  data-testid="input-trade-search"
-                />
-                <svg className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                {tradeSearch && (
-                  <button type="button" onClick={() => setTradeSearch("")} className="absolute right-2 top-1.5 text-muted-foreground hover:text-foreground" data-testid="button-clear-search">
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-              {/* Trade card renderer — defined inline so it can close over memoized state */}
-              {((): React.ReactNode => {
-                const renderCard = (trade: Trade) => {
-                  const isSelected = selectedTrades.includes(trade.key);
-                  const preview = ratePreview?.rates?.[trade.key] ?? null;
-                  const notPriced = !!ratePreview && !ratesLoading && !preview;
-                  const displayedRate = preview?.totalRate ?? null;
-                  const isSubTrade = !!trade.parentKey;
-                  return (
-                    <div
-                      key={`card-${trade.key}`}
-                      className={`flex items-start gap-3 p-3 rounded-lg border transition-colors ${
-                        notPriced
-                          ? "opacity-40 cursor-not-allowed border-border"
-                          : isSelected
-                          ? "border-teal-500/50 bg-teal-500/5 cursor-pointer"
-                          : isSubTrade
-                          ? "border-border/50 hover:border-teal-500/30 cursor-pointer bg-muted/20"
-                          : "border-border hover:border-teal-500/30 cursor-pointer"
-                      }`}
-                      onClick={() => !notPriced && toggleTrade(trade.key)}
-                      data-testid={`card-trade-${trade.key}`}
-                    >
-                      {/* stop-propagation wrapper prevents the div's onClick from firing a second time when the checkbox is clicked */}
-                      <span onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={isSelected}
-                          disabled={notPriced}
-                          onCheckedChange={() => !notPriced && toggleTrade(trade.key)}
-                          data-testid={`checkbox-trade-${trade.key}`}
-                        />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className={`text-sm font-medium ${isSubTrade ? "text-muted-foreground" : ""}`}>{trade.label}</p>
-                        <p className="text-xs text-muted-foreground/70 truncate">{trade.description}</p>
-                        {ratesLoading ? (
-                          <Skeleton className="h-3 w-24 mt-1 rounded" data-testid={`skeleton-rate-${trade.key}`} />
-                        ) : notPriced ? (
-                          <p className="text-xs text-amber-500/70 mt-0.5" data-testid={`text-notpriced-${trade.key}`}>
-                            Not priced for this country
-                          </p>
-                        ) : displayedRate !== null ? (
-                          <p className="text-xs text-teal-400 mt-0.5" data-testid={`text-rate-${trade.key}`}>
-                            ~{Math.round(displayedRate)} {ratePreview!.currency}/{trade.unit}
-                          </p>
-                        ) : (
-                          <p className="text-xs text-muted-foreground/40 mt-0.5">—</p>
-                        )}
-                      </div>
-                    </div>
-                  );
-                };
-
-                const noResults = searchQuery && filteredParentsWithResults.length === 0 && filteredParentTrades.length === 0;
-
-                if (noResults) {
-                  return (
-                    <p className="text-sm text-muted-foreground py-6 text-center" data-testid="text-no-trades-found">
-                      No trades found for "<span className="text-foreground">{tradeSearch}</span>"
-                    </p>
-                  );
-                }
-
-                if (!showAdvancedTrades) {
-                  return (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {filteredParentTrades.map(renderCard)}
-                    </div>
-                  );
-                }
-
-                return (
-                  <div className="space-y-5">
-                    {filteredParentsWithResults.map((parent) => {
-                      const allChildren = tradesByParent[parent.key] ?? [];
-                      const children = filteredTradesByParent[parent.key] ?? (searchQuery ? [] : allChildren);
-                      const showParent = !searchQuery || filteredParentTrades.some((t) => t.key === parent.key);
-                      return (
-                        <div key={`group-${parent.key}`}>
-                          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
-                            {parent.label}
-                            <span className="text-[10px] font-normal text-muted-foreground/50">
-                              {searchQuery ? `${children.length} match${children.length !== 1 ? "es" : ""}` : `${allChildren.length} sub-trades`}
-                            </span>
-                          </p>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                            {showParent && renderCard(parent)}
-                            {children.map(renderCard)}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-
-              {selectedTrades.length === 0 && (
-                <p className="text-sm text-amber-400 mt-3 flex items-center gap-1">
-                  No trades selected — AI will infer all relevant trades from your project description.
-                </p>
-              )}
-
-              {/* Stages panel for selected trades */}
-              {selectedTrades.length > 0 && (() => {
-                const withStages = allTrades.filter(
-                  (t) => selectedTrades.includes(t.key) && (t.stages?.length ?? 0) > 0
-                );
-                if (!withStages.length) return null;
-                return (
-                  <div className="mt-5 border border-border/50 rounded-lg overflow-hidden" data-testid="stages-panel">
-                    <div className="bg-muted/40 px-4 py-2.5 flex items-center gap-2">
-                      <ListChecks className="h-4 w-4 text-teal-400" />
-                      <p className="text-sm font-medium">Work Stages</p>
-                      <span className="text-xs text-muted-foreground">for {withStages.length} selected trade(s)</span>
-                    </div>
-                    <div className="divide-y divide-border/30">
-                      {withStages.map((trade) => (
-                        <div key={trade.key}>
-                          <button
-                            type="button"
-                            className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-muted/20 transition-colors text-left"
-                            onClick={() => setExpandedStages((v) => v === trade.key ? null : trade.key)}
-                            data-testid={`toggle-stages-${trade.key}`}
-                          >
-                            <span className="text-sm font-medium">{trade.label}</span>
-                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                              {trade.stages!.length} stages
-                              {expandedStages === trade.key ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                            </span>
-                          </button>
-                          {expandedStages === trade.key && (
-                            <ol className="px-4 pb-3 space-y-3">
-                              {trade.stages!.map((stage, i) => (
-                                <li key={stage.id} className="flex gap-3" data-testid={`stage-item-${stage.id}`}>
-                                  <span className="shrink-0 w-5 h-5 rounded-full bg-teal-500/10 text-teal-400 text-[10px] font-bold flex items-center justify-center mt-0.5">
-                                    {i + 1}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-sm font-medium text-foreground">{stage.title}</p>
-                                    <p className="text-xs text-muted-foreground mt-0.5">{stage.description}</p>
-                                    {stage.notes && (
-                                      <p className="text-xs text-slate-500 italic mt-1">📌 {stage.notes}</p>
-                                    )}
-                                    {stage.qualityChecks && stage.qualityChecks.length > 0 && (
-                                      <ul className="mt-1.5 space-y-0.5">
-                                        {stage.qualityChecks.map((qc, qi) => (
-                                          <li key={qi} className="text-[11px] text-teal-600 flex items-start gap-1">
-                                            <span className="shrink-0 mt-0.5">✓</span> {qc}
-                                          </li>
-                                        ))}
-                                      </ul>
-                                    )}
-                                  </div>
-                                </li>
-                              ))}
-                            </ol>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <p className="text-[10px] text-slate-600 mt-3" data-testid="debug-rate-context">
-                Selected: {selectedTrades.length} ({selectedTrades.slice(0, 5).join(", ") || "none"}) · Country: {country || "—"} · Currency: {ratePreview?.currency ?? "…"} · Preview: {ratesLoading ? "loading…" : ratePreview ? "loaded ✓" : "pending"}
-              </p>
-            </CardContent>
-          </Card>
-
-          {ratesLoading && (
-            <Card>
-              <CardContent className="py-6 flex items-center justify-center gap-2 text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading adjusted rates…
-              </CardContent>
-            </Card>
-          )}
-
-          {ratePreview && !ratesLoading && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm text-muted-foreground">
-                  Adjusted Rate Preview — {ratePreview.country}{ratePreview.city ? " / " + ratePreview.city : ""} — {quality}
-                  <span className="ml-2 text-xs">
-                    (city ×{ratePreview.cityMultiplier.toFixed(2)}, labor ×{ratePreview.laborMultiplier.toFixed(2)}, mat ×{ratePreview.materialMultiplier.toFixed(2)})
-                  </span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Trade</TableHead>
-                      <TableHead>Unit</TableHead>
-                      <TableHead className="text-right">Labor ({ratePreview.currency})</TableHead>
-                      <TableHead className="text-right">Materials ({ratePreview.currency})</TableHead>
-                      <TableHead className="text-right">Total ({ratePreview.currency})</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {Object.entries(ratePreview.rates).map(([key, rate]) => (
-                      <TableRow key={key} data-testid={`row-rate-${key}`}>
-                        <TableCell className="font-medium">{rate.label}</TableCell>
-                        <TableCell className="text-muted-foreground">/{rate.unit}</TableCell>
-                        <TableCell className="text-right">{rate.laborRate.toFixed(2)}</TableCell>
-                        <TableCell className="text-right">{rate.materialRate.toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-semibold text-teal-400">{rate.totalRate.toFixed(2)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
-
-          <div className="flex justify-between">
-            <Button variant="outline" onClick={() => setStep(1)} data-testid="button-step2-back">
-              <ChevronLeft className="h-4 w-4 mr-1" />
-              Back
-            </Button>
-            <Button onClick={() => setStep(3)} data-testid="button-step2-next">
-              Next: Project Details
-              <ChevronRight className="h-4 w-4 ml-1" />
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {step === 3 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -918,7 +585,7 @@ export default function DevisBuilderPage() {
                 </p>
               )}
               <div className="flex justify-between">
-                <Button variant="outline" onClick={() => setStep(2)} data-testid="button-step3-back">
+                <Button variant="outline" onClick={() => setStep(1)} data-testid="button-step3-back">
                   <ChevronLeft className="h-4 w-4 mr-1" />
                   Back
                 </Button>
@@ -947,7 +614,7 @@ export default function DevisBuilderPage() {
         </Card>
       )}
 
-      {step === 4 && (
+      {step === 3 && (
         <Card>
           <CardContent className="py-12">
             {generateMutation.isPending && (
@@ -1010,7 +677,7 @@ export default function DevisBuilderPage() {
             {generateMutation.isError && !generateMutation.isPending && (
               <div className="flex flex-col items-center gap-4 text-center">
                 <p className="text-destructive font-semibold">Generation failed</p>
-                <Button variant="outline" onClick={() => setStep(3)} data-testid="button-retry">
+                <Button variant="outline" onClick={() => setStep(2)} data-testid="button-retry">
                   Go Back & Retry
                 </Button>
               </div>
