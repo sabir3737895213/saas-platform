@@ -16,6 +16,7 @@ import workerRouter from "./routes/worker.js";
 import emailRouter from "./routes/email.js";
 import devisRouter from "./routes/devis.js";
 import devisSettingsRouter from "./routes/devisSettings.js";
+import { COUNTRY_PROFILES } from "./lib/countryProfiles.js";
 import offersRouter from "./routes/offers.js";
 import estimateRouter from "./routes/estimate.js";
 import quotesRouter from "./routes/quotes.js";
@@ -69,6 +70,17 @@ app.get("/api/tenant", jwtOnly(), (req: AuthRequest, res: Response) => {
   const tokenLimit = PLAN_LIMITS[safe.plan ?? "PRO"] ?? PLAN_LIMITS.PRO;
   const remainingTokens = Math.max(0, tokenLimit - (safe.tokensUsed ?? 0));
   res.json({ ...safe, tokenLimit, remainingTokens });
+});
+
+// ── Static lookup: countries list (jwtOnly — no payment/token gate needed) ────
+app.get("/api/tenant/devis/countries", jwtOnly(), (_req: Request, res: Response) => {
+  res.json(Object.entries(COUNTRY_PROFILES).map(([code, p]) => ({
+    code,
+    name: p.name,
+    currency: p.currency,
+    vatRate: p.vatRate,
+    languages: p.languages,
+  })));
 });
 
 // ── Tenant routes (payment & status gated) ────────────────────────────────────
