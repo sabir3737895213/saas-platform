@@ -391,7 +391,7 @@ router.post("/tenants/:id/apply-profile", adminMiddleware(), async (req: AdminRe
 
     await storage.createAuditLog({
       adminEmail: req.adminEmail!,
-      action:     "APPLY_AI_PROFILE",
+      actionType: "APPLY_AI_PROFILE",
       tenantId:   req.params.id,
       note:       `Admin AI generated and applied AI profile for tenant ${tenant.email}`,
     });

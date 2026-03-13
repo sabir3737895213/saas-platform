@@ -131,7 +131,7 @@ export const adminSettings = pgTable("admin_settings", {
 });
 
 export const actionTypeEnum = pgEnum("action_type", [
-  "TOP_UP", "SET_PAID", "SUSPEND", "ACTIVATE", "UPDATE_SETTINGS",
+  "TOP_UP", "SET_PAID", "SUSPEND", "ACTIVATE", "UPDATE_SETTINGS", "APPLY_AI_PROFILE",
 ]);
 
 export const adminAuditLogs = pgTable("admin_audit_logs", {

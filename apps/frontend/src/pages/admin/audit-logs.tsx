@@ -11,8 +11,9 @@ const ACTION_BADGE: Record<string, { variant: "default" | "secondary" | "destruc
   SET_PAID:        { variant: "default",     label: "Set Paid" },
   SUSPEND:         { variant: "destructive", label: "Suspend" },
   ACTIVATE:        { variant: "secondary",   label: "Activate" },
-  UPDATE_SETTINGS: { variant: "outline",     label: "Settings" },
-  DELETE:          { variant: "destructive", label: "Deleted" },
+  UPDATE_SETTINGS:   { variant: "outline",     label: "Settings" },
+  DELETE:            { variant: "destructive", label: "Deleted" },
+  APPLY_AI_PROFILE:  { variant: "secondary",   label: "AI Profile" },
 };
 
 interface AuditLog {
