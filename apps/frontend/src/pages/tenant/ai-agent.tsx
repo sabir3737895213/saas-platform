@@ -86,6 +86,7 @@ export default function AiAgent() {
   // ── Data queries ──────────────────────────────────────────────────────────
   const { data: profile, isLoading: profileLoading } = useQuery<BusinessProfile | null>({
     queryKey: ["/api/tenant/profile"],
+    staleTime: 0, // always re-fetch on mount so admin-applied profiles are visible immediately
   });
 
   const { data: waStatus } = useQuery<WaStatus>({
