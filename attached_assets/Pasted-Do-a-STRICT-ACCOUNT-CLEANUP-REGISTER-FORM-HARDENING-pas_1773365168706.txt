@@ -1,0 +1,114 @@
+Do a STRICT ACCOUNT CLEANUP + REGISTER FORM HARDENING pass.
+Be extremely careful.
+Do NOT overreach.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+CRITICAL RULES:
+- Make only the exact requested changes
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Do NOT touch admin auth logic unless required for the exact cleanup
+- Do NOT delete anything without first confirming the exact affected records
+- Do NOT touch unrelated tenant/business data
+- Keep all changes minimal and in the correct place only
+
+GOAL:
+We want to clean the SaaS from demo/test accounts and leave only the real owner/admin + real tenant account(s).
+
+IMPORTANT CONTEXT:
+There are currently:
+- an admin account using sabirmalaganehklaaaaa@gmail.com
+- a tenant/user account using the same email
+- several demo/test tenant accounts in the DB
+
+We want:
+1) all demo/test tenant accounts removed
+2) only the real owner accounts kept
+3) stricter registration form on /login
+4) add phone number field to user registration if the schema/routes allow it safely
+
+STEP 1 — PRE-CHANGE CONFIRMATION ONLY
+Before editing anything, list exactly:
+
+A) Admin account(s)
+- which admin account rows currently exist
+- whether sabirmalaganehklaaaaa@gmail.com exists in admin auth data
+- confirm it will be kept
+
+B) Tenant/user account(s)
+- which tenant rows currently exist
+- explicitly identify:
+  - sabirmalaganehklaaaaa@gmail.com
+  - acme@example.com
+  - Auth Test Corp
+  - PayTest Corp
+  - WallTest Inc
+  - PDFF Test
+  - Test
+  - Test Tenant ...
+- mark each one as:
+  - KEEP
+  - DELETE
+  - NEEDS CLARIFICATION
+
+C) Confirm whether admin account storage and tenant account storage are separate systems/tables
+- explain clearly
+- do NOT assume
+
+D) Registration form current structure
+- show exact frontend file
+- show backend route/schema used for registration
+- confirm whether adding phone number is safe in this pass
+- if safe, say exactly what files need changes
+- if not safe, say why
+
+STOP after this confirmation section unless the affected records are fully unambiguous.
+
+STEP 2 — ONLY IF SAFE AND UNAMBIGUOUS
+If the records are fully clear and safe:
+
+1) Remove demo/test tenant accounts only
+- delete only clearly identified demo/test tenant records
+- do NOT delete the real owner tenant account
+- do NOT touch admin account
+
+2) Keep the real admin email:
+- sabirmalaganehklaaaaa@gmail.com
+- do not alter or remove it from admin auth
+
+3) Keep the real tenant/user account:
+- sabirmalaganehklaaaaa@gmail.com
+- do not delete it
+
+4) Harden /login registration form
+- add phone number field to registration only if backend/schema support can be added safely in this pass
+- keep the login side clean
+- do not redesign the page
+- do not break auth
+
+5) Make registration stricter
+- if already validated, improve only minimally and safely
+- no broad auth rewrite
+
+IMPORTANT:
+- If adding phone number requires broader schema/auth work than expected, STOP and report it instead of overreaching.
+- Do not guess.
+- Be strict.
+
+BEFORE ANY DELETE:
+Print the exact accounts that will be deleted.
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) exact records deleted
+2) what was kept
+3) what changed in /login
+4) why it is safe
+5) manual verification checklist
