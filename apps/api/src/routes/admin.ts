@@ -305,6 +305,9 @@ router.post("/tenants/:id/generate-profile", adminMiddleware(), async (req: Admi
       tenant.language ? `Language: ${tenant.language}` : "",
       tenant.city     ? `City: ${tenant.city}`         : "",
       tenant.plan     ? `Plan: ${tenant.plan}`         : "",
+      profile?.responseLanguage && profile.responseLanguage !== "auto"
+        ? `Tenant AI response language: ${profile.responseLanguage} — write all profile content in this language`
+        : "",
       profile?.profession  ? `Existing profession hint: ${profile.profession}`   : "",
       profile?.description ? `Existing description hint: ${profile.description}` : "",
       (products as any[])?.length

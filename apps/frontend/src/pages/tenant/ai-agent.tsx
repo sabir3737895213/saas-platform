@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -22,12 +23,23 @@ import type { BusinessProfile } from "@shared/schema";
 
 // ── Schemas & Types ───────────────────────────────────────────────────────────
 
+const RESPONSE_LANGUAGES = [
+  { value: "auto", label: "Auto-detect (follow customer's language)" },
+  { value: "en",   label: "English" },
+  { value: "fr",   label: "French" },
+  { value: "ar",   label: "Arabic" },
+  { value: "es",   label: "Spanish" },
+  { value: "de",   label: "German" },
+  { value: "pt",   label: "Portuguese" },
+] as const;
+
 const profileSchema = z.object({
-  profession:  z.string().min(1, "Profession is required"),
-  description: z.string().min(10, "Description must be at least 10 characters"),
-  offers:      z.string().optional(),
-  faq:         z.string().optional(),
-  guidelines:  z.string().optional(),
+  profession:       z.string().min(1, "Profession is required"),
+  description:      z.string().min(10, "Description must be at least 10 characters"),
+  offers:           z.string().optional(),
+  faq:              z.string().optional(),
+  guidelines:       z.string().optional(),
+  responseLanguage: z.string().min(1).default("auto"),
 });
 
 type ProfileForm = z.infer<typeof profileSchema>;
@@ -112,17 +124,18 @@ export default function AiAgent() {
   // ── Profile form ──────────────────────────────────────────────────────────
   const form = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { profession: "", description: "", offers: "", faq: "", guidelines: "" },
+    defaultValues: { profession: "", description: "", offers: "", faq: "", guidelines: "", responseLanguage: "auto" },
   });
 
   useEffect(() => {
     if (profile) {
       form.reset({
-        profession:  profile.profession  ?? "",
-        description: profile.description ?? "",
-        offers:      profile.offers      ?? "",
-        faq:         profile.faq        ?? "",
-        guidelines:  profile.guidelines  ?? "",
+        profession:       profile.profession       ?? "",
+        description:      profile.description      ?? "",
+        offers:           profile.offers            ?? "",
+        faq:              profile.faq               ?? "",
+        guidelines:       profile.guidelines        ?? "",
+        responseLanguage: profile.responseLanguage  ?? "auto",
       });
     }
   }, [profile]);
@@ -431,6 +444,26 @@ export default function AiAgent() {
                               {...field}
                             />
                           </FormControl>
+                        </FormItem>
+                      )} />
+
+                      <FormField control={form.control} name="responseLanguage" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-medium">Default response language</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger className="bg-muted/30 border-border/60" data-testid="select-response-language">
+                                <SelectValue placeholder="Select language" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {RESPONSE_LANGUAGES.map((l) => (
+                                <SelectItem key={l.value} value={l.value} data-testid={`option-lang-${l.value}`}>
+                                  {l.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </FormItem>
                       )} />
 

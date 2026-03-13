@@ -112,6 +112,19 @@ export async function callOpenRouterForAdmin(params: {
   return { replyText, model, usage };
 }
 
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English", fr: "French", ar: "Arabic",
+  es: "Spanish", de: "German", pt: "Portuguese",
+};
+
+function languageRule(code: string | null | undefined): string {
+  const lang = code ?? "auto";
+  if (lang === "auto" || !LANGUAGE_NAMES[lang]) {
+    return "- Detect the user's language and reply in the same language.";
+  }
+  return `- Always respond in ${LANGUAGE_NAMES[lang]}, regardless of the language the customer uses.`;
+}
+
 export async function handleIncomingMessage(tenantId: string, userText: string): Promise<string> {
   try {
     const ctx = await storage.getTenantContext(tenantId);
@@ -148,7 +161,7 @@ export async function handleIncomingMessage(tenantId: string, userText: string):
       "RULES:",
       "- Reply in short, conversational WhatsApp-style messages.",
       '- NEVER invent information. If you don\'t know, say: "I will transfer you to a human."',
-      "- Detect the user's language and reply in the same language.",
+      languageRule(profile!.responseLanguage),
       "- If taking an order, explicitly ask for the shipping address.",
     ]
       .filter(Boolean)

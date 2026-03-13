@@ -159,6 +159,7 @@ async function runStartupMigrations() {
     await db.execute(sql`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS phone TEXT`);
     await db.execute(sql`ALTER TABLE admin_settings ADD COLUMN IF NOT EXISTS resend_from_email TEXT`);
     await db.execute(sql`ALTER TABLE admin_settings ADD COLUMN IF NOT EXISTS openrouter_site_url TEXT`);
+    await db.execute(sql`ALTER TABLE business_profiles ADD COLUMN IF NOT EXISTS response_language TEXT NOT NULL DEFAULT 'auto'`);
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS password_reset_codes (
         id          VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),

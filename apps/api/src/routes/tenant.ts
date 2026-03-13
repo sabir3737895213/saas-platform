@@ -422,6 +422,19 @@ router.post("/ai/test", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// ── Language rule helper ────────────────────────────────────────────────────────
+const LANG_NAMES: Record<string, string> = {
+  en: "English", fr: "French", ar: "Arabic",
+  es: "Spanish", de: "German", pt: "Portuguese",
+};
+function langRule(code: string | null | undefined): string {
+  const lang = code ?? "auto";
+  if (lang === "auto" || !LANG_NAMES[lang]) {
+    return "- Detect the user's language and reply in the same language.";
+  }
+  return `- Always respond in ${LANG_NAMES[lang]}, regardless of the language the customer uses.`;
+}
+
 // ── AI Agent Test — uses the tenant's configured profile + products as context ─
 router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
   try {
@@ -461,7 +474,7 @@ router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
       "RULES:",
       "- Reply in short, conversational WhatsApp-style messages.",
       '- NEVER invent information. If you don\'t know, say: "I will transfer you to a human."',
-      "- Detect the user's language and reply in the same language.",
+      langRule(profile!.responseLanguage),
       "- If taking an order, explicitly ask for the shipping address.",
     ]
       .filter(Boolean)

@@ -49,6 +49,7 @@ export const businessProfiles = pgTable("business_profiles", {
   profileSource: text("profile_source").default("manual"),
   generatedByAdminAt: timestamp("generated_by_admin_at"),
   generatedByAdminModel: text("generated_by_admin_model"),
+  responseLanguage: text("response_language").notNull().default("auto"),
 });
 
 export const products = pgTable("products", {
