@@ -30,7 +30,10 @@ export default function Login() {
   const registerSchema = z.object({
     name: z.string().min(1, "Business name is required"),
     email: z.string().email(t("auth.invalidEmail")),
-    phone: z.string().min(7, "Phone number must be at least 7 digits"),
+    phone: z.string()
+      .trim()
+      .regex(/^\+?[\d\s\-().]+$/, "Phone must contain only digits, +, spaces, or dashes")
+      .refine(v => v.replace(/\D/g, "").length >= 8, "Phone must contain at least 8 digits"),
     password: z.string().min(8, t("auth.passwordMin")),
     confirmPassword: z.string(),
   }).refine(d => d.password === d.confirmPassword, {

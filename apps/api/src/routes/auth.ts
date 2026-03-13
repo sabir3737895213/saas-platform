@@ -21,7 +21,10 @@ router.post("/register", async (req: Request, res: Response) => {
     const schema = z.object({
       name: z.string().min(1),
       email: z.string().email(),
-      phone: z.string().min(7, "Phone number must be at least 7 digits"),
+      phone: z.string()
+        .trim()
+        .regex(/^\+?[\d\s\-().]+$/, "Phone must contain only digits, +, spaces, or dashes")
+        .refine(v => v.replace(/\D/g, "").length >= 8, "Phone must contain at least 8 digits"),
       password: z.string().min(8, "Password must be at least 8 characters"),
     });
     const body = schema.parse(req.body);
