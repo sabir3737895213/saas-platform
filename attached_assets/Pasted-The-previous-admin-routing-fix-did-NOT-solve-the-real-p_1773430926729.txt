@@ -1,0 +1,83 @@
+The previous admin routing fix did NOT solve the real problem.
+
+Current behavior:
+- /admin
+- /admin/login
+- /admin/settings
+
+ALL of them still show the public landing page.
+
+So this is NOT just an AdminLayout guard issue.
+
+I need a strict root-cause fix, not another guess.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Do NOT refactor broadly
+- Do NOT guess
+- Do NOT add random redirects
+- Diagnose the exact route-resolution/render path
+- Fix only the real cause
+- Keep the fix minimal and correct
+
+DEBUG THIS EXACTLY:
+
+1) When I open /admin/login in the browser:
+- which React route is actually matching?
+- which component is actually rendering?
+- why is the landing page rendering instead of AdminLogin?
+
+2) Check frontend route resolution precisely
+Inspect:
+- App.tsx
+- route order
+- admin routes
+- catch-all routes
+- any redirect components
+- any layout wrapper that may swallow /admin/*
+
+3) Check whether there are TWO different routing systems conflicting
+- react-router-dom
+- wouter
+- anything else
+Confirm exactly which one is actually controlling page resolution.
+
+4) Check whether the landing page route is catching admin URLs
+I need the exact component path that renders the landing page for /admin/login.
+
+5) Check if this is server-side preview fallback or client-side route matching
+Be precise:
+- if client-side, show the matched route/component
+- if server-side, show the code/config causing the wrong fallback
+
+6) Apply ONLY the smallest correct fix
+Do NOT stop at adding guards.
+The real requirement is:
+- /admin/login must render the admin login page
+- /admin must render admin dashboard if logged in, otherwise redirect to /admin/login
+- /admin/settings must render admin settings when logged in
+- / must remain the public landing page
+
+BEFORE EDITING:
+Show:
+- exact files involved
+- exact root cause
+- exact route/component currently rendering landing page for /admin/login
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) root cause
+2) exact fix
+3) why the previous fix was insufficient
+4) manual verification checklist for:
+   - /admin/login
+   - /admin
+   - /admin/settings
+   - /
