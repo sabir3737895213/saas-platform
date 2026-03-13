@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { storage } from "@whatsdash/database";
 import { adminMiddleware, type AdminRequest } from "../middleware/admin.js";
 import { callOpenRouterForAdmin } from "../services/aiGateway.js";
+import { getResend } from "../workers/email.worker.js";
 import { z } from "zod";
 
 const router = Router();
@@ -215,6 +216,8 @@ router.patch("/settings", adminMiddleware(), async (req: AdminRequest, res: Resp
       markupPct: z.string().optional(),
       sellTokenPricePer1M: z.string().optional(),
       currency: z.string().length(3).optional(),
+      resendFromEmail: z.string().email().or(z.literal("")).optional(),
+      openrouterSiteUrl: z.string().url().or(z.literal("")).optional(),
     }).parse(req.body);
 
     await storage.updateAdminSettings(body);
@@ -298,6 +301,58 @@ router.get("/openrouter-budget", adminMiddleware(), async (_req: AdminRequest, r
     res.json({ available: true, data: body.data });
   } catch (e: any) {
     res.json({ available: false, reason: e.message });
+  }
+});
+
+// ── Provider Status ──────────────────────────────────────────────────────────
+function maskKey(key: string | undefined): string | null {
+  if (!key || key.length < 10) return null;
+  return key.slice(0, 6) + "..." + key.slice(-4);
+}
+
+router.get("/provider-status", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try {
+    const s = await storage.getAdminSettings();
+    res.json({
+      openrouter: {
+        configured: !!process.env.OPENROUTER_API_KEY,
+        hint: maskKey(process.env.OPENROUTER_API_KEY),
+        model: s?.defaultModel ?? "openai/gpt-4o-mini",
+        siteUrl: s?.openrouterSiteUrl ?? process.env.OPENROUTER_SITE_URL ?? null,
+      },
+      resend: {
+        configured: !!(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+        apiKeyConfigured: !!process.env.RESEND_API_KEY,
+        hint: maskKey(process.env.RESEND_API_KEY),
+        fromEmail: s?.resendFromEmail ?? process.env.RESEND_FROM_EMAIL ?? null,
+      },
+      stripe: {
+        secretKey: { configured: !!process.env.STRIPE_SECRET_KEY, hint: maskKey(process.env.STRIPE_SECRET_KEY) },
+        webhookSecret: { configured: !!process.env.STRIPE_WEBHOOK_SECRET, hint: maskKey(process.env.STRIPE_WEBHOOK_SECRET) },
+      },
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── Resend Connection Test ────────────────────────────────────────────────────
+router.post("/test-resend", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const fromEmail = process.env.RESEND_FROM_EMAIL;
+    if (!fromEmail) return res.json({ ok: false, error: "RESEND_FROM_EMAIL is not configured" });
+    const resend = getResend();
+    const toEmail = req.adminEmail!;
+    const { data, error } = await resend.emails.send({
+      from: fromEmail,
+      to: toEmail,
+      subject: "WhatsDash — Resend connection test",
+      html: "<p>This is a test email from your <strong>WhatsDash</strong> admin panel. Resend is configured correctly.</p>",
+    });
+    if (error) return res.json({ ok: false, to: toEmail, error: error.message });
+    res.json({ ok: true, to: toEmail, messageId: data?.id });
+  } catch (e: any) {
+    res.json({ ok: false, error: e.message });
   }
 });
 

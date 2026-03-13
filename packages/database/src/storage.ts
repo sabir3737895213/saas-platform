@@ -124,8 +124,8 @@ export interface IStorage {
     requestId?: string;
     purpose?: string;
   }): Promise<void>;
-  getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string; providerTokenCostPer1M: string | null; markupPct: string | null; sellTokenPricePer1M: string | null; currency: string | null } | undefined>;
-  updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string }): Promise<void>;
+  getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string; providerTokenCostPer1M: string | null; markupPct: string | null; sellTokenPricePer1M: string | null; currency: string | null; resendFromEmail: string | null; openrouterSiteUrl: string | null } | undefined>;
+  updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string; resendFromEmail?: string; openrouterSiteUrl?: string }): Promise<void>;
 
   getTenantContext(tenantId: string): Promise<{
     tenant: Tenant | undefined;
@@ -577,10 +577,10 @@ export class DrizzleStorage implements IStorage {
 
   async getAdminSettings() {
     const rows = await db.select().from(adminSettings).where(eq(adminSettings.id, 1));
-    return rows[0] as { id: number; defaultModel: string; adminEmail: string; providerTokenCostPer1M: string | null; markupPct: string | null; sellTokenPricePer1M: string | null; currency: string | null } | undefined;
+    return rows[0] as { id: number; defaultModel: string; adminEmail: string; providerTokenCostPer1M: string | null; markupPct: string | null; sellTokenPricePer1M: string | null; currency: string | null; resendFromEmail: string | null; openrouterSiteUrl: string | null } | undefined;
   }
 
-  async updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string }) {
+  async updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string; resendFromEmail?: string; openrouterSiteUrl?: string }) {
     const current = await db.select().from(adminSettings).where(eq(adminSettings.id, 1)).then((r) => r[0]);
     const updates: Record<string, any> = {};
     if (data.defaultModel !== undefined) updates.defaultModel = data.defaultModel;
@@ -593,6 +593,8 @@ export class DrizzleStorage implements IStorage {
     }
     if (data.sellTokenPricePer1M !== undefined) updates.sellTokenPricePer1M = data.sellTokenPricePer1M;
     if (data.currency !== undefined) updates.currency = data.currency;
+    if (data.resendFromEmail !== undefined) updates.resendFromEmail = data.resendFromEmail;
+    if (data.openrouterSiteUrl !== undefined) updates.openrouterSiteUrl = data.openrouterSiteUrl;
     if (Object.keys(updates).length > 0) {
       updates.updatedAt = new Date();
       await db.update(adminSettings).set(updates).where(eq(adminSettings.id, 1));

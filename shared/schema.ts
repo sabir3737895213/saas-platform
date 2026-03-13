@@ -123,6 +123,8 @@ export const adminSettings = pgTable("admin_settings", {
   markupPct: text("markup_pct").default("50"),
   sellTokenPricePer1M: text("sell_token_price_per_1m").default("0.75"),
   currency: text("currency").default("EUR"),
+  resendFromEmail: text("resend_from_email"),
+  openrouterSiteUrl: text("openrouter_site_url"),
 });
 
 export const actionTypeEnum = pgEnum("action_type", [

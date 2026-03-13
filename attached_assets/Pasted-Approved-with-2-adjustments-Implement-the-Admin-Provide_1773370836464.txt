@@ -1,0 +1,75 @@
+Approved, with 2 adjustments. Implement the Admin Provider Status V1 pass now.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Keep provider API keys in environment secrets only
+- Do NOT store raw secrets in DB
+- Do NOT expose raw secrets to the frontend
+- Focus only on provider status / non-secret config / safe test actions
+
+APPROVED SCOPE:
+1) Backend route: GET /api/admin/provider-status
+2) Backend route: POST /api/admin/test-resend
+3) Optional non-secret adminSettings fields:
+   - resendFromEmail
+   - openrouterSiteUrl
+4) Frontend Provider Status section inside admin-settings.tsx
+
+IMPORTANT ADJUSTMENTS:
+
+A) Stripe status must be split clearly
+Do NOT show Stripe as one generic configured/missing block only.
+Show separately:
+- STRIPE_SECRET_KEY status
+- STRIPE_WEBHOOK_SECRET status
+
+B) Resend test destination must be explicit and safe
+Do NOT assume adminSettings.adminEmail unless it truly exists and is confirmed in code.
+Use one of these safe options:
+- currently logged-in admin email
+- or a validated explicit "to" target passed safely
+But be precise and grounded in the existing code.
+
+REQUIREMENTS:
+- show configured/missing/error/future status
+- show masked hints only (never full key)
+- show OpenRouter balance/info if safely available from the existing route
+- show current default model
+- show resend sender email if available
+- keep future providers visible honestly:
+  - OpenAI
+  - Anthropic
+  - Gemini
+  - Twilio
+  - Stripe
+- future providers should be clearly marked as not connected / future-ready
+
+DO NOT IMPLEMENT:
+- raw key editing in admin UI
+- encrypted DB secret storage
+- provider rotation system
+- multi-admin secret management
+
+BEFORE EDITING:
+Restate:
+- exact files to change
+- that secrets remain env-only
+- how Stripe will be represented
+- how Resend test email target will be chosen
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) what is real vs informational only
+3) why it is safe
+4) manual verification checklist
