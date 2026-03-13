@@ -1,0 +1,104 @@
+Do a STRICT AUDIT + IMPLEMENTATION PLAN for adding tenant AI response language support.
+No edits yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Audit only, no code changes yet
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Focus only on tenant AI language behavior
+- Preserve current AI architecture
+- Keep this V1 minimal and safe
+
+GOAL:
+This SaaS is multilingual.
+Each tenant may operate in a different market/language.
+We need the tenant AI agent to have a clear default response language.
+
+FEATURE GOAL:
+Add a tenant-level AI response language setting so:
+1) tenant AI replies use the chosen language by default
+2) Live Agent Test uses that language
+3) Admin-generated tenant AI profiles also respect that language
+4) tenant can change the language in their AI Agent workspace
+
+IMPORTANT PRODUCT RULES:
+- V1 should support one primary response language per tenant
+- Do NOT build full dynamic per-message language switching yet
+- Do NOT build translation infrastructure yet
+- Do NOT change unrelated localization/i18n app systems unless needed for this AI feature
+
+AUDIT THESE QUESTIONS EXACTLY:
+
+1) Current AI profile schema
+- where the tenant AI profile is stored
+- exact existing fields
+- best place to store response language
+
+2) Current runtime AI prompt path
+- where tenant AI system prompts are built
+- where to inject response language
+- exact files + line numbers
+
+3) Current live test path
+- where the tenant live agent test prompt is built
+- where response language should be injected
+- exact files + line numbers
+
+4) Current admin-generated profile path
+- where admin AI generates tenant AI profile
+- how to ensure generated profession/description/offers/faq/guidelines are produced in the target language
+
+5) Best V1 storage design
+Recommend the smallest safe option:
+- add responseLanguage to business_profiles
+or
+- use another existing table if more correct
+Explain why.
+
+6) Best V1 UI design
+Tenant side:
+- where should the response language selector appear in AI Agent Workspace?
+- what control type? (select/dropdown)
+- what initial values should be supported in V1?
+
+Admin side:
+- should admin-generated profile respect the tenant response language automatically?
+- should admin be able to see it in the generator flow?
+
+7) Runtime behavior
+Define the clean V1 rule:
+- AI always responds in the tenant's selected language by default
+- no dynamic language detection yet unless already trivial
+State this clearly.
+
+8) Token/logging impact
+- should this change affect billing or logging?
+- if only prompt content changes, explain that no new billing path is needed
+
+9) Smallest safe implementation order
+- schema/storage
+- tenant UI
+- runtime prompt injection
+- live test
+- admin profile generation alignment
+
+10) What to postpone
+- dynamic language switching
+- per-customer language memory
+- automatic translation system
+- multilingual fallback logic
+
+OUTPUT FORMAT:
+1) Current architecture summary
+2) Exact file paths + line numbers
+3) Recommended V1 design
+4) What can be reused
+5) What needs to be added
+6) Smallest safe implementation order
+7) What to postpone
+8) Do NOT implement yet
+Wait for approval
