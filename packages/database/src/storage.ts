@@ -7,6 +7,7 @@ import {
   contacts, emailCampaigns, emailLogs,
   devis as devisTable,
   devisSettings as devisSettingsTable,
+  passwordResetCodes,
 } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
@@ -163,6 +164,12 @@ export interface IStorage {
   createDevis(data: InsertDevis): Promise<Devis>;
   updateDevis(id: string, data: Partial<InsertDevis>): Promise<Devis>;
   deleteDevis(id: string): Promise<void>;
+
+  // ── Password Reset ─────────────────────────────────────────────────────────
+  createPasswordResetCode(tenantId: string, codeHash: string, expiresAt: Date): Promise<void>;
+  getLatestValidResetCode(tenantId: string): Promise<{ id: string; codeHash: string; expiresAt: Date; createdAt: Date } | undefined>;
+  invalidateResetCodesForTenant(tenantId: string): Promise<void>;
+  markResetCodeUsed(id: string): Promise<void>;
 }
 
 function firstOrUndef<T>(rows: T[]): T | undefined {
@@ -827,6 +834,40 @@ export class DrizzleStorage implements IStorage {
 
   async deleteDevis(id: string) {
     await db.delete(devisTable).where(eq(devisTable.id, id));
+  }
+
+  // ── Password Reset ──────────────────────────────────────────────────────────
+  async createPasswordResetCode(tenantId: string, codeHash: string, expiresAt: Date) {
+    await db.insert(passwordResetCodes).values({ tenantId, codeHash, expiresAt });
+  }
+
+  async getLatestValidResetCode(tenantId: string) {
+    const now = new Date();
+    const rows = await db
+      .select()
+      .from(passwordResetCodes)
+      .where(and(
+        eq(passwordResetCodes.tenantId, tenantId),
+        eq(passwordResetCodes.used, false),
+        gte(passwordResetCodes.expiresAt, now),
+      ))
+      .orderBy(desc(passwordResetCodes.createdAt))
+      .limit(1);
+    return rows[0] as { id: string; codeHash: string; expiresAt: Date; createdAt: Date } | undefined;
+  }
+
+  async invalidateResetCodesForTenant(tenantId: string) {
+    await db
+      .update(passwordResetCodes)
+      .set({ used: true })
+      .where(eq(passwordResetCodes.tenantId, tenantId));
+  }
+
+  async markResetCodeUsed(id: string) {
+    await db
+      .update(passwordResetCodes)
+      .set({ used: true })
+      .where(eq(passwordResetCodes.id, id));
   }
 }
 

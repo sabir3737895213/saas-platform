@@ -158,6 +158,16 @@ async function runStartupMigrations() {
     await db.execute(sql`ALTER TYPE action_type ADD VALUE IF NOT EXISTS 'DELETE'`);
     await db.execute(sql`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS phone TEXT`);
     await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS password_reset_codes (
+        id          VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id   VARCHAR NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        code_hash   TEXT NOT NULL,
+        expires_at  TIMESTAMP NOT NULL,
+        used        BOOLEAN NOT NULL DEFAULT false,
+        created_at  TIMESTAMP NOT NULL DEFAULT NOW()
+      )
+    `);
+    await db.execute(sql`
       CREATE TABLE IF NOT EXISTS orders (
         id          VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
         tenant_id   VARCHAR NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
