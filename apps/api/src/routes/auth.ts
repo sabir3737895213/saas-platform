@@ -21,7 +21,7 @@ router.post("/register", async (req: Request, res: Response) => {
     const schema = z.object({
       name: z.string().min(1),
       email: z.string().email(),
-      password: z.string().min(6, "Password must be at least 6 characters"),
+      password: z.string().min(8, "Password must be at least 8 characters"),
     });
     const body = schema.parse(req.body);
 

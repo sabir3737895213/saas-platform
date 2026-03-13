@@ -30,7 +30,7 @@ export default function Login() {
   const registerSchema = z.object({
     name: z.string().min(1, "Business name is required"),
     email: z.string().email(t("auth.invalidEmail")),
-    password: z.string().min(6, t("auth.passwordMin")),
+    password: z.string().min(8, t("auth.passwordMin")),
     confirmPassword: z.string(),
   }).refine(d => d.password === d.confirmPassword, {
     message: t("auth.passwordsNoMatch"),
