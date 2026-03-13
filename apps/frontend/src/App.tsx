@@ -124,6 +124,8 @@ function TenantLayout() {
 }
 
 function AdminLayout() {
+  const isAdmin = useAuthStore((s) => s.isAdmin());
+  if (!isAdmin) return <Navigate to="/admin/login" replace />;
   return (
     <SidebarProvider style={{ "--sidebar-width": "16rem", "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}>
       <div className="flex h-screen w-full overflow-hidden">
@@ -164,6 +166,7 @@ export default function App() {
             <Route path="/checkout"   element={<Checkout />} />
             <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
             <Route path="/admin/login" element={<AdminLogin />} />
+            <Route path="/admin"      element={<AdminLayout />} />
             <Route path="/admin/*"    element={<AdminLayout />} />
             <Route path="/q/:publicId" element={<QuotePublic />} />
             <Route path="/*"          element={<TenantLayout />} />
