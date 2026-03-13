@@ -334,6 +334,19 @@ export default function AiAgent() {
                 <CardDescription className="text-xs">
                   Define your business profile. The AI uses every field you fill in when replying to WhatsApp customers.
                 </CardDescription>
+                {(profile?.profileSource === "admin_generated" || profile?.profileSource === "mixed") && (
+                  <div
+                    data-testid="banner-admin-generated-profile"
+                    className="mt-2 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/8 px-3 py-2"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0" />
+                    <p className="text-xs text-amber-300/90 leading-relaxed">
+                      {profile.profileSource === "admin_generated"
+                        ? "This profile was suggested by Admin AI. Review every field and edit freely before saving."
+                        : "This profile was originally suggested by Admin AI and has been edited. It's fully yours — edit freely."}
+                    </p>
+                  </div>
+                )}
               </CardHeader>
               <CardContent>
                 {profileLoading ? (

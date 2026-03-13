@@ -88,8 +88,16 @@ router.get("/profile", async (req: AuthRequest, res: Response) => {
 });
 
 router.put("/profile", async (req: AuthRequest, res: Response) => {
-  try { res.json(await storage.upsertBusinessProfile({ ...req.body, tenantId: req.tenant!.id })); }
-  catch (e: any) { res.status(400).json({ error: e.message }); }
+  try {
+    const existing = await storage.getBusinessProfile(req.tenant!.id);
+    const currentSource = (existing as any)?.profileSource ?? "manual";
+    const nextSource = currentSource === "admin_generated" ? "mixed" : currentSource;
+    res.json(await storage.upsertBusinessProfile({
+      ...req.body,
+      tenantId: req.tenant!.id,
+      profileSource: nextSource,
+    }));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 
 // ── Products ───────────────────────────────────────────────────────────────────

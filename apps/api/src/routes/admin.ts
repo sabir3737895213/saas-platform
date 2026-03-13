@@ -289,6 +289,120 @@ router.post("/ai-chat", adminMiddleware(), async (req: AdminRequest, res: Respon
   }
 });
 
+// ── Admin AI — Generate tenant AI profile (preview only, no DB write) ─────────
+router.post("/tenants/:id/generate-profile", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const tenant = await storage.getTenant(req.params.id);
+    if (!tenant) return res.status(404).json({ error: "Tenant not found" });
+
+    const ctx = await storage.getTenantContext(req.params.id);
+    const { profile, products } = ctx;
+
+    const contextLines = [
+      `Business email: ${tenant.email}`,
+      tenant.phone    ? `Phone: ${tenant.phone}`       : "",
+      tenant.country  ? `Country: ${tenant.country}`   : "",
+      tenant.language ? `Language: ${tenant.language}` : "",
+      tenant.city     ? `City: ${tenant.city}`         : "",
+      tenant.plan     ? `Plan: ${tenant.plan}`         : "",
+      profile?.profession  ? `Existing profession hint: ${profile.profession}`   : "",
+      profile?.description ? `Existing description hint: ${profile.description}` : "",
+      (products as any[])?.length
+        ? `Products: ${(products as any[]).map((p: any) => `${p.name} ($${p.price})`).join(", ")}`
+        : "No products listed yet.",
+    ].filter(Boolean).join("\n");
+
+    const systemPrompt = [
+      "You are a business profiling AI for WhatsDash.",
+      "Generate a suggested WhatsApp AI Agent profile for the business described below.",
+      "Return ONLY a valid JSON object with exactly these five string keys:",
+      '{ "profession": "...", "description": "...", "offers": "...", "faq": "...", "guidelines": "..." }',
+      "profession: one-line business type/role (e.g. 'Online clothing boutique')",
+      "description: 2-3 sentences about what the business does and who it serves",
+      "offers: bullet-style list of products or services offered",
+      "faq: 3-5 common customer questions with short clear answers",
+      "guidelines: 3-5 concise rules for the AI agent to follow",
+      `Write in the appropriate language. Business language hint: ${tenant.language ?? "en"}, country: ${tenant.country ?? "unknown"}.`,
+      "Do NOT include markdown code fences. Return raw JSON only.",
+    ].join("\n");
+
+    const { replyText, model, usage } = await callOpenRouterForAdmin({
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user",   content: `Generate AI profile for this business:\n\n${contextLines}` },
+      ],
+      purpose: "admin_generate_tenant_profile",
+    });
+
+    let generated: Record<string, string>;
+    try {
+      const jsonMatch = replyText.match(/\{[\s\S]*\}/);
+      generated = JSON.parse(jsonMatch ? jsonMatch[0] : replyText);
+    } catch {
+      return res.status(500).json({ error: "AI returned invalid JSON. Please try again." });
+    }
+
+    const profileShape = z.object({
+      profession:  z.string().min(1),
+      description: z.string().min(1),
+      offers:      z.string().optional().default(""),
+      faq:         z.string().optional().default(""),
+      guidelines:  z.string().optional().default(""),
+    });
+
+    const parsed = profileShape.safeParse(generated);
+    if (!parsed.success) {
+      return res.status(500).json({ error: "AI returned unexpected format. Please try again." });
+    }
+
+    res.json({ profile: parsed.data, model, usage });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── Admin AI — Apply generated profile to tenant (writes to DB) ───────────────
+router.post("/tenants/:id/apply-profile", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const bodyShape = z.object({
+      profession:  z.string().min(1),
+      description: z.string().min(1),
+      offers:      z.string().optional().default(""),
+      faq:         z.string().optional().default(""),
+      guidelines:  z.string().optional().default(""),
+      model:       z.string().optional(),
+    });
+
+    const body = bodyShape.parse(req.body);
+    const tenant = await storage.getTenant(req.params.id);
+    if (!tenant) return res.status(404).json({ error: "Tenant not found" });
+
+    await storage.upsertBusinessProfile({
+      tenantId:              req.params.id,
+      profession:            body.profession,
+      description:           body.description,
+      offers:                body.offers ?? "",
+      faq:                   body.faq ?? "",
+      guidelines:            body.guidelines ?? "",
+      profileSource:         "admin_generated",
+      generatedByAdminAt:    new Date(),
+      generatedByAdminModel: body.model ?? null,
+    } as any);
+
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      action:     "APPLY_AI_PROFILE",
+      tenantId:   req.params.id,
+      note:       `Admin AI generated and applied AI profile for tenant ${tenant.email}`,
+    });
+
+    res.json({ ok: true });
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
 router.get("/openrouter-budget", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
   try {
     const key = process.env.OPENROUTER_API_KEY;

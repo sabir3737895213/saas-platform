@@ -1,0 +1,85 @@
+Approved. Implement the "Admin AI generates tenant AI profile" V1 now, with a few strict adjustments.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve all current admin AI and tenant AI runtime behavior
+- Do NOT overwrite tenant profile silently
+- Keep generation and apply as two separate steps
+
+APPROVED V1 DESIGN:
+1) Reuse existing business_profiles fields:
+- profession
+- description
+- offers
+- faq
+- guidelines
+
+2) Add metadata fields to business_profiles:
+- profileSource
+- generatedByAdminAt
+- generatedByAdminModel
+
+IMPORTANT:
+profileSource must support:
+- "manual"
+- "admin_generated"
+- "mixed"
+
+RULE:
+- when admin applies generated profile → profileSource = "admin_generated"
+- when tenant later saves edits to that generated profile → profileSource = "mixed"
+
+3) Backend routes
+- POST /admin/tenants/:id/generate-profile
+  -> generate preview only
+  -> do NOT write to DB
+- POST /admin/tenants/:id/apply-profile
+  -> writes to DB
+  -> sets metadata
+
+4) Admin UI
+- tenant selector
+- Generate Profile button
+- preview of the 5 fields
+- Apply to Tenant button
+
+5) Tenant UI
+- show a small clear badge/banner when profileSource is "admin_generated" or "mixed"
+- explain that the profile was suggested by admin AI and can be edited freely
+
+TOKEN / LOGGING RULES:
+- generation is billed/logged on the admin side, not tenant side
+- use a clean stable purpose name such as:
+  "admin_generate_tenant_profile"
+- do NOT stuff tenantId into the purpose string
+- add a separate admin audit log entry when profile is applied to a tenant
+
+DO NOT IMPLEMENT:
+- customer/order memory
+- separate draft table
+- bulk generation
+- undo/history system
+- notifications to tenant
+- multi-agent system
+
+BEFORE EDITING:
+Restate:
+- exact files to change
+- that generate != apply
+- that tenant runtime AI remains unchanged
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) what changed
+2) why it is safe
+3) manual verification checklist

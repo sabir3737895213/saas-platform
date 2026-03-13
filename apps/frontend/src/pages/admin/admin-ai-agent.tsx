@@ -1,13 +1,25 @@
 import { useState, useRef, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { adminApiClient } from "@/services/api-client";
-import { Bot, Send, Loader2, ShieldAlert, Users, MessageSquare, Zap } from "lucide-react";
+import {
+  Bot, Send, Loader2, ShieldAlert, Users, MessageSquare, Zap,
+  Sparkles, CheckCircle2, ChevronDown, ChevronUp,
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -22,6 +34,23 @@ interface AdminStats {
   totalMessagesUsed: number;
   estimatedMRR: number;
 }
+
+interface TenantRow {
+  id: string;
+  email: string;
+  plan: string;
+  status: string;
+}
+
+interface GeneratedProfile {
+  profession: string;
+  description: string;
+  offers: string;
+  faq: string;
+  guidelines: string;
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
 
 function StatPill({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string | number }) {
   return (
@@ -51,6 +80,162 @@ function MessageBubble({ msg }: { msg: ChatMessage }) {
   );
 }
 
+// ── Profile Generator Panel ───────────────────────────────────────────────────
+
+function ProfileGeneratorPanel() {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [selectedTenantId, setSelectedTenantId] = useState<string>("");
+  const [preview, setPreview] = useState<GeneratedProfile | null>(null);
+  const [generatedModel, setGeneratedModel] = useState<string>("");
+
+  const { data: tenants, isLoading: tenantsLoading } = useQuery<TenantRow[]>({
+    queryKey: ["/api/admin/tenants"],
+    queryFn: () => adminApiClient.get("/api/admin/tenants").then((r) => r.json()),
+    enabled: open,
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: async (tenantId: string) => {
+      const res = await adminApiClient.post(`/api/admin/tenants/${tenantId}/generate-profile`, {});
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error ?? "Generation failed");
+      }
+      return res.json() as Promise<{ profile: GeneratedProfile; model: string }>;
+    },
+    onSuccess: (data) => {
+      setPreview(data.profile);
+      setGeneratedModel(data.model);
+      toast({ title: "Profile generated", description: "Review the fields below, then apply." });
+    },
+    onError: (e: any) => toast({ title: "Generation failed", description: e.message, variant: "destructive" }),
+  });
+
+  const applyMutation = useMutation({
+    mutationFn: async () => {
+      if (!preview) throw new Error("No profile to apply");
+      const res = await adminApiClient.post(`/api/admin/tenants/${selectedTenantId}/apply-profile`, {
+        ...preview,
+        model: generatedModel,
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error ?? "Apply failed");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Profile applied", description: "Tenant can now review and edit their AI profile." });
+      setPreview(null);
+      setSelectedTenantId("");
+    },
+    onError: (e: any) => toast({ title: "Apply failed", description: e.message, variant: "destructive" }),
+  });
+
+  return (
+    <Card className="shrink-0">
+      <CardHeader className="pb-2 cursor-pointer select-none" onClick={() => setOpen((v) => !v)}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-amber-400" />
+            <CardTitle className="text-sm font-semibold">Generate Tenant AI Profile</CardTitle>
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">Admin AI</Badge>
+          </div>
+          {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+        </div>
+      </CardHeader>
+
+      {open && (
+        <CardContent className="space-y-4 pt-0">
+          <p className="text-xs text-muted-foreground">
+            Select a tenant, generate a suggested AI profile using platform data, preview all fields, then apply. The tenant can edit everything afterward.
+          </p>
+
+          <div className="flex gap-2 items-end">
+            <div className="flex-1">
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Tenant</label>
+              {tenantsLoading ? (
+                <Skeleton className="h-9 w-full" />
+              ) : (
+                <Select
+                  value={selectedTenantId}
+                  onValueChange={(v) => { setSelectedTenantId(v); setPreview(null); }}
+                  data-testid="select-generate-profile-tenant"
+                >
+                  <SelectTrigger className="text-sm" data-testid="trigger-generate-profile-tenant">
+                    <SelectValue placeholder="Select a tenant…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(tenants ?? []).map((t) => (
+                      <SelectItem key={t.id} value={t.id} data-testid={`option-tenant-${t.id}`}>
+                        {t.email} <span className="text-muted-foreground ml-1">({t.plan})</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            <Button
+              data-testid="button-generate-profile"
+              onClick={() => generateMutation.mutate(selectedTenantId)}
+              disabled={!selectedTenantId || generateMutation.isPending}
+              variant="secondary"
+              className="gap-1.5"
+            >
+              {generateMutation.isPending
+                ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Generating…</>
+                : <><Sparkles className="w-3.5 h-3.5" />Generate Profile</>}
+            </Button>
+          </div>
+
+          {preview && (
+            <div className="space-y-3 border rounded-lg p-4 bg-muted/30">
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-xs font-semibold text-amber-400 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Generated Preview — review before applying
+                </p>
+                <span className="text-[10px] text-muted-foreground">{generatedModel}</span>
+              </div>
+
+              {(["profession", "description", "offers", "faq", "guidelines"] as const).map((field) => (
+                <div key={field}>
+                  <label className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide block mb-1">
+                    {field}
+                  </label>
+                  <Textarea
+                    data-testid={`preview-${field}`}
+                    value={preview[field]}
+                    onChange={(e) => setPreview((p) => p ? { ...p, [field]: e.target.value } : p)}
+                    rows={field === "profession" ? 1 : 3}
+                    className="text-sm resize-y"
+                  />
+                </div>
+              ))}
+
+              <div className="flex justify-end pt-1">
+                <Button
+                  data-testid="button-apply-profile"
+                  onClick={() => applyMutation.mutate()}
+                  disabled={applyMutation.isPending}
+                  className="gap-1.5"
+                >
+                  {applyMutation.isPending
+                    ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Applying…</>
+                    : <><CheckCircle2 className="w-3.5 h-3.5" />Apply to Tenant</>}
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+
 const WELCOME: ChatMessage = {
   role: "assistant",
   content:
@@ -63,6 +248,8 @@ const WELCOME: ChatMessage = {
     "I cannot mutate data. Any write actions (top-up, suspend, settings changes) must be done manually via the admin panel.\n\n" +
     "What would you like to know?",
 };
+
+// ── Main Component ────────────────────────────────────────────────────────────
 
 export default function AdminAiAgent() {
   const { toast } = useToast();
@@ -139,13 +326,15 @@ export default function AdminAiAgent() {
           </>
         ) : (
           <>
-            <StatPill icon={Users}          label="Active tenants"  value={stats?.activeTenants ?? 0} />
-            <StatPill icon={Users}          label="Pending"          value={stats?.pendingTenants ?? 0} />
-            <StatPill icon={MessageSquare}  label="Messages used"   value={(stats?.totalMessagesUsed ?? 0).toLocaleString()} />
-            <StatPill icon={Zap}            label="Est. MRR"        value={`$${stats?.estimatedMRR ?? 0}`} />
+            <StatPill icon={Users}         label="Active tenants" value={stats?.activeTenants ?? 0} />
+            <StatPill icon={Users}         label="Pending"         value={stats?.pendingTenants ?? 0} />
+            <StatPill icon={MessageSquare} label="Messages used"   value={(stats?.totalMessagesUsed ?? 0).toLocaleString()} />
+            <StatPill icon={Zap}           label="Est. MRR"        value={`$${stats?.estimatedMRR ?? 0}`} />
           </>
         )}
       </div>
+
+      <ProfileGeneratorPanel />
 
       <Card className="flex-1 flex flex-col overflow-hidden min-h-0">
         <CardHeader className="pb-2 border-b shrink-0">
