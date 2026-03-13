@@ -107,7 +107,7 @@ export default function Checkout() {
               <CreditCard className="w-4 h-4" /> Order Summary
             </CardTitle>
             <CardDescription className="text-xs">
-              Demo mode — no real charge will be made
+              Your plan activates immediately after confirmation.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { Zap, Loader2 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
@@ -88,11 +87,6 @@ export default function Login() {
     }
   };
 
-  const fillDemo = () => {
-    loginForm.setValue("email", "acme@example.com");
-    loginForm.setValue("password", "demo1234");
-    setTab("login");
-  };
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -105,14 +99,6 @@ export default function Login() {
             <span className="text-2xl font-bold">WhatsDash</span>
           </div>
           <p className="text-muted-foreground text-sm">WhatsApp AI business platform</p>
-          <button
-            onClick={fillDemo}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 transition-colors duration-200 text-xs font-medium"
-            data-testid="button-fill-demo"
-          >
-            <Badge variant="outline" className="text-xs px-1.5 py-0">{t("auth.demoAccount")}</Badge>
-            Try the demo account →
-          </button>
         </div>
 
         <Card className="shadow-sm">
@@ -206,9 +192,6 @@ export default function Login() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-muted-foreground">
-          Demo: <span className="font-mono">acme@example.com</span> / <span className="font-mono">demo1234</span>
-        </p>
       </div>
     </div>
   );
