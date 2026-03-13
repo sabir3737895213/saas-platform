@@ -21,6 +21,7 @@ router.post("/register", async (req: Request, res: Response) => {
     const schema = z.object({
       name: z.string().min(1),
       email: z.string().email(),
+      phone: z.string().min(7, "Phone number must be at least 7 digits"),
       password: z.string().min(8, "Password must be at least 8 characters"),
     });
     const body = schema.parse(req.body);
@@ -32,6 +33,7 @@ router.post("/register", async (req: Request, res: Response) => {
     const tenant = await storage.createTenant({
       name: body.name,
       email: body.email,
+      phone: body.phone,
       passwordHash,
       plan: "PRO",
       status: "ACTIVE",

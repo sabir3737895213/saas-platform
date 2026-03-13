@@ -30,6 +30,7 @@ export default function Login() {
   const registerSchema = z.object({
     name: z.string().min(1, "Business name is required"),
     email: z.string().email(t("auth.invalidEmail")),
+    phone: z.string().min(7, "Phone number must be at least 7 digits"),
     password: z.string().min(8, t("auth.passwordMin")),
     confirmPassword: z.string(),
   }).refine(d => d.password === d.confirmPassword, {
@@ -44,7 +45,7 @@ export default function Login() {
 
   const registerForm = useForm<z.infer<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { name: "", email: "", password: "", confirmPassword: "" },
+    defaultValues: { name: "", email: "", phone: "", password: "", confirmPassword: "" },
   });
 
   const parseError = (e: any): string => {
@@ -73,6 +74,7 @@ export default function Login() {
       const res = await apiRequest("POST", "/api/auth/register", {
         name: data.name,
         email: data.email,
+        phone: data.phone,
         password: data.password,
       }, { skipRedirectOn401: true });
       const body = await res.json();
@@ -163,11 +165,20 @@ export default function Login() {
                         <FormMessage />
                       </FormItem>
                     )} />
+                    <FormField control={registerForm.control} name="phone" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Phone Number</FormLabel>
+                        <FormControl>
+                          <Input type="tel" placeholder="+1 234 567 8900" autoComplete="tel" data-testid="input-register-phone" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
                     <FormField control={registerForm.control} name="password" render={({ field }) => (
                       <FormItem>
                         <FormLabel>{t("auth.password")}</FormLabel>
                         <FormControl>
-                          <Input type="password" placeholder="Min. 6 characters" autoComplete="new-password" data-testid="input-register-password" {...field} />
+                          <Input type="password" placeholder="Min. 8 characters" autoComplete="new-password" data-testid="input-register-password" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

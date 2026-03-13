@@ -26,6 +26,7 @@ export const tenants = pgTable("tenants", {
   messagesUsed: integer("messages_used").default(0),
   preferredLocale: text("preferred_locale"),
   preferredLanguage: text("preferred_language"),
+  phone: text("phone"),
 });
 
 export const businessProfiles = pgTable("business_profiles", {
