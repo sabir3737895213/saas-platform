@@ -1,0 +1,62 @@
+There are 2 exact bugs in the new "Admin AI generates tenant AI profile" feature.
+Fix only these two issues. Do NOT refactor broadly.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Fix only the exact bugs below
+- Do NOT redesign the pages
+- Do NOT change unrelated admin AI or tenant AI logic
+- Preserve generate/apply architecture
+- Keep the fix minimal and correct
+
+BUG 1 — Admin AI page cannot scroll properly
+Problem:
+On the Admin AI Agent page, after generating a tenant AI profile, the preview area becomes too tall and I cannot properly scroll to the lower part of the page / lower fields / action area.
+
+Task:
+- inspect the admin AI page layout
+- identify exactly which container/layout is preventing scrolling
+- fix the overflow/height behavior so the full page or the correct content area scrolls properly
+- preserve the current design and layout as much as possible
+
+BUG 2 — Tenant AI form does not show the applied generated profile
+Problem:
+After generating + applying the profile from admin, I go to the tenant AI Agent page and the form fields still look empty. The generated content does not appear in the tenant form.
+
+Task:
+- trace the exact data flow:
+  1) admin apply-profile route
+  2) DB write into business_profiles
+  3) tenant AI page query/load
+  4) form hydration/reset/default values
+- determine exactly where the data is being lost or not reflected
+- fix only the minimal missing link so the tenant form actually shows the applied profile values
+
+IMPORTANT:
+I need the tenant page to visibly show the generated/admin-applied fields inside:
+- profession
+- description
+- offers
+- faq
+- guidelines
+
+BEFORE EDITING:
+Show:
+1) exact files involved for bug 1
+2) exact files involved for bug 2
+3) exact root cause of each bug
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) root cause of bug 1
+2) root cause of bug 2
+3) what changed
+4) why it is safe
+5) manual verification checklist

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -127,6 +128,7 @@ function ProfileGeneratorPanel() {
     },
     onSuccess: () => {
       toast({ title: "Profile applied", description: "Tenant can now review and edit their AI profile." });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/profile"] });
       setPreview(null);
       setSelectedTenantId("");
     },
@@ -302,7 +304,7 @@ export default function AdminAiAgent() {
   }
 
   return (
-    <div className="flex flex-col h-full overflow-hidden p-6 gap-4">
+    <div className="flex flex-col h-full overflow-y-auto p-6 gap-4">
       <div className="flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-lg bg-destructive/15 flex items-center justify-center">
@@ -336,7 +338,7 @@ export default function AdminAiAgent() {
 
       <ProfileGeneratorPanel />
 
-      <Card className="flex-1 flex flex-col overflow-hidden min-h-0">
+      <Card className="flex-1 flex flex-col overflow-hidden min-h-[300px]">
         <CardHeader className="pb-2 border-b shrink-0">
           <CardTitle className="text-sm font-medium text-muted-foreground">Conversation</CardTitle>
         </CardHeader>
