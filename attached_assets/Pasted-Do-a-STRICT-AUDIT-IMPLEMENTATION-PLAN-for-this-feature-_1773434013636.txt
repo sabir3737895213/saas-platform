@@ -1,0 +1,125 @@
+Do a STRICT AUDIT + IMPLEMENTATION PLAN for this feature:
+
+"Admin AI generates tenant AI profile"
+
+No code changes yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Audit only, no edits yet
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Do NOT guess
+- Focus only on the feature described below
+- Preserve all current admin AI and tenant AI behavior unless explicitly extended by this feature
+
+FEATURE GOAL:
+We want the Admin AI Agent to be able to generate a suggested AI profile for a tenant.
+That generated profile should then appear inside the tenant’s AI Agent Workspace form fields, so the tenant can review, edit, add, or remove anything before saving.
+
+IMPORTANT PRODUCT RULES:
+1) Admin AI is the central helper that can prepare suggested AI profile content for a tenant.
+2) Tenant AI remains the runtime agent that answers customers.
+3) Generated content must be token-billed/logged like other AI actions.
+4) The generated profile should map into the existing tenant AI profile fields, not a giant opaque blob unless strictly necessary.
+5) Tenant must remain able to edit everything afterward.
+6) We want the smallest safe V1, not a huge rewrite.
+
+AUDIT THESE QUESTIONS EXACTLY:
+
+1) Current data model
+- Where are tenant AI profile fields stored today?
+- Exact table / schema / fields
+- Which fields already exist for:
+  - profession
+  - description
+  - offers
+  - faq
+  - guidelines
+
+2) Current tenant AI usage path
+- How the tenant AI currently reads those fields
+- Which backend route/service injects them into the AI prompt
+- Exact files + line numbers
+
+3) Current admin AI path
+- How the admin AI currently works
+- Which backend route/service powers it
+- Whether it can already access tenant-level data
+- Exact files + line numbers
+
+4) What tenant/business data would be available for prompt generation
+- tenant row
+- products
+- customers
+- orders
+- country/language/profile data
+- what already exists and is accessible
+- what is missing
+
+5) Best V1 storage design
+Evaluate these options and recommend one:
+A) write generated content directly into existing business profile fields
+B) add metadata fields such as:
+   - generatedByAdminAt
+   - generatedByAdminModel
+   - profileSource ("manual" | "admin_generated" | "mixed")
+C) store a separate generated draft structure
+Explain the safest/smallest V1.
+
+6) Best V1 UX design
+Admin side:
+- where should the action live in Admin AI Agent?
+- tenant selector?
+- generate button?
+- apply button?
+- preview before apply?
+Tenant side:
+- how should the tenant see that this was admin-generated?
+- what badge/text should appear?
+- how can the tenant safely edit afterward?
+
+7) Token/accounting/logging
+- how should this generation be logged in usage_logs?
+- what purpose name should be used?
+- which account should consume the tokens in V1:
+  - admin-side system usage
+  - or the tenant account
+Explain the cleanest approach for this product direction.
+
+8) Security / ownership boundaries
+- confirm the admin can safely generate/apply a tenant AI profile
+- confirm tenant can still edit their own profile
+- identify any risk of overwriting tenant edits
+
+9) Smallest safe implementation plan
+Give the exact smallest V1 implementation order:
+- backend
+- storage/schema
+- admin UI
+- tenant UI
+- logging
+- any migration if needed
+
+10) What should NOT be done in V1
+Examples:
+- no giant multi-agent system
+- no customer/order memory yet unless already easy
+- no broad AI architecture rewrite
+- no hidden overwrite behavior
+List clear boundaries.
+
+OUTPUT FORMAT:
+1) Current architecture summary
+2) Exact file paths + line numbers
+3) Recommended V1 design
+4) What can be reused
+5) What needs to be added
+6) Token/logging recommendation
+7) Smallest safe implementation order
+8) What to postpone
+9) Do NOT implement yet
+Wait for approval
