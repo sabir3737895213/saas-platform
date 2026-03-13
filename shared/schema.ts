@@ -300,3 +300,5 @@ export const quotes = pgTable("quotes", {
 
 export const insertQuoteSchema = createInsertSchema(quotes).omit({ id: true, createdAt: true });
 export type Quote = typeof quotes.$inferSelect;
+
+export const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };

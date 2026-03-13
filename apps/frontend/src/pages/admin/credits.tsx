@@ -9,8 +9,8 @@ import { adminApiClient } from "@/services/api-client";
 import { useToast } from "@/hooks/use-toast";
 import { Coins, RefreshCw, Zap, Search, ExternalLink, AlertCircle } from "lucide-react";
 import type { Tenant } from "@shared/schema";
+import { PLAN_LIMITS } from "@shared/schema";
 
-const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
 const TOPUP_PRESETS = [1_000, 5_000, 10_000, 50_000];
 
 interface OpenRouterBudget {

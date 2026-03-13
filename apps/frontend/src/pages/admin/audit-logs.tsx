@@ -12,6 +12,7 @@ const ACTION_BADGE: Record<string, { variant: "default" | "secondary" | "destruc
   SUSPEND:         { variant: "destructive", label: "Suspend" },
   ACTIVATE:        { variant: "secondary",   label: "Activate" },
   UPDATE_SETTINGS: { variant: "outline",     label: "Settings" },
+  DELETE:          { variant: "destructive", label: "Deleted" },
 };
 
 interface AuditLog {

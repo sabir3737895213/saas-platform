@@ -68,7 +68,32 @@ router.patch("/tenants/:id", adminMiddleware(), async (req: AdminRequest, res: R
       plan: z.enum(["FREE", "PRO", "BUSINESS"]).optional(),
       paymentVerified: z.boolean().optional(),
     }).parse(req.body);
+    const tenant = await storage.getTenant(req.params.id);
     const updated = await storage.updateTenant(req.params.id, body as any);
+
+    if (body.status === "ACTIVE") {
+      await storage.createAuditLog({
+        adminEmail: req.adminEmail!,
+        actionType: "ACTIVATE",
+        tenantId: req.params.id,
+        note: `Status set to ACTIVE for ${tenant?.email ?? req.params.id}`,
+      });
+    } else if (body.status === "SUSPENDED") {
+      await storage.createAuditLog({
+        adminEmail: req.adminEmail!,
+        actionType: "SUSPEND",
+        tenantId: req.params.id,
+        note: `Status set to SUSPENDED for ${tenant?.email ?? req.params.id}`,
+      });
+    } else if (body.plan) {
+      await storage.createAuditLog({
+        adminEmail: req.adminEmail!,
+        actionType: "UPDATE_SETTINGS",
+        tenantId: req.params.id,
+        note: `Plan changed to ${body.plan} for ${tenant?.email ?? req.params.id}`,
+      });
+    }
+
     res.json(sanitize(updated));
   } catch (e: any) {
     if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
@@ -149,8 +174,17 @@ router.get("/tenants/:id/usage-logs", adminMiddleware(), async (req: AdminReques
 });
 
 router.delete("/tenants/:id", adminMiddleware(), async (req: AdminRequest, res: Response) => {
-  try { await storage.deleteTenant(req.params.id); res.json({ ok: true }); }
-  catch (e: any) { res.status(500).json({ error: e.message }); }
+  try {
+    const tenant = await storage.getTenant(req.params.id);
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: "DELETE",
+      tenantId: req.params.id,
+      note: `Tenant deleted: ${tenant?.name ?? "unknown"} (${tenant?.email ?? req.params.id})`,
+    });
+    await storage.deleteTenant(req.params.id);
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
 router.get("/campaigns", adminMiddleware(), async (_req: AdminRequest, res: Response) => {

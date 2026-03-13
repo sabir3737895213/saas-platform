@@ -87,7 +87,7 @@ export interface IStorage {
     totalTenants: number;
     activeTenants: number;
     suspendedTenants: number;
-    unverifiedTenants: number;
+    pendingTenants: number;
     totalMessagesUsed: number;
     totalCampaigns: number;
     estimatedMRR: number;
@@ -445,7 +445,7 @@ export class DrizzleStorage implements IStorage {
       totalTenants: allTenants.length,
       activeTenants: allTenants.filter((t) => t.status === "ACTIVE").length,
       suspendedTenants: allTenants.filter((t) => t.status === "SUSPENDED").length,
-      unverifiedTenants: allTenants.filter((t) => !t.paymentVerified).length,
+      pendingTenants: allTenants.filter((t) => !t.paymentVerified).length,
       totalMessagesUsed,
       totalCampaigns: campCount[0]?.count ?? 0,
       estimatedMRR,
@@ -509,14 +509,14 @@ export class DrizzleStorage implements IStorage {
 
   async createAuditLog(entry: {
     adminEmail: string;
-    actionType: "TOP_UP" | "SET_PAID" | "SUSPEND" | "ACTIVATE" | "UPDATE_SETTINGS";
+    actionType: "TOP_UP" | "SET_PAID" | "SUSPEND" | "ACTIVATE" | "UPDATE_SETTINGS" | "DELETE";
     tenantId?: string;
     deltaTokens?: number;
     note?: string;
   }) {
     await db.insert(adminAuditLogs).values({
       adminEmail: entry.adminEmail,
-      actionType: entry.actionType,
+      actionType: entry.actionType as any,
       tenantId: entry.tenantId ?? null,
       deltaTokens: entry.deltaTokens ?? 0,
       note: entry.note ?? null,
