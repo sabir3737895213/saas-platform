@@ -85,7 +85,7 @@ export default function AdminSettingsPage() {
                 className="h-9 text-sm font-mono"
               />
               <p className="text-[11px] text-muted-foreground">
-                OpenRouter model identifier used for all AI features.
+                OpenRouter model identifier applied to every tenant AI call: WhatsApp replies, AI Agent, Devis generation, and Support Chat. Changes take effect immediately on the next request.
               </p>
             </div>
           )}
@@ -100,6 +100,7 @@ export default function AdminSettingsPage() {
           </CardTitle>
           <CardDescription className="text-xs">
             Set what you pay the AI provider and your target margin. Sell price is computed automatically.
+            These are internal reference values — they are not auto-fetched from OpenRouter. The derived sell price is shown to tenants as an estimated usage cost in their dashboard; it does not constitute an invoice.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

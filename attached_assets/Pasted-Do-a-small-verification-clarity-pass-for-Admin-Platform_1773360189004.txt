@@ -1,0 +1,74 @@
+Do a small verification + clarity pass for Admin Platform Settings.
+Keep the scope minimal.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Preserve all current SaaS flows
+- Focus only on:
+  1) verifying Platform Settings behavior
+  2) adding honest clarification text
+  3) confirming whether model changes propagate to tenant AI flows
+
+GOAL:
+We need to verify what is truly real in Admin Platform Settings and make the UI less confusing.
+
+TASKS:
+
+1) Verify Default Model behavior end-to-end
+- Confirm whether changing Default Model in Admin Platform Settings actually affects tenant AI flows
+- Check at least:
+  - AI Agent test route/page
+  - WhatsApp AI path
+  - support-chat path if relevant
+- Report exactly which flows read adminSettings.defaultModel
+
+2) Verify Provider Cost / Markup behavior
+- Confirm whether these fields are:
+  - real internal pricing/resale settings
+  - or live OpenRouter-synced pricing
+- We expect these to be internal admin settings, not auto-fetched provider prices
+- Confirm the exact behavior
+
+3) Add honest clarification text in the admin UI
+If confirmed:
+- add a short helper note under Provider Cost / Markup that explains:
+  this is an internal pricing/resale reference, not live auto-fetched OpenRouter pricing
+- keep the text concise and professional
+
+4) If useful, add one small helper note under Default Model
+- explain that this model is used across tenant AI features
+- only if this is truly accurate based on the code
+
+IMPORTANT:
+- Do NOT redesign the page
+- Do NOT add new backend systems
+- Do NOT add fake OpenRouter pricing sync
+- Do NOT change token accounting
+- Do NOT change billing architecture
+- Keep this as a tiny verification + wording clarity pass
+
+BEFORE EDITING:
+Show:
+- exact files to change
+- exact routes/services that consume defaultModel
+- exact behavior of Provider Cost / Markup
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) verification result
+2) what changed
+3) why it is safe
+4) manual verification checklist for:
+   - default model propagation
+   - pricing text clarity
+   - no regression in admin settings
