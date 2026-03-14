@@ -42,16 +42,23 @@ export default function Checkout() {
       const stripeRes = await apiClient.post("/api/auth/create-checkout-session", { plan: selectedPlan }, { skipRedirectOn401: true });
       if (stripeRes.ok) {
         const data = await stripeRes.json();
-        if (data.url) return { mode: "stripe", url: data.url };
+        if (data.url) return { mode: "stripe" as const, url: data.url };
+      } else {
+        // Only fall through to dev-mode if Stripe is definitively not configured.
+        // Any other error (missing price IDs, Stripe API error) must surface immediately.
+        const errData = await stripeRes.json().catch(() => ({}));
+        if (errData.code !== "STRIPE_NOT_CONFIGURED") {
+          throw new Error(errData.error ?? "Payment configuration error. Contact support.");
+        }
       }
-      // Fall back to dev-mode activation when Stripe is not configured
+      // Stripe is not configured — fall back to dev-mode activation
       const activateRes = await apiClient.post("/api/auth/activate", { plan: selectedPlan }, { skipRedirectOn401: true });
       if (!activateRes.ok) {
-        const err = await activateRes.json();
+        const err = await activateRes.json().catch(() => ({}));
         throw new Error(err.error ?? "Activation failed");
       }
       const tenant = await activateRes.json();
-      return { mode: "dev", tenant };
+      return { mode: "dev" as const, tenant };
     },
     onSuccess: (data) => {
       if (data.mode === "stripe" && data.url) {

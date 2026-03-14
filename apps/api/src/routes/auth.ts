@@ -115,9 +115,15 @@ router.post("/create-checkout-session", jwtOnly(), async (req: AuthRequest, res:
     let priceId: string;
     try {
       stripe = await createStripeClient();
+    } catch {
+      // Stripe key not configured at all — frontend will fall back to dev-mode activate
+      return res.status(503).json({ error: "Stripe not configured", code: "STRIPE_NOT_CONFIGURED" });
+    }
+    try {
       priceId = getPriceId(plan);
     } catch (cfgErr: any) {
-      return res.status(503).json({ error: cfgErr.message });
+      // Stripe IS configured but price IDs are missing — this is an admin config error
+      return res.status(503).json({ error: `Payment not ready: ${cfgErr.message}`, code: "PRICE_ID_MISSING" });
     }
 
     const appUrl = (process.env.APP_URL ?? "").replace(/\/$/, "") || `http://localhost:${process.env.PORT ?? 5000}`;
