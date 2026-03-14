@@ -1,18 +1,12 @@
-import { Resend } from "resend";
 import crypto from "crypto";
 import { storage } from "@whatsdash/database";
 import type { EmailJobData } from "../lib/emailQueue.js";
 import { EMAIL_LIMITS } from "../config/limits.js";
+import { createResendClient } from "../lib/resend-client.js";
 export { EMAIL_LIMITS };
 
-let resendClient: Resend | null = null;
-export function getResend(): Resend {
-  if (!resendClient) {
-    const key = process.env.RESEND_API_KEY;
-    if (!key) throw new Error("RESEND_API_KEY environment variable is not set");
-    resendClient = new Resend(key);
-  }
-  return resendClient;
+export async function getResend() {
+  return createResendClient();
 }
 
 function sleep(ms: number) {
@@ -39,9 +33,9 @@ function wrapWithUnsubscribeFooter(html: string): string {
 export async function runEmailCampaignInProcess(data: EmailJobData): Promise<void> {
   const { tenantId, campaignId, contacts, subject, content, fromEmail } = data;
 
-  let resend: Resend;
+  let resend: any;
   try {
-    resend = getResend();
+    resend = await createResendClient();
   } catch (err: any) {
     await storage.updateEmailCampaign(campaignId, { status: "FAILED" });
     console.error(`[EmailWorker] Campaign ${campaignId} aborted — ${err.message}`);

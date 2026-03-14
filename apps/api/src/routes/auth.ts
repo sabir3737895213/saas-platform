@@ -121,10 +121,12 @@ router.post("/forgot-password", async (req: Request, res: Response) => {
 
     // Send email via Resend (best-effort — do not expose email errors to client)
     try {
-      const { getResend } = await import("../workers/email.worker.js");
-      const resend = getResend();
+      const { createResendClient, getResendFromEmail } = await import("../lib/resend-client.js");
+      const settings = await storage.getAdminSettings();
+      const fromEmail = await getResendFromEmail(settings?.resendFromEmail ?? null);
+      const resend = await createResendClient();
       await resend.emails.send({
-        from: process.env.RESEND_FROM_EMAIL!,
+        from: fromEmail,
         to: tenant.email,
         subject: "Your WhatsDash password reset code",
         html: `

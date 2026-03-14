@@ -30,6 +30,7 @@ import bcrypt from "bcryptjs";
 import { startCampaignWorker } from "@whatsdash/campaign";
 import { startEmailWorker } from "./workers/email.worker.js";
 import { enqueueEmailCampaign } from "./lib/emailQueue.js";
+import { getResendFromEmail } from "./lib/resend-client.js";
 import { insertProductSchema } from "@shared/schema";
 import { getOrCreateSession } from "@whatsdash/whatsapp";
 
@@ -287,7 +288,7 @@ httpServer.listen({ port: API_PORT, host: "0.0.0.0" }, async () => {
           contacts: active.map((c) => ({ id: c.id, email: c.email, firstName: c.firstName, lastName: c.lastName })),
           subject: campaign.subject,
           content: campaign.content,
-          fromEmail: process.env.RESEND_FROM_EMAIL ?? "noreply@whatsdash.app",
+          fromEmail: await getResendFromEmail(null).catch(() => process.env.RESEND_FROM_EMAIL ?? "noreply@whatsdash.app"),
         });
       }
     } catch (err: any) {

@@ -4,10 +4,10 @@ import bcrypt from "bcryptjs";
 import { storage } from "@whatsdash/database";
 import { adminMiddleware, type AdminRequest } from "../middleware/admin.js";
 import { callOpenRouterForAdmin } from "../services/aiGateway.js";
-import { getResend } from "../workers/email.worker.js";
 import { z } from "zod";
 import { encryptSecret, maskSecret } from "../lib/secrets-crypto.js";
 import { getOpenRouterKey } from "../lib/openrouter-client.js";
+import { createResendClient, getResendApiKey, getResendFromEmail } from "../lib/resend-client.js";
 
 const router = Router();
 
@@ -485,10 +485,11 @@ function maskKey(key: string | undefined): string | null {
 
 router.get("/provider-status", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
   try {
-    const [s, stripeSecrets, orRow] = await Promise.all([
+    const [s, stripeSecrets, orRow, resendRow] = await Promise.all([
       storage.getAdminSettings(),
       storage.getAllProviderSecrets("stripe"),
       storage.getProviderSecret("openrouter", "apiKey"),
+      storage.getProviderSecret("resend", "apiKey"),
     ]);
 
     const dbSecretKey = stripeSecrets.find((r) => r.key === "secretKey");
@@ -503,6 +504,8 @@ router.get("/provider-status", adminMiddleware(), async (_req: AdminRequest, res
     const orHint = orRow?.hint ?? maskKey(process.env.OPENROUTER_API_KEY);
     const orSource = orRow ? "db" : (process.env.OPENROUTER_API_KEY ? "env" : "none");
 
+    const resendKeyConfigured = !!(resendRow || process.env.RESEND_API_KEY);
+
     res.json({
       openrouter: {
         configured: orConfigured,
@@ -512,9 +515,10 @@ router.get("/provider-status", adminMiddleware(), async (_req: AdminRequest, res
         siteUrl: s?.openrouterSiteUrl ?? process.env.OPENROUTER_SITE_URL ?? null,
       },
       resend: {
-        configured: !!(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
-        apiKeyConfigured: !!process.env.RESEND_API_KEY,
-        hint: maskKey(process.env.RESEND_API_KEY),
+        configured: resendKeyConfigured && !!(s?.resendFromEmail ?? process.env.RESEND_FROM_EMAIL),
+        apiKeyConfigured: resendKeyConfigured,
+        hint: resendRow?.hint ?? maskKey(process.env.RESEND_API_KEY),
+        source: resendRow ? "db" : (process.env.RESEND_API_KEY ? "env" : "none"),
         fromEmail: s?.resendFromEmail ?? process.env.RESEND_FROM_EMAIL ?? null,
       },
       stripe: {
@@ -604,12 +608,62 @@ router.delete("/stripe-secrets/:key", adminMiddleware(), async (req: AdminReques
   }
 });
 
+// ── Resend Secret Management ──────────────────────────────────────────────────
+router.get("/resend-secrets", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try {
+    const row = await storage.getProviderSecret("resend", "apiKey");
+    let status: { configured: boolean; hint: string | null; source: string };
+    if (row) {
+      status = { configured: true, hint: row.hint, source: "db" };
+    } else if (process.env.RESEND_API_KEY) {
+      status = { configured: true, hint: maskKey(process.env.RESEND_API_KEY), source: "env" };
+    } else {
+      status = { configured: false, hint: null, source: "none" };
+    }
+    res.json({ apiKey: status });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/resend-secrets", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const { apiKey } = z.object({ apiKey: z.string().min(10) }).parse(req.body);
+    const encrypted = encryptSecret(apiKey);
+    const hint = maskSecret(apiKey);
+    await storage.upsertProviderSecret("resend", "apiKey", encrypted, hint);
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: "UPDATE_SETTINGS",
+      note: "Resend API key saved to DB",
+    });
+    res.json({ ok: true });
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.delete("/resend-secrets", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    await storage.deleteProviderSecret("resend", "apiKey");
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: "UPDATE_SETTINGS",
+      note: "Resend API key removed from DB",
+    });
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Resend Connection Test ────────────────────────────────────────────────────
 router.post("/test-resend", adminMiddleware(), async (req: AdminRequest, res: Response) => {
   try {
-    const fromEmail = process.env.RESEND_FROM_EMAIL;
-    if (!fromEmail) return res.json({ ok: false, error: "RESEND_FROM_EMAIL is not configured" });
-    const resend = getResend();
+    const s = await storage.getAdminSettings();
+    const fromEmail = await getResendFromEmail(s?.resendFromEmail ?? null);
+    const resend = await createResendClient();
     const toEmail = req.adminEmail!;
     const { data, error } = await resend.emails.send({
       from: fromEmail,

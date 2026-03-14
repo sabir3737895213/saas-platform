@@ -28,7 +28,7 @@ interface AdminSettings {
 
 interface ProviderStatus {
   openrouter: { configured: boolean; hint: string | null; source: string; model: string; siteUrl: string | null };
-  resend: { configured: boolean; apiKeyConfigured: boolean; hint: string | null; fromEmail: string | null };
+  resend: { configured: boolean; apiKeyConfigured: boolean; hint: string | null; source: string; fromEmail: string | null };
   stripe: {
     secretKey: { configured: boolean; hint: string | null; source: string };
     webhookSecret: { configured: boolean; hint: string | null; source: string };
@@ -103,6 +103,44 @@ export default function AdminSettingsPage() {
   };
 
   const isOrDirty = !!orForm.apiKey?.trim();
+
+  const { data: resendSecrets, isLoading: resendSecretsLoading } = useQuery<{ apiKey: { configured: boolean; hint: string | null; source: string } }>({
+    queryKey: ["/api/admin/resend-secrets"],
+    queryFn: () => adminApiClient.get("/api/admin/resend-secrets").then((r) => r.json()),
+    staleTime: 30_000,
+  });
+
+  const [resendKeyForm, setResendKeyForm] = useState<{ apiKey?: string }>({});
+  const [showResendKey, setShowResendKey] = useState(false);
+
+  const saveResendMutation = useMutation({
+    mutationFn: (data: { apiKey: string }) =>
+      adminApiClient.post("/api/admin/resend-secrets", data).then((r) => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/resend-secrets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/provider-status"] });
+      setResendKeyForm({});
+      toast({ title: "Resend key saved", description: "API key encrypted and stored in the database." });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const removeResendMutation = useMutation({
+    mutationFn: () => adminApiClient.delete("/api/admin/resend-secrets").then((r) => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/resend-secrets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/provider-status"] });
+      toast({ title: "Resend key removed", description: "API key deleted from the database." });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const handleResendKeySave = () => {
+    if (!resendKeyForm.apiKey?.trim()) return;
+    saveResendMutation.mutate({ apiKey: resendKeyForm.apiKey.trim() });
+  };
+
+  const isResendKeyDirty = !!resendKeyForm.apiKey?.trim();
 
   const { data: stripeSecrets, isLoading: stripeLoading } = useQuery<StripeSecretsStatus>({
     queryKey: ["/api/admin/stripe-secrets"],
@@ -385,6 +423,101 @@ export default function AdminSettingsPage() {
                   )}
                 </p>
               )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Resend API Key */}
+      <Card className="rounded-xl border-border/60">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Mail className="w-4 h-4 text-primary" /> Resend API Key
+          </CardTitle>
+          <CardDescription className="text-xs">
+            AES-256-GCM encrypted before storage. DB key takes priority over the <code className="font-mono text-[10px]">RESEND_API_KEY</code> env var.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {resendSecretsLoading ? (
+            <Skeleton className="h-9 w-full" />
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="resend-api-key" className="text-xs flex items-center gap-2">
+                    API Key
+                    {resendSecrets?.apiKey.configured ? (
+                      <Badge className="text-[10px] px-1.5 py-0 bg-green-500/15 text-green-400 border border-green-500/25 hover:bg-green-500/15">ACTIVE</Badge>
+                    ) : (
+                      <Badge variant="destructive" className="text-[10px] px-1.5 py-0">MISSING</Badge>
+                    )}
+                    {resendSecrets?.apiKey.hint && (
+                      <code className="text-[11px] text-muted-foreground font-mono">{resendSecrets.apiKey.hint}</code>
+                    )}
+                    {resendSecrets?.apiKey.source === "db" && (
+                      <span className="text-[10px] text-muted-foreground">(DB)</span>
+                    )}
+                    {resendSecrets?.apiKey.source === "env" && (
+                      <span className="text-[10px] text-muted-foreground">(env)</span>
+                    )}
+                  </Label>
+                  {resendSecrets?.apiKey.source === "db" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-destructive hover:text-destructive hover:bg-destructive/10 text-xs"
+                      disabled={removeResendMutation.isPending}
+                      onClick={() => removeResendMutation.mutate()}
+                      data-testid="button-remove-resend-key"
+                    >
+                      <Trash2 className="w-3 h-3 mr-1" /> Remove
+                    </Button>
+                  )}
+                </div>
+                <div className="relative">
+                  <Input
+                    id="resend-api-key"
+                    data-testid="input-resend-api-key"
+                    type={showResendKey ? "text" : "password"}
+                    value={resendKeyForm.apiKey ?? ""}
+                    onChange={(e) => setResendKeyForm({ apiKey: e.target.value })}
+                    placeholder={resendSecrets?.apiKey.configured ? "Enter new value to update…" : "re_…"}
+                    className="h-9 text-sm font-mono pr-9"
+                    autoComplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    onClick={() => setShowResendKey((v) => !v)}
+                  >
+                    {showResendKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={handleResendKeySave}
+                  disabled={!isResendKeyDirty || saveResendMutation.isPending}
+                  className="gap-1.5 h-8 text-xs"
+                  data-testid="button-save-resend-key"
+                >
+                  {saveResendMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
+                  {saveResendMutation.isPending ? "Saving…" : "Save Key"}
+                </Button>
+                {isResendKeyDirty && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 text-xs text-muted-foreground"
+                    onClick={() => setResendKeyForm({})}
+                  >
+                    Discard
+                  </Button>
+                )}
+              </div>
             </>
           )}
         </CardContent>
@@ -678,7 +811,7 @@ export default function AdminSettingsPage() {
             <Shield className="w-4 h-4 text-primary" /> Provider Status
           </CardTitle>
           <CardDescription className="text-xs">
-            Consolidated view of all provider keys. DB-managed keys (Stripe, OpenRouter) are editable in their cards above. Hints show first 6 and last 4 characters.
+            Consolidated view of all provider keys. DB-managed keys (Stripe, OpenRouter, Resend) are editable in their cards above. Hints show first 6 and last 4 characters.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -727,11 +860,17 @@ export default function AdminSettingsPage() {
                     {providerStatus?.resend.hint && (
                       <code className="text-[11px] text-muted-foreground font-mono">{providerStatus.resend.hint}</code>
                     )}
+                    {providerStatus?.resend.source === "db" && (
+                      <span className="text-[10px] text-muted-foreground">(DB)</span>
+                    )}
+                    {providerStatus?.resend.source === "env" && (
+                      <span className="text-[10px] text-muted-foreground">(env)</span>
+                    )}
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     From: <span className="font-mono">{providerStatus?.resend.fromEmail ?? "—"}</span>
                     {!providerStatus?.resend.configured && providerStatus?.resend.apiKeyConfigured && (
-                      <span className="text-amber-400 ml-1">· RESEND_FROM_EMAIL missing</span>
+                      <span className="text-amber-400 ml-1">· From email missing</span>
                     )}
                   </p>
                   {resendResult && (
