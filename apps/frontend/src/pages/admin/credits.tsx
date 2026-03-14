@@ -71,7 +71,7 @@ export default function CreditsPage() {
       setCustomAmount("");
       toast({
         title: "Token allowance restored",
-        description: `+${data.deltaTokens?.toLocaleString()} tokens — new usage: ${data.tokensUsed?.toLocaleString()}`,
+        description: `+${data.deltaTokens?.toLocaleString()} tokens credited — total top-up pool: ${data.tokenTopupTotal?.toLocaleString()}`,
       });
     },
     onError: (e: any) => toast({ title: "Top-up failed", description: e.message, variant: "destructive" }),

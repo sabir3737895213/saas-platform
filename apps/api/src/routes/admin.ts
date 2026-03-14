@@ -138,19 +138,19 @@ router.post("/tenants/:id/topup", adminMiddleware(), async (req: AdminRequest, r
     const tenant = await storage.getTenant(req.params.id);
     if (!tenant) return res.status(404).json({ error: "Tenant not found" });
 
-    const currentUsed = tenant.tokensUsed ?? 0;
-    const newUsed = Math.max(0, currentUsed - amount);
-    const updated = await storage.updateTenant(req.params.id, { tokensUsed: newUsed });
+    const currentTopup = tenant.tokenTopupTotal ?? 0;
+    const newTopup = currentTopup + amount;
+    const updated = await storage.updateTenant(req.params.id, { tokenTopupTotal: newTopup } as any);
 
     await storage.createAuditLog({
       adminEmail: req.adminEmail!,
       actionType: "TOP_UP",
       tenantId: req.params.id,
       deltaTokens: amount,
-      note: `Topped up ${amount.toLocaleString()} tokens for ${tenant.email} (was ${currentUsed}, now ${newUsed})`,
+      note: `Admin top-up of ${amount.toLocaleString()} tokens for ${tenant.email} (tokenTopupTotal: ${currentTopup} → ${newTopup})`,
     });
 
-    res.json({ ok: true, deltaTokens: amount, tokensUsed: newUsed, tenant: sanitize(updated) });
+    res.json({ ok: true, deltaTokens: amount, tokenTopupTotal: newTopup, tenant: sanitize(updated) });
   } catch (e: any) {
     if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
     res.status(500).json({ error: e.message });
