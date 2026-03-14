@@ -151,8 +151,7 @@ export default function App() {
         <BrowserRouter>
           <LanguageInit />
           <Routes>
-            <Route path="/"           element={<Navigate to="/admin/login" replace />} />
-            <Route path="/landing"    element={<Landing />} />
+            <Route path="/"           element={<Landing />} />
             <Route path="/login"      element={<Login />} />
             <Route path="/checkout"   element={<Checkout />} />
             <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
