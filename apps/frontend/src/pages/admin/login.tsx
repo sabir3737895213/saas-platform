@@ -23,12 +23,12 @@ export default function AdminLogin() {
   const store = useAuthStore();
   const isAlreadyAdmin = useAuthStore((s) => s.isAdmin());
 
-  if (isAlreadyAdmin) return <Navigate to="/admin" replace />;
-
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { email: "", password: "" },
   });
+
+  if (isAlreadyAdmin) return <Navigate to="/admin" replace />;
 
   const fillDemo = () => {
     form.setValue("email", "admin@whatsdash.com");
