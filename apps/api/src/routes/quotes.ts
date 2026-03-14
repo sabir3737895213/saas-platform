@@ -104,7 +104,8 @@ async function getCompanyForRequest(req: Request): Promise<CompanyProfile> {
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith("Bearer ")) return {};
     const token = authHeader.slice(7);
-    const secret = process.env.SESSION_SECRET ?? "fallback-secret";
+    const secret = process.env.JWT_SECRET;
+    if (!secret) return {};
     const decoded = jwt.verify(token, secret) as { tenantId?: string };
     if (!decoded.tenantId) return {};
     const settings = await storage.getDevisSettings(decoded.tenantId);

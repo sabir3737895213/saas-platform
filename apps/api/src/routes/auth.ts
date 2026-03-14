@@ -97,6 +97,19 @@ router.post("/activate", jwtOnly(), async (req: AuthRequest, res: Response) => {
 router.post("/forgot-password", async (req: Request, res: Response) => {
   try {
     const { email } = z.object({ email: z.string().email() }).parse(req.body);
+
+    // Check Resend is reachable BEFORE any DB lookup.
+    // Failing here reveals nothing about account existence — the check is unconditional.
+    try {
+      const { getResendApiKey, getResendFromEmail } = await import("../lib/resend-client.js");
+      const settings = await storage.getAdminSettings();
+      await getResendApiKey();
+      await getResendFromEmail(settings?.resendFromEmail ?? null);
+    } catch (configErr: any) {
+      console.error("[ForgotPassword] Email service misconfigured:", configErr.message);
+      return res.status(503).json({ error: "Email service is not configured. Please contact support." });
+    }
+
     const tenant = await storage.getTenantByEmail(email);
 
     // Always return ok — anti-enumeration: never reveal whether email exists
@@ -119,7 +132,7 @@ router.post("/forgot-password", async (req: Request, res: Response) => {
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
     await storage.createPasswordResetCode(tenant.id, codeHash, expiresAt);
 
-    // Send email via Resend (best-effort — do not expose email errors to client)
+    // Send email — Resend is confirmed reachable above; catch only transient delivery errors
     try {
       const { createResendClient, getResendFromEmail } = await import("../lib/resend-client.js");
       const settings = await storage.getAdminSettings();
