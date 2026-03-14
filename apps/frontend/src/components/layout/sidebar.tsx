@@ -9,7 +9,7 @@ import {
 import {
   LayoutDashboard, Smartphone, Megaphone, Bot,
   CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
-  Mail, HardHat, Hammer, Search, Download, Building, Tag,
+  Mail, HardHat, Hammer, Search, Download, Building,
   ShoppingCart, Plug, AppWindow,
   MessageSquare, Users, Package, GitBranch, FileText, SlidersHorizontal,
 } from "lucide-react";
@@ -59,7 +59,6 @@ const NAV_GROUPS = [
       { key: "billing",          url: "/billing",           icon: CreditCard,        labelKey: "nav.billing" },
       { key: "settings",         url: "/settings",          icon: Settings,          labelKey: "nav.settings" },
       { key: "company-profile",  url: "/company-profile",   icon: Building,          labelKey: "nav.companyProfile" },
-      { key: "company-pricing",  url: "/company-pricing",   icon: Tag,               labelKey: "nav.companyPricing",  label: "Pricing Plans" },
       { key: "devis-settings",   url: "/devis-settings",    icon: SlidersHorizontal, labelKey: "nav.devisSettings",   label: "Devis Config" },
       { key: "integrations",     url: "/integrations",      icon: Plug,              labelKey: "nav.integrations",    label: "Integrations" },
     ],
