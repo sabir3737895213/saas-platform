@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,7 @@ import {
 import { adminApiClient } from "@/services/api-client";
 import {
   Bot, Send, Loader2, ShieldAlert, Users, MessageSquare, Zap,
-  Sparkles, CheckCircle2, ChevronDown, ChevronUp,
+  Sparkles, CheckCircle2, ChevronDown, ChevronUp, Globe, Save,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -259,10 +259,27 @@ export default function AdminAiAgent() {
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [input, setInput] = useState("");
   const [isPending, setIsPending] = useState(false);
+  const [globalPromptDraft, setGlobalPromptDraft] = useState<string | undefined>(undefined);
 
   const { data: stats, isLoading: statsLoading } = useQuery<AdminStats>({
     queryKey: ["/api/admin/stats"],
     queryFn: () => adminApiClient.get("/api/admin/stats").then((r) => r.json()),
+  });
+
+  const { data: adminSettings, isLoading: settingsLoading } = useQuery<{ tenantAiGlobalPrompt: string | null }>({
+    queryKey: ["/api/admin/settings"],
+    queryFn: () => adminApiClient.get("/api/admin/settings").then((r) => r.json()),
+  });
+
+  const savePromptMutation = useMutation({
+    mutationFn: (prompt: string) =>
+      adminApiClient.patch("/api/admin/settings", { tenantAiGlobalPrompt: prompt }).then((r) => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
+      setGlobalPromptDraft(undefined);
+      toast({ title: "Global prompt saved", description: "All tenant AI agents will use the updated prompt." });
+    },
+    onError: (e: any) => toast({ title: "Save failed", description: e.message, variant: "destructive" }),
   });
 
   useEffect(() => {
@@ -337,6 +354,49 @@ export default function AdminAiAgent() {
       </div>
 
       <ProfileGeneratorPanel />
+
+      {/* Global Tenant AI Prompt */}
+      <Card className="rounded-xl border-border/60">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Globe className="w-4 h-4 text-primary" /> Global Tenant AI Prompt
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Prepended to every tenant AI agent system prompt across the entire SaaS. Leave blank to disable. Max 4000 characters.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {settingsLoading ? <Skeleton className="h-24 w-full" /> : (
+            <>
+              <Textarea
+                data-testid="textarea-tenant-ai-global-prompt"
+                value={globalPromptDraft ?? adminSettings?.tenantAiGlobalPrompt ?? ""}
+                onChange={(e) => setGlobalPromptDraft(e.target.value)}
+                placeholder="e.g. You are part of the WhatsDash AI network. Always be polite and professional."
+                className="text-sm font-mono min-h-[90px] resize-y"
+                maxLength={4000}
+              />
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] text-muted-foreground">
+                  Injected before each tenant's own business profile. Tenants cannot see or override it.
+                </p>
+                <Button
+                  size="sm"
+                  data-testid="button-save-global-prompt"
+                  disabled={globalPromptDraft === undefined || savePromptMutation.isPending}
+                  onClick={() => savePromptMutation.mutate(globalPromptDraft ?? "")}
+                  className="h-7 px-3 gap-1.5 text-xs shrink-0"
+                >
+                  {savePromptMutation.isPending
+                    ? <Loader2 className="w-3 h-3 animate-spin" />
+                    : <Save className="w-3 h-3" />}
+                  Save
+                </Button>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="flex-1 flex flex-col overflow-hidden min-h-[300px]">
         <CardHeader className="pb-2 border-b shrink-0">
