@@ -1,0 +1,76 @@
+Approved. Implement the Devis Settings trades/pricing V1 now, with a few strict constraints.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Make the smallest safe changes only
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Do NOT break current Devis Builder / preview-rates / generate / PDF behavior
+- Preserve the current working estimate flow
+- Keep V1 practical, not giant
+
+APPROVED V1 SCOPE:
+
+1) Data model
+- add customTrades to devis_settings
+- reuse existing enabledTrades and priceBook
+- no new tables in this pass
+
+2) UI scope
+- V1 Devis Settings UI must work at PARENT TRADE level only
+- do NOT expose 200+ sub-trades as raw UI items
+- use the 12 parent trades as the main management layer
+
+3) Pricing scope
+- per parent trade:
+  - Cheap
+  - Standard
+  - Pro
+- if a parent trade has a price override, backend should apply/inherit it consistently for relevant sub-trades where needed
+- keep fallback to existing market/base rates when no override is set
+
+4) Custom trades
+- tenant can add/delete a custom trade
+- required fields:
+  - label
+  - unit
+  - group
+  - cheap price
+  - standard price
+  - pro price
+- custom trade is treated as enabled by default
+- do NOT add complex plan toggles for custom trades in this pass
+
+5) Builder linkage
+- Devis Builder must automatically consume:
+  - enabled parent trades
+  - parent-level pricing overrides
+  - custom trades
+- keep the current builder UX stable
+- do NOT redesign the whole builder trade UX in this pass unless absolutely necessary
+
+6) Multilingual scope
+- do NOT build full multilingual catalog infrastructure in this pass
+- keep canonical trade keys internal
+- use one display label per trade in V1
+- tenant custom trade labels are entered manually by the tenant
+
+IMPORTANT:
+Before editing, restate:
+- exact files to change
+- how parent-level trade overrides will work
+- how custom trades will be injected into preview-rates and generate
+- how current fallback behavior will be preserved
+
+After edits:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) manual verification checklist

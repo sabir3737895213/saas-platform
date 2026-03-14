@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -15,7 +15,34 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Settings, Save, HardHat, Info } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Settings, Save, HardHat, Info, Plus, Trash2, Wrench } from "lucide-react";
+
+// ── Parent trades (12 canonical keys, static) ─────────────────────────────────
+const PARENT_TRADES = [
+  { key: "tiling",      label: "Tiling",         unit: "m2",   group: "interior"  },
+  { key: "placo",       label: "Placo / Drywall", unit: "m2",   group: "interior"  },
+  { key: "painting",    label: "Painting",        unit: "m2",   group: "interior"  },
+  { key: "flooring",    label: "Flooring",        unit: "m2",   group: "interior"  },
+  { key: "kitchen",     label: "Kitchen Install", unit: "unit", group: "interior"  },
+  { key: "plumbing",    label: "Plumbing",        unit: "hour", group: "systems"   },
+  { key: "electricity", label: "Electricity",     unit: "unit", group: "systems"   },
+  { key: "masonry",     label: "Masonry",         unit: "m3",   group: "structure" },
+  { key: "roofing",     label: "Roofing",         unit: "m2",   group: "structure" },
+  { key: "carpentry",   label: "Carpentry",       unit: "hour", group: "structure" },
+  { key: "insulation",  label: "Insulation",      unit: "m2",   group: "structure" },
+  { key: "demolition",  label: "Demolition",      unit: "m2",   group: "structure" },
+] as const;
+
+const ALL_PARENT_KEYS = PARENT_TRADES.map((t) => t.key);
+
+const GROUP_LABELS: Record<string, string> = {
+  interior:  "Interior",
+  systems:   "Systems",
+  structure: "Structure",
+};
+
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 interface DevisSettingsData {
   country: string;
@@ -32,9 +59,25 @@ interface DevisSettingsData {
 
 interface Country { code: string; name: string; currency: string; vatRate: number; languages: string[] }
 
+interface PriceBookEntry { cheap: number; standard: number; pro: number; unit: string }
+
+interface CustomTrade {
+  key: string; label: string; unit: string; group: string;
+  cheap: number; standard: number; pro: number;
+}
+
+interface CompanyPricing {
+  enabledTrades: string[];
+  priceBook: Record<string, PriceBookEntry>;
+  customTrades: CustomTrade[];
+}
+
+const EMPTY_NEW_TRADE = { label: "", unit: "m2", group: "interior", cheap: "", standard: "", pro: "" };
+
 export default function DevisSettingsPage() {
   const { toast } = useToast();
 
+  // ── General settings form ──────────────────────────────────────────────────
   const { data: settings, isLoading: settingsLoading } = useQuery<DevisSettingsData | null>({
     queryKey: ["/api/tenant/devis-settings"],
   });
@@ -44,24 +87,14 @@ export default function DevisSettingsPage() {
   });
 
   const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    reset,
+    register, handleSubmit, watch, setValue, reset,
     formState: { isDirty },
   } = useForm<DevisSettingsData>({
     defaultValues: {
-      country: "FR",
-      currency: "EUR",
-      locale: "fr-FR",
-      vatRateDefault: 20,
-      defaultMarginPct: 10,
-      laborIndexOverride: null,
-      materialIndexOverride: null,
-      region: null,
-      city: null,
-      paymentTermsText: null,
+      country: "FR", currency: "EUR", locale: "fr-FR",
+      vatRateDefault: 20, defaultMarginPct: 10,
+      laborIndexOverride: null, materialIndexOverride: null,
+      region: null, city: null, paymentTermsText: null,
     },
   });
 
@@ -85,15 +118,12 @@ export default function DevisSettingsPage() {
   const selectedCountry = watch("country");
 
   const saveMutation = useMutation({
-    mutationFn: (data: DevisSettingsData) =>
-      apiRequest("PUT", "/api/tenant/devis-settings", data),
+    mutationFn: (data: DevisSettingsData) => apiRequest("PUT", "/api/tenant/devis-settings", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/devis-settings"] });
       toast({ title: "Settings saved", description: "Devis Builder defaults updated." });
     },
-    onError: (e: any) => {
-      toast({ title: "Error", description: e.message, variant: "destructive" });
-    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
   const onSubmit = (data: DevisSettingsData) => {
@@ -108,6 +138,100 @@ export default function DevisSettingsPage() {
 
   const countryProfile = countries.find((c) => c.code === selectedCountry);
 
+  // ── Company pricing state ──────────────────────────────────────────────────
+  const { data: companyPricing } = useQuery<CompanyPricing>({
+    queryKey: ["/api/tenant/devis-settings/company-pricing"],
+    staleTime: 0,
+  });
+
+  const [enabledTrades, setEnabledTrades] = useState<string[]>([]);
+  const [priceBook, setPriceBook] = useState<Record<string, PriceBookEntry>>({});
+  const [customTrades, setCustomTrades] = useState<CustomTrade[]>([]);
+  const [newTrade, setNewTrade] = useState<typeof EMPTY_NEW_TRADE>(EMPTY_NEW_TRADE);
+
+  useEffect(() => {
+    if (companyPricing) {
+      setEnabledTrades(companyPricing.enabledTrades ?? []);
+      setPriceBook(companyPricing.priceBook ?? {});
+      setCustomTrades(companyPricing.customTrades ?? []);
+    }
+  }, [companyPricing]);
+
+  const isTradeEnabled = (key: string) =>
+    enabledTrades.length === 0 || enabledTrades.includes(key);
+
+  const toggleTrade = (key: string, on: boolean) => {
+    if (on) {
+      const next = [...enabledTrades.filter((k) => k !== key), key];
+      setEnabledTrades(next.length === ALL_PARENT_KEYS.length ? [] : next);
+    } else {
+      const base = enabledTrades.length === 0 ? ALL_PARENT_KEYS : enabledTrades;
+      setEnabledTrades(base.filter((k) => k !== key));
+    }
+  };
+
+  const updatePrice = (tradeKey: string, plan: "cheap" | "standard" | "pro", raw: string, unit: string) => {
+    const val = raw === "" ? 0 : Number(raw);
+    setPriceBook((prev) => ({
+      ...prev,
+      [tradeKey]: {
+        cheap: prev[tradeKey]?.cheap ?? 0,
+        standard: prev[tradeKey]?.standard ?? 0,
+        pro: prev[tradeKey]?.pro ?? 0,
+        unit,
+        ...{ [plan]: val },
+      },
+    }));
+  };
+
+  const priceValue = (tradeKey: string, plan: "cheap" | "standard" | "pro"): string => {
+    const v = priceBook[tradeKey]?.[plan];
+    return v && v > 0 ? String(v) : "";
+  };
+
+  const savePricingMutation = useMutation({
+    mutationFn: () =>
+      apiRequest("PUT", "/api/tenant/devis-settings/company-pricing", {
+        enabledTrades,
+        priceBook,
+        customTrades,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/devis-settings/company-pricing"] });
+      toast({ title: "Trades & Pricing saved" });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  // ── Custom trade helpers ───────────────────────────────────────────────────
+  const slugify = (s: string) =>
+    s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+
+  const addCustomTrade = () => {
+    if (!newTrade.label.trim()) {
+      toast({ title: "Label required", variant: "destructive" }); return;
+    }
+    const cheap = Number(newTrade.cheap);
+    const standard = Number(newTrade.standard);
+    const pro = Number(newTrade.pro);
+    if (cheap <= 0 || standard <= 0 || pro <= 0) {
+      toast({ title: "All three plan prices must be > 0", variant: "destructive" }); return;
+    }
+    const key = `tenant_${slugify(newTrade.label)}`;
+    if (customTrades.some((ct) => ct.key === key)) {
+      toast({ title: "A custom trade with that label already exists", variant: "destructive" }); return;
+    }
+    setCustomTrades((prev) => [
+      ...prev,
+      { key, label: newTrade.label.trim(), unit: newTrade.unit, group: newTrade.group, cheap, standard, pro },
+    ]);
+    setNewTrade(EMPTY_NEW_TRADE);
+  };
+
+  const removeCustomTrade = (key: string) =>
+    setCustomTrades((prev) => prev.filter((ct) => ct.key !== key));
+
+  // ── Loading state ─────────────────────────────────────────────────────────
   if (settingsLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -124,10 +248,11 @@ export default function DevisSettingsPage() {
         </div>
         <div>
           <h1 className="text-2xl font-bold">Devis Settings</h1>
-          <p className="text-sm text-muted-foreground">Default localization and pricing parameters for all estimates</p>
+          <p className="text-sm text-muted-foreground">Default localization, pricing, and trade configuration for all estimates</p>
         </div>
       </div>
 
+      {/* ── General Settings Form ── */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <Card>
           <CardHeader>
@@ -309,6 +434,221 @@ export default function DevisSettingsPage() {
           </Button>
         </div>
       </form>
+
+      {/* ── Trades & Pricing ── */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-teal-500/10">
+            <Wrench className="h-5 w-5 text-teal-400" />
+          </div>
+          <div>
+            <h2 className="text-xl font-semibold">Trades & Pricing</h2>
+            <p className="text-sm text-muted-foreground">
+              Enable the trades your company offers and set your own Cheap / Standard / Pro rates.
+              Leave prices blank to use market rates.
+            </p>
+          </div>
+        </div>
+
+        {/* Section A+B — Parent trade toggles + pricing */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Trade Catalog</CardTitle>
+            <CardDescription>Toggle trades your company provides. Set custom rates per plan or leave blank to use market rates.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {(["interior", "systems", "structure"] as const).map((group) => (
+              <div key={group}>
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
+                  {GROUP_LABELS[group]}
+                </p>
+                <div className="space-y-2">
+                  {PARENT_TRADES.filter((t) => t.group === group).map((trade) => {
+                    const enabled = isTradeEnabled(trade.key);
+                    return (
+                      <div
+                        key={trade.key}
+                        className={`border rounded-lg p-3 transition-colors ${enabled ? "border-border/60" : "border-border/30 opacity-60"}`}
+                        data-testid={`trade-row-${trade.key}`}
+                      >
+                        <div className="flex items-center gap-3 mb-2">
+                          <Switch
+                            checked={enabled}
+                            onCheckedChange={(v) => toggleTrade(trade.key, v)}
+                            data-testid={`toggle-trade-${trade.key}`}
+                          />
+                          <span className="text-sm font-medium flex-1">{trade.label}</span>
+                          <Badge variant="outline" className="text-xs">{trade.unit}</Badge>
+                        </div>
+
+                        {enabled && (
+                          <div className="grid grid-cols-3 gap-2 mt-1">
+                            {(["cheap", "standard", "pro"] as const).map((plan) => (
+                              <div key={plan} className="space-y-1">
+                                <Label className="text-xs capitalize text-muted-foreground">{plan}</Label>
+                                <Input
+                                  type="number"
+                                  step="0.5"
+                                  min={0}
+                                  value={priceValue(trade.key, plan)}
+                                  onChange={(e) => updatePrice(trade.key, plan, e.target.value, trade.unit)}
+                                  placeholder="market"
+                                  className="text-sm h-8"
+                                  data-testid={`price-${trade.key}-${plan}`}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        {/* Section C — Custom trades */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              Custom Trades
+              <Badge variant="secondary" className="text-xs">{customTrades.length}</Badge>
+            </CardTitle>
+            <CardDescription>Add trades specific to your business. These are treated as enabled by default.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {customTrades.length > 0 && (
+              <div className="space-y-2">
+                {customTrades.map((ct) => (
+                  <div
+                    key={ct.key}
+                    className="flex items-start gap-3 border border-border/60 rounded-lg p-3"
+                    data-testid={`custom-trade-${ct.key}`}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium">{ct.label}</span>
+                        <Badge variant="outline" className="text-xs">{ct.unit}</Badge>
+                        <Badge variant="secondary" className="text-xs">{ct.group}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Cheap: {ct.cheap} · Standard: {ct.standard} · Pro: {ct.pro}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive flex-shrink-0"
+                      onClick={() => removeCustomTrade(ct.key)}
+                      data-testid={`delete-custom-trade-${ct.key}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+                <Separator />
+              </div>
+            )}
+
+            {/* Add custom trade form */}
+            <div className="space-y-3">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Add custom trade</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Label</Label>
+                  <Input
+                    value={newTrade.label}
+                    onChange={(e) => setNewTrade((p) => ({ ...p, label: e.target.value }))}
+                    placeholder="e.g. Stucco vénitien"
+                    className="text-sm h-8"
+                    data-testid="input-new-trade-label"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Unit</Label>
+                    <Select
+                      value={newTrade.unit}
+                      onValueChange={(v) => setNewTrade((p) => ({ ...p, unit: v }))}
+                    >
+                      <SelectTrigger className="text-sm h-8" data-testid="select-new-trade-unit">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="m2">m2</SelectItem>
+                        <SelectItem value="m3">m3</SelectItem>
+                        <SelectItem value="ml">ml</SelectItem>
+                        <SelectItem value="hour">hour</SelectItem>
+                        <SelectItem value="unit">unit</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Group</Label>
+                    <Select
+                      value={newTrade.group}
+                      onValueChange={(v) => setNewTrade((p) => ({ ...p, group: v }))}
+                    >
+                      <SelectTrigger className="text-sm h-8" data-testid="select-new-trade-group">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="interior">Interior</SelectItem>
+                        <SelectItem value="structure">Structure</SelectItem>
+                        <SelectItem value="systems">Systems</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {(["cheap", "standard", "pro"] as const).map((plan) => (
+                  <div key={plan} className="space-y-1">
+                    <Label className="text-xs capitalize text-muted-foreground">{plan} price</Label>
+                    <Input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={newTrade[plan]}
+                      onChange={(e) => setNewTrade((p) => ({ ...p, [plan]: e.target.value }))}
+                      placeholder="0"
+                      className="text-sm h-8"
+                      data-testid={`input-new-trade-${plan}`}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addCustomTrade}
+                data-testid="button-add-custom-trade"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                Add Trade
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            onClick={() => savePricingMutation.mutate()}
+            disabled={savePricingMutation.isPending}
+            data-testid="button-save-trades-pricing"
+          >
+            <Save className="h-4 w-4 mr-2" />
+            {savePricingMutation.isPending ? "Saving…" : "Save Trades & Pricing"}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

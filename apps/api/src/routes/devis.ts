@@ -221,6 +221,24 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       }
     }
 
+    // ── Inject tenant custom trades into matrix ───────────────────────────────
+    const customTrades = (settings?.customTrades as Array<{ key: string; label: string; unit: string; group: string; cheap: number; standard: number; pro: number }> | null) ?? [];
+    for (const ct of customTrades) {
+      const rate = ct[resolvedPlan] ?? ct.standard ?? 0;
+      if (rate > 0) {
+        (adjustedMatrix as any)[ct.key] = {
+          label: ct.label,
+          unit: ct.unit,
+          laborRate: +(rate * 0.7).toFixed(2),
+          materialRate: +(rate * 0.3).toFixed(2),
+          totalRate: rate,
+          laborShare: 0.7,
+          group: ct.group,
+          _source: "custom",
+        };
+      }
+    }
+
     const countryPriceProfileJson = JSON.stringify({
       country: countryCode.toUpperCase(),
       name: profile.name,

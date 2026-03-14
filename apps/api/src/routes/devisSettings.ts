@@ -7,6 +7,35 @@ import type { AuthRequest } from "../middleware/tenant.js";
 
 const router = Router();
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+interface CustomTrade {
+  key: string; label: string; unit: string; group: string;
+  cheap: number; standard: number; pro: number;
+}
+
+function injectCustomTrades(
+  matrix: Record<string, any>,
+  customTrades: CustomTrade[],
+  resolvedPlan: "cheap" | "standard" | "pro",
+) {
+  for (const ct of customTrades) {
+    const rate = ct[resolvedPlan] ?? ct.standard ?? 0;
+    if (rate > 0) {
+      matrix[ct.key] = {
+        label: ct.label,
+        unit: ct.unit,
+        laborRate: +(rate * 0.7).toFixed(2),
+        materialRate: +(rate * 0.3).toFixed(2),
+        totalRate: rate,
+        laborShare: 0.7,
+        group: ct.group,
+        _source: "custom",
+      };
+    }
+  }
+}
+
 // GET /settings
 router.get("/", async (req: AuthRequest, res: Response) => {
   try {
@@ -91,6 +120,10 @@ router.get("/preview-rates", async (req: AuthRequest, res: Response) => {
       }
     }
 
+    // Inject custom trades into matrix
+    const customTrades = (settings?.customTrades as CustomTrade[] | null) ?? [];
+    injectCustomTrades(matrix as Record<string, any>, customTrades, resolvedPlan);
+
     res.json({
       country: country.toUpperCase(),
       city: city ?? null,
@@ -171,9 +204,20 @@ const priceBookEntrySchema = z.object({
   unit: z.string().min(1),
 });
 
+const customTradeSchema = z.object({
+  key: z.string().min(1).regex(/^tenant_/, "Custom trade key must start with tenant_"),
+  label: z.string().min(1).max(80),
+  unit: z.enum(["m2", "m3", "ml", "hour", "unit"]),
+  group: z.enum(["interior", "structure", "systems"]),
+  cheap: z.number().min(0),
+  standard: z.number().min(0),
+  pro: z.number().min(0),
+});
+
 const companyPricingSchema = z.object({
   enabledTrades: z.array(z.string()).default([]),
   priceBook: z.record(z.string(), priceBookEntrySchema).default({}),
+  customTrades: z.array(customTradeSchema).default([]),
 });
 
 // GET /company-pricing
@@ -183,6 +227,7 @@ router.get("/company-pricing", async (req: AuthRequest, res: Response) => {
     res.json({
       enabledTrades: (settings?.enabledTrades as string[] | null) ?? [],
       priceBook: (settings?.priceBook as Record<string, any> | null) ?? {},
+      customTrades: (settings?.customTrades as CustomTrade[] | null) ?? [],
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -197,7 +242,7 @@ router.put("/company-pricing", async (req: AuthRequest, res: Response) => {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Validation failed" });
     }
-    const { enabledTrades, priceBook } = parsed.data;
+    const { enabledTrades, priceBook, customTrades } = parsed.data;
 
     const existing = await storage.getDevisSettings(tenantId);
     const saved = await storage.upsertDevisSettings({
@@ -219,11 +264,13 @@ router.put("/company-pricing", async (req: AuthRequest, res: Response) => {
       companyTaxId: existing?.companyTaxId ?? null,
       enabledTrades,
       priceBook,
+      customTrades,
     } as any);
 
     res.json({
       enabledTrades: (saved as any).enabledTrades ?? [],
       priceBook: (saved as any).priceBook ?? {},
+      customTrades: (saved as any).customTrades ?? [],
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });

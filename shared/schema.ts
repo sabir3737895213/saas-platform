@@ -254,6 +254,7 @@ export const devisSettings = pgTable("devis_settings", {
   companyTaxId: text("company_tax_id"),
   enabledTrades: jsonb("enabled_trades"),
   priceBook: jsonb("price_book"),
+  customTrades: jsonb("custom_trades"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
