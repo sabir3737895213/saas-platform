@@ -1,0 +1,81 @@
+This is still NOT fixed.
+
+Current fact:
+Visiting /admin/login still shows the public landing page.
+
+The previous route restructuring in App.tsx was NOT sufficient in the real running app.
+
+I need a forensic root-cause debug now.
+No more speculative fixes.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Do NOT guess
+- Do NOT propose another route refactor unless you prove the exact cause
+- Do NOT touch unrelated onboarding/billing/tenant logic
+- Diagnose the actual running behavior, not just code reading
+
+GOAL:
+Find exactly why /admin/login still renders the landing page in the live running app.
+
+YOU MUST VERIFY THESE EXACTLY:
+
+1) Which component is ACTUALLY rendering for /admin/login in the running app?
+- prove it
+- identify the exact file/component rendering the landing page
+
+2) Does the browser actually load the latest frontend build/code?
+- verify whether the served frontend is stale or not
+- verify dev server / served bundle / port situation again
+- do not assume previous fixes are active
+
+3) Is /admin/login being matched by React Router at all?
+- prove the actual route match
+- if not, identify what catches it first
+
+4) Check whether there is any redirect / navigation logic in:
+- landing page
+- app init
+- auth store hydration
+- route wrappers
+- startup/runtime behavior
+that causes /admin/login to end up on the landing page
+
+5) Add TEMPORARY diagnostics if necessary
+- only if needed
+- identify exactly which component renders for /admin/login
+- then remove diagnostics after the fix
+
+6) Fix ONLY the proven root cause
+
+IMPORTANT:
+I do not want another theory.
+I want:
+- exact rendering path
+- exact root cause
+- exact permanent fix
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact component currently rendering for /admin/login
+3) whether the running frontend is stale or current
+4) exact root cause
+
+AFTER EDITS:
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE:
+1) exact root cause
+2) exact fix
+3) why previous fixes did not solve the live issue
+4) manual verification checklist for:
+   - /admin/login
+   - /admin
+   - /admin/settings
+   - /
