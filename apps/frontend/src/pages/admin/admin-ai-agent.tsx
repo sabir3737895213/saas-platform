@@ -362,7 +362,7 @@ export default function AdminAiAgent() {
             <Globe className="w-4 h-4 text-primary" /> Global Tenant AI Prompt
           </CardTitle>
           <CardDescription className="text-xs">
-            Prepended to every tenant AI agent system prompt across the entire SaaS. Leave blank to disable. Max 4000 characters.
+            Prepended to every tenant AI agent system prompt across the entire SaaS. Leave blank to disable.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
@@ -374,7 +374,6 @@ export default function AdminAiAgent() {
                 onChange={(e) => setGlobalPromptDraft(e.target.value)}
                 placeholder="e.g. You are part of the WhatsDash AI network. Always be polite and professional."
                 className="text-sm font-mono min-h-[90px] resize-y"
-                maxLength={4000}
               />
               <div className="flex items-center justify-between">
                 <p className="text-[11px] text-muted-foreground">
