@@ -15,6 +15,7 @@ import { useLanguage } from "@/hooks/useLanguage";
 
 import Login from "@/pages/auth/login";
 import Checkout from "@/pages/auth/checkout";
+import CheckoutSuccess from "@/pages/auth/checkout-success";
 import Dashboard from "@/pages/tenant/dashboard";
 import Conversations from "@/pages/tenant/conversations";
 import Customers from "@/pages/tenant/customers";
@@ -153,8 +154,9 @@ export default function App() {
           <Routes>
             <Route path="/"           element={<Landing />} />
             <Route path="/login"      element={<Login />} />
-            <Route path="/checkout"   element={<Checkout />} />
-            <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
+            <Route path="/checkout"         element={<Checkout />} />
+            <Route path="/checkout/success" element={<CheckoutSuccess />} />
+            <Route path="/onboarding"       element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
             <Route path="/admin/login" element={<AdminLogin />} />
             <Route path="/admin" element={<AdminLayout />}>
               <Route index             element={<AdminRoute><AdminDashboard /></AdminRoute>} />

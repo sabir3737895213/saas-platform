@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { storage } from "@whatsdash/database";
 import { jwtOnly, type AuthRequest } from "../middleware/tenant.js";
 import { z } from "zod";
+import { createStripeClient, getPriceId, isStripeConfigured } from "../lib/stripe-client.js";
 
 const router = Router();
 
@@ -76,9 +77,15 @@ router.get("/me", jwtOnly(), (req: AuthRequest, res: Response) => {
   res.json(sanitize(req.tenant!));
 });
 
-// Simulate payment verification (sets paymentVerified = true and applies plan)
+// Direct activation — only allowed when Stripe is NOT configured (dev/test environments)
 router.post("/activate", jwtOnly(), async (req: AuthRequest, res: Response) => {
   try {
+    if (await isStripeConfigured()) {
+      return res.status(403).json({
+        error: "Direct activation is disabled. Use the Stripe checkout flow.",
+        code: "USE_STRIPE_CHECKOUT",
+      });
+    }
     if (req.tenant!.status === "SUSPENDED")
       return res.status(403).json({ error: "Account suspended. Please contact support." });
     const { plan } = z.object({
@@ -88,6 +95,45 @@ router.post("/activate", jwtOnly(), async (req: AuthRequest, res: Response) => {
     if (plan) updates.plan = plan;
     const updated = await storage.updateTenant(req.tenant!.id, updates as any);
     res.json(sanitize(updated));
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Create a real Stripe Checkout Session and return the hosted payment URL
+router.post("/create-checkout-session", jwtOnly(), async (req: AuthRequest, res: Response) => {
+  try {
+    if (req.tenant!.status === "SUSPENDED")
+      return res.status(403).json({ error: "Account suspended. Please contact support." });
+
+    const { plan } = z.object({
+      plan: z.enum(["PRO", "BUSINESS"]),
+    }).parse(req.body);
+
+    let stripe: any;
+    let priceId: string;
+    try {
+      stripe = await createStripeClient();
+      priceId = getPriceId(plan);
+    } catch (cfgErr: any) {
+      return res.status(503).json({ error: cfgErr.message });
+    }
+
+    const appUrl = (process.env.APP_URL ?? "").replace(/\/$/, "") || `http://localhost:${process.env.PORT ?? 5000}`;
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      payment_method_types: ["card"],
+      line_items: [{ price: priceId, quantity: 1 }],
+      metadata: { tenantId: req.tenant!.id, planType: plan },
+      subscription_data: { metadata: { tenantId: req.tenant!.id, planType: plan } },
+      customer_email: req.tenant!.email,
+      success_url: `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appUrl}/checkout?plan=${plan}&cancelled=true`,
+    });
+
+    res.json({ url: session.url });
   } catch (e: any) {
     if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
     res.status(500).json({ error: e.message });

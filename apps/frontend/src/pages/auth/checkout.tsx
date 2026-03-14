@@ -38,15 +38,32 @@ export default function Checkout() {
 
   const checkoutMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiClient.post("/api/auth/activate", { plan: selectedPlan }, { skipRedirectOn401: true });
-      return res.json();
+      // Try real Stripe checkout first
+      const stripeRes = await apiClient.post("/api/auth/create-checkout-session", { plan: selectedPlan }, { skipRedirectOn401: true });
+      if (stripeRes.ok) {
+        const data = await stripeRes.json();
+        if (data.url) return { mode: "stripe", url: data.url };
+      }
+      // Fall back to dev-mode activation when Stripe is not configured
+      const activateRes = await apiClient.post("/api/auth/activate", { plan: selectedPlan }, { skipRedirectOn401: true });
+      if (!activateRes.ok) {
+        const err = await activateRes.json();
+        throw new Error(err.error ?? "Activation failed");
+      }
+      const tenant = await activateRes.json();
+      return { mode: "dev", tenant };
     },
     onSuccess: (data) => {
-      qc.setQueryData(["/api/tenant"], data);
+      if (data.mode === "stripe" && data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      // Dev mode — instant activation
+      qc.setQueryData(["/api/tenant"], data.tenant);
       qc.invalidateQueries({ queryKey: ["/api/tenant"] });
       const currentUser = useAuthStore.getState().user;
       if (currentUser) {
-        useAuthStore.getState().setUser({ ...currentUser, paymentVerified: true, plan: data.plan ?? currentUser.plan });
+        useAuthStore.getState().setUser({ ...currentUser, paymentVerified: true, plan: data.tenant?.plan ?? currentUser.plan });
       }
       toast({ title: "Payment successful!", description: `Your ${selectedPlan} plan is now active.` });
       navigate("/onboarding");
@@ -147,12 +164,12 @@ export default function Checkout() {
               {checkoutMutation.isPending
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Zap className="w-4 h-4" />}
-              {checkoutMutation.isPending ? "Processing…" : `Pay $${plan.price}.00`}
+              {checkoutMutation.isPending ? "Processing…" : `Continue to Payment — $${plan.price}.00/mo`}
             </Button>
 
             <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1">
               <Lock className="w-3 h-3" />
-              In production, Stripe handles secure payment processing.
+              Secure payment via Stripe. You will be redirected to complete payment.
             </p>
           </CardContent>
         </Card>

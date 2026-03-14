@@ -31,3 +31,18 @@ export async function createStripeClient(): Promise<Stripe> {
   const key = await getStripeSecretKey();
   return new Stripe(key, { apiVersion: "2025-01-27.acacia" });
 }
+
+export function getPriceId(plan: "PRO" | "BUSINESS"): string {
+  const key = plan === "PRO" ? process.env.STRIPE_PRICE_ID_PRO : process.env.STRIPE_PRICE_ID_BUSINESS;
+  if (!key) throw new Error(`Stripe Price ID for plan "${plan}" is not configured. Set STRIPE_PRICE_ID_${plan} in environment variables.`);
+  return key;
+}
+
+export async function isStripeConfigured(): Promise<boolean> {
+  try {
+    await getStripeSecretKey();
+    return true;
+  } catch {
+    return false;
+  }
+}
