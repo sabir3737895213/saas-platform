@@ -124,6 +124,19 @@ router.get("/preview-rates", async (req: AuthRequest, res: Response) => {
     const customTrades = (settings?.customTrades as CustomTrade[] | null) ?? [];
     injectCustomTrades(matrix as Record<string, any>, customTrades, resolvedPlan);
 
+    // Filter matrix to enabled parent trades (empty enabledTrades = all allowed)
+    const enabledTrades = (settings?.enabledTrades as string[] | null) ?? [];
+    if (enabledTrades.length > 0) {
+      for (const key of Object.keys(matrix)) {
+        if (key.startsWith("tenant_")) continue;
+        const parentKey = (matrix as any)[key]?.parentKey ?? null;
+        const effectiveKey = parentKey ?? key;
+        if (!enabledTrades.includes(effectiveKey)) {
+          delete (matrix as any)[key];
+        }
+      }
+    }
+
     res.json({
       country: country.toUpperCase(),
       city: city ?? null,

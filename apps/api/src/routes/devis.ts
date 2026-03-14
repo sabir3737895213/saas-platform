@@ -239,6 +239,19 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       }
     }
 
+    // ── Filter matrix to enabled parent trades (empty = all allowed) ───────────
+    const enabledTradeKeys = (settings?.enabledTrades as string[] | null) ?? [];
+    if (enabledTradeKeys.length > 0) {
+      for (const key of Object.keys(adjustedMatrix)) {
+        if (key.startsWith("tenant_")) continue;
+        const parentKey = (adjustedMatrix as any)[key]?.parentKey ?? null;
+        const effectiveKey = parentKey ?? key;
+        if (!enabledTradeKeys.includes(effectiveKey)) {
+          delete (adjustedMatrix as any)[key];
+        }
+      }
+    }
+
     const countryPriceProfileJson = JSON.stringify({
       country: countryCode.toUpperCase(),
       name: profile.name,
