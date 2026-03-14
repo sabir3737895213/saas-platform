@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/api-client";
 import { useTenant } from "@/hooks/useTenant";
 import { useToast } from "@/hooks/use-toast";
+import { useAuthStore } from "@/store/auth";
 
 const PLANS = [
   {
@@ -43,6 +44,10 @@ export default function Checkout() {
     onSuccess: (data) => {
       qc.setQueryData(["/api/tenant"], data);
       qc.invalidateQueries({ queryKey: ["/api/tenant"] });
+      const currentUser = useAuthStore.getState().user;
+      if (currentUser) {
+        useAuthStore.getState().setUser({ ...currentUser, paymentVerified: true, plan: data.plan ?? currentUser.plan });
+      }
       toast({ title: "Payment successful!", description: `Your ${selectedPlan} plan is now active.` });
       navigate("/onboarding");
     },
