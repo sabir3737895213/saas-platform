@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import {
   Settings, DollarSign, Cpu, Save, RefreshCw,
-  Shield, Mail, CreditCard, Loader2, CheckCircle2, XCircle, Zap, FlaskConical,
+  Shield, Mail, CreditCard, Loader2, CheckCircle2, XCircle, Zap, FlaskConical, Trash2, Eye, EyeOff,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -30,9 +30,14 @@ interface ProviderStatus {
   openrouter: { configured: boolean; hint: string | null; model: string; siteUrl: string | null };
   resend: { configured: boolean; apiKeyConfigured: boolean; hint: string | null; fromEmail: string | null };
   stripe: {
-    secretKey: { configured: boolean; hint: string | null };
-    webhookSecret: { configured: boolean; hint: string | null };
+    secretKey: { configured: boolean; hint: string | null; source: string };
+    webhookSecret: { configured: boolean; hint: string | null; source: string };
   };
+}
+
+interface StripeSecretsStatus {
+  secretKey: { configured: boolean; hint: string | null; source: string };
+  webhookSecret: { configured: boolean; hint: string | null; source: string };
 }
 
 function StatusBadge({ configured, future }: { configured?: boolean; future?: boolean }) {
@@ -56,6 +61,49 @@ export default function AdminSettingsPage() {
   });
 
   const [form, setForm] = useState<Partial<AdminSettings>>({});
+
+  const { data: stripeSecrets, isLoading: stripeLoading } = useQuery<StripeSecretsStatus>({
+    queryKey: ["/api/admin/stripe-secrets"],
+    queryFn: () => adminApiClient.get("/api/admin/stripe-secrets").then((r) => r.json()),
+    staleTime: 30_000,
+  });
+
+  const [stripeForm, setStripeForm] = useState<{ secretKey?: string; webhookSecret?: string }>({});
+  const [showSecretKey, setShowSecretKey] = useState(false);
+  const [showWebhookSecret, setShowWebhookSecret] = useState(false);
+
+  const saveStripeMutation = useMutation({
+    mutationFn: (data: { secretKey?: string; webhookSecret?: string }) =>
+      adminApiClient.post("/api/admin/stripe-secrets", data).then((r) => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stripe-secrets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/provider-status"] });
+      setStripeForm({});
+      toast({ title: "Stripe secrets saved", description: "Keys encrypted and stored in the database." });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const removeStripeMutation = useMutation({
+    mutationFn: (key: string) =>
+      adminApiClient.delete(`/api/admin/stripe-secrets/${key}`).then((r) => r.json()),
+    onSuccess: (_data, key) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stripe-secrets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/provider-status"] });
+      toast({ title: "Stripe secret removed", description: `${key} has been deleted from the database.` });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const handleStripeSave = () => {
+    const payload: { secretKey?: string; webhookSecret?: string } = {};
+    if (stripeForm.secretKey?.trim()) payload.secretKey = stripeForm.secretKey.trim();
+    if (stripeForm.webhookSecret?.trim()) payload.webhookSecret = stripeForm.webhookSecret.trim();
+    if (!payload.secretKey && !payload.webhookSecret) return;
+    saveStripeMutation.mutate(payload);
+  };
+
+  const isStripeDirty = !!(stripeForm.secretKey?.trim() || stripeForm.webhookSecret?.trim());
 
   const [orBudget, setOrBudget] = useState<{ available?: boolean; balance?: string; label?: string; error?: string } | null>(null);
   const [orLoading, setOrLoading] = useState(false);
@@ -200,6 +248,164 @@ export default function AdminSettingsPage() {
                 className="h-9 text-sm"
               />
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Stripe Payment */}
+      <Card className="rounded-xl border-border/60">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-primary" /> Stripe Payment
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Secrets are AES-256-GCM encrypted before being stored in the database. Only masked previews are shown here.
+            DB-stored keys take priority over environment variables.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {stripeLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          ) : (
+            <>
+              {/* Secret Key row */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="stripe-secret-key" className="text-xs flex items-center gap-2">
+                    Secret Key
+                    {stripeSecrets?.secretKey.configured ? (
+                      <Badge className="text-[10px] px-1.5 py-0 bg-green-500/15 text-green-400 border border-green-500/25 hover:bg-green-500/15">ACTIVE</Badge>
+                    ) : (
+                      <Badge variant="destructive" className="text-[10px] px-1.5 py-0">MISSING</Badge>
+                    )}
+                    {stripeSecrets?.secretKey.hint && (
+                      <code className="text-[11px] text-muted-foreground font-mono">{stripeSecrets.secretKey.hint}</code>
+                    )}
+                    {stripeSecrets?.secretKey.source === "db" && (
+                      <span className="text-[10px] text-muted-foreground">(DB)</span>
+                    )}
+                    {stripeSecrets?.secretKey.source === "env" && (
+                      <span className="text-[10px] text-muted-foreground">(env)</span>
+                    )}
+                  </Label>
+                  {stripeSecrets?.secretKey.source === "db" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-destructive hover:text-destructive hover:bg-destructive/10 text-xs"
+                      disabled={removeStripeMutation.isPending}
+                      onClick={() => removeStripeMutation.mutate("secretKey")}
+                      data-testid="button-remove-stripe-secret-key"
+                    >
+                      <Trash2 className="w-3 h-3 mr-1" /> Remove
+                    </Button>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Input
+                      id="stripe-secret-key"
+                      data-testid="input-stripe-secret-key"
+                      type={showSecretKey ? "text" : "password"}
+                      value={stripeForm.secretKey ?? ""}
+                      onChange={(e) => setStripeForm((p) => ({ ...p, secretKey: e.target.value }))}
+                      placeholder={stripeSecrets?.secretKey.configured ? "Enter new value to update…" : "sk_live_…"}
+                      className="h-9 text-sm font-mono pr-9"
+                      autoComplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowSecretKey((v) => !v)}
+                    >
+                      {showSecretKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Webhook Secret row */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="stripe-webhook-secret" className="text-xs flex items-center gap-2">
+                    Webhook Secret
+                    {stripeSecrets?.webhookSecret.configured ? (
+                      <Badge className="text-[10px] px-1.5 py-0 bg-green-500/15 text-green-400 border border-green-500/25 hover:bg-green-500/15">ACTIVE</Badge>
+                    ) : (
+                      <Badge variant="destructive" className="text-[10px] px-1.5 py-0">MISSING</Badge>
+                    )}
+                    {stripeSecrets?.webhookSecret.hint && (
+                      <code className="text-[11px] text-muted-foreground font-mono">{stripeSecrets.webhookSecret.hint}</code>
+                    )}
+                    {stripeSecrets?.webhookSecret.source === "db" && (
+                      <span className="text-[10px] text-muted-foreground">(DB)</span>
+                    )}
+                    {stripeSecrets?.webhookSecret.source === "env" && (
+                      <span className="text-[10px] text-muted-foreground">(env)</span>
+                    )}
+                  </Label>
+                  {stripeSecrets?.webhookSecret.source === "db" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-destructive hover:text-destructive hover:bg-destructive/10 text-xs"
+                      disabled={removeStripeMutation.isPending}
+                      onClick={() => removeStripeMutation.mutate("webhookSecret")}
+                      data-testid="button-remove-stripe-webhook-secret"
+                    >
+                      <Trash2 className="w-3 h-3 mr-1" /> Remove
+                    </Button>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Input
+                      id="stripe-webhook-secret"
+                      data-testid="input-stripe-webhook-secret"
+                      type={showWebhookSecret ? "text" : "password"}
+                      value={stripeForm.webhookSecret ?? ""}
+                      onChange={(e) => setStripeForm((p) => ({ ...p, webhookSecret: e.target.value }))}
+                      placeholder={stripeSecrets?.webhookSecret.configured ? "Enter new value to update…" : "whsec_…"}
+                      className="h-9 text-sm font-mono pr-9"
+                      autoComplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowWebhookSecret((v) => !v)}
+                    >
+                      {showWebhookSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <Button
+                  size="sm"
+                  onClick={handleStripeSave}
+                  disabled={!isStripeDirty || saveStripeMutation.isPending}
+                  className="gap-1.5 h-8 text-xs"
+                  data-testid="button-save-stripe-secrets"
+                >
+                  {saveStripeMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
+                  {saveStripeMutation.isPending ? "Saving…" : "Save Stripe Keys"}
+                </Button>
+                {isStripeDirty && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 text-xs text-muted-foreground"
+                    onClick={() => setStripeForm({})}
+                  >
+                    Discard
+                  </Button>
+                )}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

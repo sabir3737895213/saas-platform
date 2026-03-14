@@ -6,6 +6,7 @@ import { adminMiddleware, type AdminRequest } from "../middleware/admin.js";
 import { callOpenRouterForAdmin } from "../services/aiGateway.js";
 import { getResend } from "../workers/email.worker.js";
 import { z } from "zod";
+import { encryptSecret, maskSecret } from "../lib/secrets-crypto.js";
 
 const router = Router();
 
@@ -430,6 +431,15 @@ function maskKey(key: string | undefined): string | null {
 router.get("/provider-status", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
   try {
     const s = await storage.getAdminSettings();
+    const stripeSecrets = await storage.getAllProviderSecrets("stripe");
+    const dbSecretKey = stripeSecrets.find((r) => r.key === "secretKey");
+    const dbWebhookSecret = stripeSecrets.find((r) => r.key === "webhookSecret");
+
+    const stripeSecretKeyConfigured = !!(dbSecretKey || process.env.STRIPE_SECRET_KEY);
+    const stripeWebhookSecretConfigured = !!(dbWebhookSecret || process.env.STRIPE_WEBHOOK_SECRET);
+    const stripeSecretKeyHint = dbSecretKey?.hint ?? maskKey(process.env.STRIPE_SECRET_KEY);
+    const stripeWebhookSecretHint = dbWebhookSecret?.hint ?? maskKey(process.env.STRIPE_WEBHOOK_SECRET);
+
     res.json({
       openrouter: {
         configured: !!process.env.OPENROUTER_API_KEY,
@@ -444,10 +454,87 @@ router.get("/provider-status", adminMiddleware(), async (_req: AdminRequest, res
         fromEmail: s?.resendFromEmail ?? process.env.RESEND_FROM_EMAIL ?? null,
       },
       stripe: {
-        secretKey: { configured: !!process.env.STRIPE_SECRET_KEY, hint: maskKey(process.env.STRIPE_SECRET_KEY) },
-        webhookSecret: { configured: !!process.env.STRIPE_WEBHOOK_SECRET, hint: maskKey(process.env.STRIPE_WEBHOOK_SECRET) },
+        secretKey: { configured: stripeSecretKeyConfigured, hint: stripeSecretKeyHint, source: dbSecretKey ? "db" : "env" },
+        webhookSecret: { configured: stripeWebhookSecretConfigured, hint: stripeWebhookSecretHint, source: dbWebhookSecret ? "db" : "env" },
       },
     });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── Stripe Secret Management ──────────────────────────────────────────────────
+const stripeSecretKeysSchema = z.object({
+  secretKey: z.string().min(10).optional(),
+  webhookSecret: z.string().min(10).optional(),
+});
+
+router.get("/stripe-secrets", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try {
+    const rows = await storage.getAllProviderSecrets("stripe");
+    const result: Record<string, { configured: boolean; hint: string | null; source: string }> = {
+      secretKey: { configured: false, hint: null, source: "none" },
+      webhookSecret: { configured: false, hint: null, source: "none" },
+    };
+    for (const row of rows) {
+      result[row.key] = { configured: true, hint: row.hint, source: "db" };
+    }
+    if (!result.secretKey.configured && process.env.STRIPE_SECRET_KEY) {
+      result.secretKey = { configured: true, hint: maskKey(process.env.STRIPE_SECRET_KEY), source: "env" };
+    }
+    if (!result.webhookSecret.configured && process.env.STRIPE_WEBHOOK_SECRET) {
+      result.webhookSecret = { configured: true, hint: maskKey(process.env.STRIPE_WEBHOOK_SECRET), source: "env" };
+    }
+    res.json(result);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/stripe-secrets", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const body = stripeSecretKeysSchema.parse(req.body);
+    if (!body.secretKey && !body.webhookSecret) {
+      return res.status(400).json({ error: "Provide at least one of secretKey or webhookSecret" });
+    }
+    const saved: string[] = [];
+    if (body.secretKey) {
+      const encrypted = encryptSecret(body.secretKey);
+      const hint = maskSecret(body.secretKey);
+      await storage.upsertProviderSecret("stripe", "secretKey", encrypted, hint);
+      saved.push("secretKey");
+    }
+    if (body.webhookSecret) {
+      const encrypted = encryptSecret(body.webhookSecret);
+      const hint = maskSecret(body.webhookSecret);
+      await storage.upsertProviderSecret("stripe", "webhookSecret", encrypted, hint);
+      saved.push("webhookSecret");
+    }
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: "UPDATE_SETTINGS",
+      note: `Stripe secrets saved: ${saved.join(", ")}`,
+    });
+    res.json({ ok: true, saved });
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.delete("/stripe-secrets/:key", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const { key } = req.params;
+    if (key !== "secretKey" && key !== "webhookSecret") {
+      return res.status(400).json({ error: "key must be secretKey or webhookSecret" });
+    }
+    await storage.deleteProviderSecret("stripe", key);
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: "UPDATE_SETTINGS",
+      note: `Stripe secret removed: ${key}`,
+    });
+    res.json({ ok: true });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }

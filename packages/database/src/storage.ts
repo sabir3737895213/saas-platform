@@ -8,7 +8,9 @@ import {
   devis as devisTable,
   devisSettings as devisSettingsTable,
   passwordResetCodes,
+  providerSecrets,
 } from "@shared/schema";
+import type { ProviderSecret } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
   Tenant, InsertTenant,
@@ -170,6 +172,12 @@ export interface IStorage {
   getLatestValidResetCode(tenantId: string): Promise<{ id: string; codeHash: string; expiresAt: Date; createdAt: Date } | undefined>;
   invalidateResetCodesForTenant(tenantId: string): Promise<void>;
   markResetCodeUsed(id: string): Promise<void>;
+
+  // ── Provider Secrets ──────────────────────────────────────────────────────
+  getProviderSecret(provider: string, key: string): Promise<ProviderSecret | undefined>;
+  getAllProviderSecrets(provider: string): Promise<ProviderSecret[]>;
+  upsertProviderSecret(provider: string, key: string, encryptedValue: string, hint: string): Promise<ProviderSecret>;
+  deleteProviderSecret(provider: string, key: string): Promise<void>;
 }
 
 function firstOrUndef<T>(rows: T[]): T | undefined {
@@ -870,6 +878,38 @@ export class DrizzleStorage implements IStorage {
       .update(passwordResetCodes)
       .set({ used: true })
       .where(eq(passwordResetCodes.id, id));
+  }
+
+  // ── Provider Secrets ──────────────────────────────────────────────────────
+  async getProviderSecret(provider: string, key: string): Promise<ProviderSecret | undefined> {
+    const rows = await db
+      .select()
+      .from(providerSecrets)
+      .where(and(eq(providerSecrets.provider, provider), eq(providerSecrets.key, key)))
+      .limit(1);
+    return rows[0];
+  }
+
+  async getAllProviderSecrets(provider: string): Promise<ProviderSecret[]> {
+    return db.select().from(providerSecrets).where(eq(providerSecrets.provider, provider));
+  }
+
+  async upsertProviderSecret(provider: string, key: string, encryptedValue: string, hint: string): Promise<ProviderSecret> {
+    const rows = await db
+      .insert(providerSecrets)
+      .values({ provider, key, encryptedValue, hint, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: [providerSecrets.provider, providerSecrets.key],
+        set: { encryptedValue, hint, updatedAt: new Date() },
+      })
+      .returning();
+    return rows[0];
+  }
+
+  async deleteProviderSecret(provider: string, key: string): Promise<void> {
+    await db
+      .delete(providerSecrets)
+      .where(and(eq(providerSecrets.provider, provider), eq(providerSecrets.key, key)));
   }
 }
 

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, real, pgEnum, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, serial, timestamp, boolean, jsonb, real, pgEnum, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -130,6 +130,17 @@ export const adminSettings = pgTable("admin_settings", {
   resendFromEmail: text("resend_from_email"),
   openrouterSiteUrl: text("openrouter_site_url"),
 });
+
+export const providerSecrets = pgTable("provider_secrets", {
+  id: serial("id").primaryKey(),
+  provider: text("provider").notNull(),
+  key: text("key").notNull(),
+  encryptedValue: text("encrypted_value").notNull(),
+  hint: text("hint").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [unique().on(t.provider, t.key)]);
+
+export type ProviderSecret = typeof providerSecrets.$inferSelect;
 
 export const actionTypeEnum = pgEnum("action_type", [
   "TOP_UP", "SET_PAID", "SUSPEND", "ACTIVATE", "UPDATE_SETTINGS", "APPLY_AI_PROFILE",

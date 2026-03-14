@@ -1,28 +1,26 @@
 import { Router, type Request, type Response } from "express";
 import Stripe from "stripe";
 import { storage } from "@whatsdash/database";
+import { createStripeClient, getStripeWebhookSecret } from "../lib/stripe-client.js";
 
 const router = Router();
-
-function getStripe(): Stripe {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
-  return new Stripe(key, { apiVersion: "2025-01-27.acacia" });
-}
 
 router.post("/stripe", async (req: Request, res: Response) => {
   const sig = req.headers["stripe-signature"] as string | undefined;
   if (!sig) return res.status(400).send("Webhook Error: Missing Stripe-Signature header");
 
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!webhookSecret) {
-    console.error("STRIPE_WEBHOOK_SECRET is not set");
+  let webhookSecret: string;
+  let stripe: Stripe;
+  try {
+    [stripe, webhookSecret] = await Promise.all([createStripeClient(), getStripeWebhookSecret()]);
+  } catch (err: any) {
+    console.error("Stripe not configured:", err.message);
     return res.status(500).send("Webhook Error: Server misconfiguration");
   }
 
   let event: Stripe.Event;
   try {
-    event = getStripe().webhooks.constructEvent(req.body as Buffer, sig, webhookSecret);
+    event = stripe.webhooks.constructEvent(req.body as Buffer, sig, webhookSecret);
   } catch (err: any) {
     console.error("⚠️  Webhook signature verification failed:", err.message);
     return res.status(400).send(`Webhook Error: ${err.message}`);
