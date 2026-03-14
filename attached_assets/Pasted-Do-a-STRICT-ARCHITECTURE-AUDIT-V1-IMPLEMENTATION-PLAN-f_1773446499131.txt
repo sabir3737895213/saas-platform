@@ -1,0 +1,131 @@
+Do a STRICT ARCHITECTURE AUDIT + V1 IMPLEMENTATION PLAN for expanding Devis Settings into the central trades/pricing system.
+
+No edits yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Audit only, no code changes yet
+- Do NOT refactor unrelated code
+- Do NOT change casing of existing filenames
+- Do NOT break current Devis Builder / pricing / PDF flows
+- Focus only on the Devis Settings + Devis Builder pricing/trades architecture
+- We want the smallest safe V1 before implementation
+
+PRODUCT GOAL:
+We want Devis Settings to become the central tenant-level configuration area for:
+1) all construction / renovation trades the company works with
+2) all work stages / phases for those trades
+3) pricing by service plan:
+   - Cheap
+   - Standard
+   - Pro
+4) tenant-specific customization:
+   - enable/disable trades
+   - custom trade creation
+   - custom pricing by plan
+5) automatic linkage to Devis Builder
+
+IMPORTANT BUSINESS CONTEXT:
+- This SaaS is for EU + Switzerland + Morocco
+- multilingual support matters
+- construction / renovation / finishing trades are core
+- examples include:
+  Rénovation, Plâtrerie, Peinture, Décoration, Façade, Isolation, Tapisserie, Résine au sol, Béton ciré, Stucco, etc.
+- tenant must be able to manually add a trade if it does not exist in the base catalog
+- the 3 service plans already exist in Devis Builder and must be reflected in Devis Settings
+
+AUDIT THESE QUESTIONS EXACTLY:
+
+1) Current Devis architecture
+- exact current pages and routes involved:
+  - Devis Builder
+  - Devis Settings
+  - Company Pricing
+  - any trade catalog / pricing matrix files
+- exact files + line numbers
+- what data already exists today for:
+  - trades
+  - pricing
+  - company pricing overrides
+  - enabled trades
+  - plan selection
+
+2) Current source of truth
+- where do current construction trades come from?
+- where are country rates / pricing matrix / trade catalog stored?
+- how do Cheap / Standard / Pro currently work in Devis Builder?
+- are those plans currently just UI or actually used in estimate generation?
+
+3) Best V1 architecture
+Evaluate and recommend the safest structure for:
+A) base trade catalog
+B) tenant-enabled trades
+C) tenant custom trades
+D) pricing by plan (Cheap / Standard / Pro)
+E) stage/phase definitions per trade
+
+Be precise:
+- what should stay global/shared
+- what should be per-tenant
+- what should be customizable
+
+4) Multilingual structure
+We need trade names/descriptions usable across multiple languages/markets.
+Audit the safest V1 approach:
+- base canonical trade key + localized labels?
+- or tenant-entered labels only?
+Recommend the safest minimal V1.
+Do NOT overdesign.
+
+5) Devis Settings UI expansion
+What should be added to Devis Settings so a tenant can:
+- see available trades
+- enable/disable trades
+- set pricing for Cheap / Standard / Pro
+- add a custom trade manually
+- assign which plans a trade belongs to
+- define basic stages if needed
+
+6) Devis Builder linkage
+How should Devis Builder consume these settings?
+Specifically:
+- service plan selection
+- trade selection / trade inference
+- pricing lookup
+- estimate summary
+- generation path
+
+We need Devis Builder to automatically use the tenant’s configured trade/pricing system without breaking current functionality.
+
+7) Smallest safe V1 implementation order
+Give a pass-by-pass order.
+Example areas:
+- schema/data model
+- settings UI
+- builder integration
+- custom trade add flow
+- multilingual labels
+- migration/sync strategy
+
+8) What must NOT be done in V1
+Examples:
+- do not build a giant all-world ontology
+- do not rebuild the whole estimate engine
+- do not add advanced translation infrastructure
+- do not break current working country/pricing behavior
+- do not touch unrelated services
+
+OUTPUT FORMAT:
+1) Current Devis architecture summary
+2) Exact file paths + line numbers
+3) Current gaps
+4) Recommended V1 data model
+5) Recommended V1 UI model
+6) Devis Builder linkage plan
+7) Smallest safe implementation order
+8) What to postpone
+9) Do NOT implement yet
+Wait for approval
