@@ -1,18 +1,22 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
-import { CreditCard, Zap, BarChart3, Info, AlertTriangle, Ban, CheckCircle, Package } from "lucide-react";
+import { CreditCard, Zap, BarChart3, Info, AlertTriangle, Ban, CheckCircle, Package, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Tenant } from "@shared/schema";
-import { TOKEN_PACKS } from "@/components/recharge-modal";
+import { TOKEN_PACKS, type PackKey } from "@/lib/tokenPacks";
 
 interface UsageSummary {
   plan: string;
   tokensUsed: number;
   planLimit: number;
+  tokenTopupTotal: number;
   remainingTokens: number;
   estimatedCost: number;
   currency: string;
@@ -22,24 +26,71 @@ interface UsageSummary {
 
 export default function Billing() {
   const { toast } = useToast();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [loadingPack, setLoadingPack] = useState<PackKey | null>(null);
+
   const { data: tenant, isLoading } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
   const { data: usage, isLoading: usageLoading } = useQuery<UsageSummary>({
     queryKey: ["/api/tenant/billing/usage-summary"],
   });
   const usagePct = usage ? Math.min(100, Math.round((usage.tokensUsed / usage.planLimit) * 100)) : 0;
 
-  const handleRequestTopUp = (tokens: number, price: number) => {
-    toast({
-      title: "Top-Up Request",
-      description: `To purchase ${tokens.toLocaleString()} tokens for ${price}€, please contact your administrator.`,
-    });
+  // Handle Stripe return
+  useEffect(() => {
+    const topup = searchParams.get("topup");
+    if (topup === "success") {
+      toast({
+        title: "Payment successful!",
+        description: "Your token top-up is being processed. Your balance will update shortly.",
+      });
+      // Poll for updated balance and clean URL
+      const interval = setInterval(() => {
+        queryClient.invalidateQueries({ queryKey: ["/api/tenant"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/tenant/billing/usage-summary"] });
+      }, 3000);
+      setTimeout(() => clearInterval(interval), 30_000);
+      navigate("/billing", { replace: true });
+    } else if (topup === "cancelled") {
+      toast({
+        title: "Payment cancelled",
+        description: "No charge was made. You can try again whenever you're ready.",
+        variant: "destructive",
+      });
+      navigate("/billing", { replace: true });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleTopUp = async (packKey: PackKey) => {
+    setLoadingPack(packKey);
+    try {
+      const res = await apiRequest("POST", "/api/tenant/billing/create-topup-session", { packKey });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.code === "STRIPE_NOT_CONFIGURED") {
+          toast({
+            title: "Payment not yet available",
+            description: "Stripe is not configured. Contact your administrator to top up manually.",
+            variant: "destructive",
+          });
+        } else {
+          toast({ title: "Error", description: data.error ?? "Could not start checkout.", variant: "destructive" });
+        }
+        return;
+      }
+      if (data.url) window.location.href = data.url;
+    } catch {
+      toast({ title: "Network error", description: "Please try again.", variant: "destructive" });
+    } finally {
+      setLoadingPack(null);
+    }
   };
 
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Billing & Usage</h1>
-        <p className="text-muted-foreground text-sm mt-1">Monitor your AI token balance and manage top-ups</p>
+        <p className="text-muted-foreground text-sm mt-1">Monitor your AI token balance and purchase top-ups</p>
       </div>
 
       {/* AI Token Usage Summary */}
@@ -65,6 +116,9 @@ export default function Billing() {
                   </span>
                   <span className="text-muted-foreground text-sm ms-1.5">
                     / {usage.planLimit.toLocaleString()} tokens
+                    {usage.tokenTopupTotal > 0 && (
+                      <span className="text-primary ms-1 text-xs">(+{usage.tokenTopupTotal.toLocaleString()} top-up)</span>
+                    )}
                   </span>
                 </div>
                 <Badge
@@ -122,18 +176,15 @@ export default function Billing() {
               </div>
               {tenant?.status === "SUSPENDED" ? (
                 <Badge className="bg-destructive/15 text-destructive border-destructive/20">
-                  <Ban className="w-3 h-3 me-1" />
-                  Suspended
+                  <Ban className="w-3 h-3 me-1" />Suspended
                 </Badge>
               ) : tenant?.paymentVerified ? (
                 <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/20">
-                  <CheckCircle className="w-3 h-3 me-1" />
-                  Active
+                  <CheckCircle className="w-3 h-3 me-1" />Active
                 </Badge>
               ) : (
                 <Badge className="bg-yellow-500/15 text-yellow-500 border-yellow-500/20">
-                  <AlertTriangle className="w-3 h-3 me-1" />
-                  Unverified
+                  <AlertTriangle className="w-3 h-3 me-1" />Unverified
                 </Badge>
               )}
             </div>
@@ -154,7 +205,7 @@ export default function Billing() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {TOKEN_PACKS.map((pack) => (
             <Card
-              key={pack.price}
+              key={pack.key}
               className="rounded-xl border border-border/60 bg-muted/20"
               data-testid={`card-pack-${pack.price}`}
             >
@@ -168,19 +219,22 @@ export default function Billing() {
                 <div>
                   <p className="text-2xl font-bold leading-none">{pack.price}€</p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {pack.tokens >= 1_000
-                      ? `${(pack.tokens / 1_000).toFixed(0)}K tokens`
-                      : `${pack.tokens} tokens`}
+                    {pack.tokens >= 1_000 ? `${(pack.tokens / 1_000).toFixed(0)}K tokens` : `${pack.tokens} tokens`}
                   </p>
                 </div>
                 <Button
                   size="sm"
-                  variant="outline"
-                  className="w-full mt-1 text-xs border-border/60 gap-1.5"
-                  onClick={() => handleRequestTopUp(pack.tokens, pack.price)}
-                  data-testid={`button-topup-${pack.price}`}
+                  className="w-full mt-1 text-xs gap-1.5"
+                  disabled={loadingPack !== null}
+                  onClick={() => handleTopUp(pack.key)}
+                  data-testid={`button-topup-${pack.key}`}
                 >
-                  <Zap className="w-3 h-3" /> Top Up
+                  {loadingPack === pack.key ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Zap className="w-3 h-3" />
+                  )}
+                  {loadingPack === pack.key ? "Redirecting…" : `Top Up ${pack.price}€`}
                 </Button>
               </CardContent>
             </Card>
@@ -188,7 +242,7 @@ export default function Billing() {
         </div>
         <p className="text-xs text-muted-foreground mt-3 flex items-start gap-1.5">
           <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-          Self-service payment via Stripe is coming soon. To top up now, contact your administrator.
+          Secure payment via Stripe. Tokens are credited automatically after payment confirmation.
         </p>
       </div>
 

@@ -11,7 +11,16 @@ import { insertCustomerSchema, insertProductSchema, insertOrderSchema, insertCam
 import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGateway.js";
 import { getRemainingTokens } from "../services/limits.js";
 import { PLAN_LIMITS } from "../config/limits.js";
+import { createStripeClient, isStripeConfigured } from "../lib/stripe-client.js";
 import { enqueueCampaign } from "@whatsdash/campaign";
+
+const TOKEN_PACKS = {
+  starter: { label: "Starter",    tokens: 10_000,  price: 10  },
+  growth:  { label: "Growth",     tokens: 50_000,  price: 50  },
+  scale:   { label: "Scale",      tokens: 200_000, price: 200 },
+  power:   { label: "Power",      tokens: 500_000, price: 500 },
+} as const;
+type PackKey = keyof typeof TOKEN_PACKS;
 
 const PRODUCT_UPLOADS_DIR = path.resolve(process.cwd(), "uploads", "products");
 fs.mkdirSync(PRODUCT_UPLOADS_DIR, { recursive: true });
@@ -648,6 +657,58 @@ router.get("/metrics/overview", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// ── Token top-up: create Stripe Checkout session (one-time payment) ─────────
+router.post("/billing/create-topup-session", async (req: AuthRequest, res: Response) => {
+  try {
+    const { packKey } = z.object({
+      packKey: z.enum(["starter", "growth", "scale", "power"]),
+    }).parse(req.body);
+
+    if (!(await isStripeConfigured())) {
+      return res.status(503).json({ error: "Stripe not configured", code: "STRIPE_NOT_CONFIGURED" });
+    }
+
+    const pack = TOKEN_PACKS[packKey as PackKey];
+    const tenant = req.tenant!;
+    const stripe = await createStripeClient();
+
+    const appUrl = (process.env.APP_URL ?? "").replace(/\/$/, "") || `http://localhost:${process.env.PORT ?? 5000}`;
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["card"],
+      line_items: [
+        {
+          price_data: {
+            currency: "eur",
+            unit_amount: pack.price * 100,
+            product_data: {
+              name: `AI Token Top-Up — ${pack.label}`,
+              description: `${pack.tokens.toLocaleString()} AI tokens added to your account`,
+            },
+          },
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        tenantId: tenant.id,
+        topupType: "ai_tokens",
+        tokenAmount: String(pack.tokens),
+        euroAmount: String(pack.price),
+        packKey,
+      },
+      customer_email: tenant.email,
+      success_url: `${appUrl}/billing?topup=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appUrl}/billing?topup=cancelled`,
+    });
+
+    res.json({ url: session.url });
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Token usage billing summary ─────────────────────────────────────────────
 router.get("/billing/usage-summary", async (req: AuthRequest, res: Response) => {
   try {
@@ -655,7 +716,9 @@ router.get("/billing/usage-summary", async (req: AuthRequest, res: Response) => 
     const adminSettings = await storage.getAdminSettings();
     const plan = tenant.plan ?? "PRO";
     const tokensUsed = tenant.tokensUsed ?? 0;
-    const planLimit = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS] ?? PLAN_LIMITS.PRO;
+    const tokenTopupTotal = tenant.tokenTopupTotal ?? 0;
+    const basePlanLimit = PLAN_LIMITS[plan as keyof typeof PLAN_LIMITS] ?? PLAN_LIMITS.PRO;
+    const planLimit = basePlanLimit + tokenTopupTotal;
     const remainingTokens = Math.max(0, planLimit - tokensUsed);
 
     const sellPricePer1M = parseFloat(adminSettings?.sellTokenPricePer1M ?? "0.75");
@@ -666,6 +729,7 @@ router.get("/billing/usage-summary", async (req: AuthRequest, res: Response) => 
       plan,
       tokensUsed,
       planLimit,
+      tokenTopupTotal,
       remainingTokens,
       estimatedCost,
       currency,

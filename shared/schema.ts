@@ -23,6 +23,7 @@ export const tenants = pgTable("tenants", {
   status: statusEnum("status").default("ACTIVE"),
   paymentVerified: boolean("payment_verified").notNull().default(false),
   tokensUsed: integer("tokens_used").default(0),
+  tokenTopupTotal: integer("token_topup_total").default(0),
   messagesUsed: integer("messages_used").default(0),
   preferredLocale: text("preferred_locale"),
   preferredLanguage: text("preferred_language"),

@@ -31,8 +31,18 @@ router.post("/stripe", async (req: Request, res: Response) => {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         const tenantId = session.metadata?.tenantId;
+        const topupType = session.metadata?.topupType;
+        const tokenAmount = parseInt(session.metadata?.tokenAmount ?? "0", 10);
         const planType = session.metadata?.planType as "PRO" | "BUSINESS" | undefined;
-        if (tenantId) {
+
+        if (!tenantId) break;
+
+        if (topupType === "ai_tokens" && tokenAmount > 0) {
+          // One-time token top-up — idempotent via session ID
+          await storage.addTopupTokens(tenantId, tokenAmount, session.id);
+          console.log(`🪙 Tenant ${tenantId} topped up ${tokenAmount} tokens (session: ${session.id})`);
+        } else {
+          // Subscription activation flow (existing behavior)
           await storage.updateTenant(tenantId, { status: "ACTIVE", paymentVerified: true, ...(planType ? { plan: planType } : {}) } as any);
           console.log(`✅ Tenant ${tenantId} activated. Plan: ${planType ?? "unchanged"}`);
         }

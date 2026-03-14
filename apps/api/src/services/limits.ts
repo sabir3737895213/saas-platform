@@ -1,12 +1,13 @@
 import { PLAN_LIMITS } from "../config/limits.js";
 
-export const getRemainingTokens = (tenant: { plan?: string | null; tokensUsed?: number | null }): number => {
-  const limit = PLAN_LIMITS[tenant.plan ?? "PRO"] ?? PLAN_LIMITS.PRO;
-  return limit - Number(tenant.tokensUsed ?? 0);
+export const getRemainingTokens = (tenant: { plan?: string | null; tokensUsed?: number | null; tokenTopupTotal?: number | null }): number => {
+  const basLimit = PLAN_LIMITS[tenant.plan ?? "PRO"] ?? PLAN_LIMITS.PRO;
+  const topup = tenant.tokenTopupTotal ?? 0;
+  return basLimit + topup - Number(tenant.tokensUsed ?? 0);
 };
 
 export const assertHasCredits = (
-  tenant: { plan?: string | null; tokensUsed?: number | null },
+  tenant: { plan?: string | null; tokensUsed?: number | null; tokenTopupTotal?: number | null },
   threshold: number
 ): void => {
   const remaining = getRemainingTokens(tenant);

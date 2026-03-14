@@ -71,7 +71,7 @@ app.use("/api/auth", authRouter);
 // ── GET /api/tenant: jwtOnly so PENDING_PAYMENT tenants can read their status ─
 app.get("/api/tenant", jwtOnly(), (req: AuthRequest, res: Response) => {
   const { passwordHash, ...safe } = req.tenant! as any;
-  const tokenLimit = PLAN_LIMITS[safe.plan ?? "PRO"] ?? PLAN_LIMITS.PRO;
+  const tokenLimit = (PLAN_LIMITS[safe.plan ?? "PRO"] ?? PLAN_LIMITS.PRO) + (safe.tokenTopupTotal ?? 0);
   const remainingTokens = Math.max(0, tokenLimit - (safe.tokensUsed ?? 0));
   res.json({ ...safe, tokenLimit, remainingTokens });
 });

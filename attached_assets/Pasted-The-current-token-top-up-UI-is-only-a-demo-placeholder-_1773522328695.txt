@@ -1,0 +1,98 @@
+The current token top-up UI is only a demo/placeholder.
+That is not enough.
+
+I need a REAL self-service token top-up flow connected to Stripe.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Focus only on AI token top-up flow
+- Do NOT break existing subscription billing flow
+- Do NOT mix token top-up with subscription checkout
+- Token top-up must be a one-time payment flow
+- Preserve current token accounting logic
+- Smallest safe real implementation
+
+GOAL:
+When a tenant clicks a token pack (10€, 50€, 200€, 500€), it must open a real Stripe checkout flow.
+After successful payment, the tenant token balance must increase automatically.
+
+TOKEN PACKS TO IMPLEMENT:
+- 10 € = 10,000 AI tokens
+- 50 € = 50,000 AI tokens
+- 200 € = 200,000 AI tokens
+- 500 € = 500,000 AI tokens
+
+THIS IS A ONE-TIME TOP-UP, NOT A SUBSCRIPTION.
+
+REQUIRED WORK:
+
+1) BACKEND
+Implement a real token top-up checkout session endpoint for tenants.
+Example goal:
+- POST /api/tenant/billing/create-topup-session
+
+It should:
+- require tenant auth
+- accept a valid pack id or token amount
+- create a Stripe Checkout Session in payment mode
+- attach metadata such as:
+  - tenantId
+  - topupType=ai_tokens
+  - euroAmount
+  - tokenAmount
+  - packKey
+
+2) WEBHOOK
+Extend Stripe webhook handling so that after successful payment:
+- the tenant AI token balance is incremented
+- the top-up is recorded in a proper log/history if needed
+- the operation is idempotent (no double-crediting)
+
+3) FRONTEND
+Replace the fake toast/demo behavior in:
+- recharge modal
+- /billing token pack cards
+
+So that clicking a pack:
+- calls the real top-up session endpoint
+- redirects to Stripe Checkout
+- after success returns to a success page or refresh flow
+- token balance updates automatically
+
+4) SUCCESS FLOW
+Implement the smallest safe success flow:
+- after Stripe success, the tenant returns to a page that confirms payment
+- refreshes/polls tenant data if needed
+- shows updated token balance
+
+5) AUDIT / ACCOUNTING
+Confirm that after top-up:
+- tenant AI usage continues deducting from tenant balance exactly as before
+- admin AI usage remains separate and does not consume tenant top-up tokens
+
+IMPORTANT:
+- do not remove current subscription billing
+- do not weaken payment verification logic
+- token top-up is separate from plan subscription
+
+BEFORE EDITING:
+Show:
+1) exact files to change
+2) whether token top-up backend already exists or not
+3) exact webhook change needed
+4) exact frontend demo behavior that will be replaced
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) exact tenant click-to-payment flow
+4) exact webhook crediting logic
+5) exact token balance update flow after success

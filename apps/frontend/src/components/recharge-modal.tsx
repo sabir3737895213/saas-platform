@@ -1,14 +1,10 @@
+import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Zap, Package, AlertTriangle } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-
-export const TOKEN_PACKS = [
-  { label: "Starter",    tokens: 10_000,  price: 10  },
-  { label: "Growth",     tokens: 50_000,  price: 50  },
-  { label: "Scale",      tokens: 200_000, price: 200 },
-  { label: "Power",      tokens: 500_000, price: 500 },
-] as const;
+import { Zap, Package, AlertTriangle, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { TOKEN_PACKS, type PackKey } from "@/lib/tokenPacks";
 
 interface RechargeModalProps {
   open: boolean;
@@ -19,11 +15,34 @@ interface RechargeModalProps {
 }
 
 export function RechargeModal({ open, onClose, tokensRemaining, plan, isLow }: RechargeModalProps) {
-  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState<PackKey | null>(null);
 
-  const handleBilling = () => {
-    onClose();
-    navigate("/billing");
+  const handleTopUp = async (packKey: PackKey) => {
+    setLoading(packKey);
+    try {
+      const res = await apiRequest("POST", "/api/tenant/billing/create-topup-session", { packKey });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.code === "STRIPE_NOT_CONFIGURED") {
+          toast({
+            title: "Payment not yet available",
+            description: "Stripe is not configured. Contact your administrator to top up manually.",
+            variant: "destructive",
+          });
+        } else {
+          toast({ title: "Error", description: data.error ?? "Could not start checkout.", variant: "destructive" });
+        }
+        return;
+      }
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch {
+      toast({ title: "Network error", description: "Please try again.", variant: "destructive" });
+    } finally {
+      setLoading(null);
+    }
   };
 
   return (
@@ -55,9 +74,9 @@ export function RechargeModal({ open, onClose, tokensRemaining, plan, isLow }: R
         <div className="grid grid-cols-2 gap-2.5 mt-1">
           {TOKEN_PACKS.map((pack) => (
             <div
-              key={pack.price}
+              key={pack.key}
               data-testid={`pack-card-${pack.price}`}
-              className="rounded-xl border border-border/60 bg-muted/30 p-3 flex flex-col gap-1"
+              className="rounded-xl border border-border/60 bg-muted/30 p-3 flex flex-col gap-2"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
@@ -65,26 +84,32 @@ export function RechargeModal({ open, onClose, tokensRemaining, plan, isLow }: R
                 </span>
                 <Package className="w-3 h-3 text-muted-foreground" />
               </div>
-              <p className="text-xl font-bold leading-none mt-0.5">{pack.price}€</p>
-              <p className="text-xs text-muted-foreground">
-                {pack.tokens >= 1_000
-                  ? `${(pack.tokens / 1_000).toFixed(0)}K tokens`
-                  : `${pack.tokens} tokens`}
-              </p>
-              <p className="text-[10px] text-muted-foreground">1€ = 1,000 tokens</p>
+              <div>
+                <p className="text-xl font-bold leading-none">{pack.price}€</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {pack.tokens >= 1_000 ? `${(pack.tokens / 1_000).toFixed(0)}K tokens` : `${pack.tokens} tokens`}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                className="w-full gap-1.5 text-xs mt-0.5"
+                disabled={loading !== null}
+                onClick={() => handleTopUp(pack.key)}
+                data-testid={`button-topup-modal-${pack.key}`}
+              >
+                {loading === pack.key ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Zap className="w-3 h-3" />
+                )}
+                {loading === pack.key ? "Redirecting…" : `Top Up ${pack.price}€`}
+              </Button>
             </div>
           ))}
         </div>
 
-        <Button
-          className="w-full gap-2 mt-1"
-          onClick={handleBilling}
-          data-testid="button-recharge-go-billing"
-        >
-          <Zap className="w-4 h-4" /> View Billing &amp; Top Up
-        </Button>
-        <p className="text-[11px] text-center text-muted-foreground -mt-1">
-          Token top-ups are processed via the billing page.
+        <p className="text-[11px] text-center text-muted-foreground mt-1">
+          Secure payment via Stripe · 1€ = 1,000 tokens
         </p>
       </DialogContent>
     </Dialog>

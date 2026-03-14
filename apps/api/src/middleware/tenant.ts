@@ -33,12 +33,13 @@ export function tenantMiddleware() {
           code: "SUSPENDED",
         });
       }
-      if ((tenant.tokensUsed ?? 0) >= (PLAN_LIMITS[tenant.plan ?? "PRO"] ?? PLAN_LIMITS.PRO)) {
+      const effectiveLimit = (PLAN_LIMITS[tenant.plan ?? "PRO"] ?? PLAN_LIMITS.PRO) + (tenant.tokenTopupTotal ?? 0);
+      if ((tenant.tokensUsed ?? 0) >= effectiveLimit) {
         return res.status(402).json({
-          error: `AI token limit exceeded. Please upgrade your plan.`,
+          error: `AI token limit exceeded. Top up your token balance to continue.`,
           code: "LIMIT_EXCEEDED",
           tokensUsed: tenant.tokensUsed,
-          limit: PLAN_LIMITS[tenant.plan ?? "PRO"],
+          limit: effectiveLimit,
           plan: tenant.plan,
         });
       }

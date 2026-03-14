@@ -116,6 +116,7 @@ export interface IStorage {
   }): Promise<void>;
 
   getAuditLogs(limit?: number): Promise<any[]>;
+  addTopupTokens(tenantId: string, amount: number, stripeSessionId: string): Promise<void>;
   getUsageLogs(limit?: number): Promise<any[]>;
   getTenantUsageLogs(tenantId: string, limit?: number): Promise<any[]>;
   logAdminUsage(usage: {
@@ -535,6 +536,32 @@ export class DrizzleStorage implements IStorage {
       tenantId: entry.tenantId ?? null,
       deltaTokens: entry.deltaTokens ?? 0,
       note: entry.note ?? null,
+    });
+  }
+
+  async addTopupTokens(tenantId: string, amount: number, stripeSessionId: string) {
+    const idempotencyKey = `stripe-topup:${stripeSessionId}`;
+    const existing = await db
+      .select({ id: adminAuditLogs.id })
+      .from(adminAuditLogs)
+      .where(eq(adminAuditLogs.note, idempotencyKey))
+      .limit(1);
+    if (existing.length > 0) {
+      console.log(`[addTopupTokens] Already processed ${stripeSessionId} — skipping`);
+      return;
+    }
+    await db.transaction(async (tx) => {
+      await tx
+        .update(tenants)
+        .set({ tokenTopupTotal: sql`COALESCE(token_topup_total, 0) + ${amount}` })
+        .where(eq(tenants.id, tenantId));
+      await tx.insert(adminAuditLogs).values({
+        adminEmail: "stripe-webhook",
+        actionType: "TOP_UP",
+        tenantId,
+        deltaTokens: amount,
+        note: idempotencyKey,
+      });
     });
   }
 
