@@ -26,6 +26,7 @@ import { tenantMiddleware, jwtOnly, type AuthRequest } from "./middleware/tenant
 import { PLAN_LIMITS } from "./config/limits.js";
 import { storage, db } from "@whatsdash/database";
 import { sql } from "drizzle-orm";
+import bcrypt from "bcryptjs";
 import { startCampaignWorker } from "@whatsdash/campaign";
 import { startEmailWorker } from "./workers/email.worker.js";
 import { enqueueEmailCampaign } from "./lib/emailQueue.js";
@@ -236,11 +237,35 @@ async function runStartupMigrations() {
   }
 }
 
+// ── Admin bootstrap — ensures ADMIN_EMAIL/ADMIN_PASSWORD env vars create the admin row ──
+async function bootstrapAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim();
+  const password = process.env.ADMIN_PASSWORD?.trim();
+  if (!email || !password) {
+    console.warn("[Bootstrap] ADMIN_EMAIL or ADMIN_PASSWORD not set — skipping admin bootstrap");
+    return;
+  }
+  try {
+    const passwordHash = await bcrypt.hash(password, 10);
+    const existing = await storage.getAdminByEmail(email);
+    if (existing) {
+      await db.execute(sql`UPDATE admins SET password_hash = ${passwordHash} WHERE id = ${existing.id}`);
+      console.log(`[Bootstrap] Admin password synced for: ${email}`);
+    } else {
+      await storage.createAdmin({ email, passwordHash, role: "SUPERADMIN" });
+      console.log(`[Bootstrap] Admin created: ${email}`);
+    }
+  } catch (err: any) {
+    console.error("[Bootstrap] Failed to bootstrap admin:", err.message);
+  }
+}
+
 // ── Start ──────────────────────────────────────────────────────────────────────
 httpServer.listen({ port: API_PORT, host: "0.0.0.0" }, async () => {
   console.log(`🚀 API running on port ${API_PORT}`);
   console.log(`🔒 Multi-Tenant Environment Active`);
   await runStartupMigrations();
+  await bootstrapAdmin();
   await startCampaignWorker();
   await startEmailWorker();
 
