@@ -151,7 +151,10 @@ export async function handleIncomingMessage(tenantId: string, userText: string):
 
     const { profile, products } = ctx;
 
+    const globalPrompt = settings?.tenantAiGlobalPrompt?.trim() ?? "";
+
     const systemPrompt = [
+      globalPrompt ? `${globalPrompt}\n` : "",
       `You are an AI assistant for ${profile!.profession}.`,
       `Description: ${profile!.description}`,
       profile!.offers ? `Offers: ${profile!.offers}` : "",

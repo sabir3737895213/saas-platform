@@ -3,12 +3,13 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import {
   Settings, DollarSign, Cpu, Save, RefreshCw,
-  Shield, Mail, CreditCard, Loader2, CheckCircle2, XCircle, Zap, FlaskConical, Trash2, Eye, EyeOff,
+  Shield, Mail, CreditCard, Loader2, CheckCircle2, XCircle, Zap, FlaskConical, Trash2, Eye, EyeOff, Globe,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -24,6 +25,7 @@ interface AdminSettings {
   currency: string | null;
   resendFromEmail: string | null;
   openrouterSiteUrl: string | null;
+  tenantAiGlobalPrompt: string | null;
 }
 
 interface ProviderStatus {
@@ -252,6 +254,7 @@ export default function AdminSettingsPage() {
     if (form.markupPct !== undefined) payload.markupPct = form.markupPct;
     if (form.currency !== undefined) payload.currency = form.currency;
     if (form.resendFromEmail !== undefined) payload.resendFromEmail = form.resendFromEmail;
+    if (form.tenantAiGlobalPrompt !== undefined) payload.tenantAiGlobalPrompt = form.tenantAiGlobalPrompt;
     mutation.mutate(payload);
   };
 
@@ -300,6 +303,36 @@ export default function AdminSettingsPage() {
                 />
               </div>
             </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Global Tenant AI Prompt */}
+      <Card className="rounded-xl border-border/60">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Globe className="w-4 h-4 text-primary" /> Global Tenant AI Prompt
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Prepended to every tenant AI agent system prompt across the entire SaaS. Leave blank to disable. Max 4000 characters.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? <Skeleton className="h-24 w-full" /> : (
+            <div className="space-y-1.5">
+              <Textarea
+                id="tenantAiGlobalPrompt"
+                data-testid="textarea-tenant-ai-global-prompt"
+                value={form.tenantAiGlobalPrompt ?? settings?.tenantAiGlobalPrompt ?? ""}
+                onChange={(e) => setForm((p) => ({ ...p, tenantAiGlobalPrompt: e.target.value }))}
+                placeholder="e.g. You are part of the WhatsDash AI network. Always be polite and professional."
+                className="text-sm font-mono min-h-[100px] resize-y"
+                maxLength={4000}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                This prompt is injected before each tenant's own business profile. Tenants cannot see or override it.
+              </p>
+            </div>
           )}
         </CardContent>
       </Card>

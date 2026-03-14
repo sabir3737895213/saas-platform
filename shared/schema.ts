@@ -129,6 +129,7 @@ export const adminSettings = pgTable("admin_settings", {
   currency: text("currency").default("EUR"),
   resendFromEmail: text("resend_from_email"),
   openrouterSiteUrl: text("openrouter_site_url"),
+  tenantAiGlobalPrompt: text("tenant_ai_global_prompt"),
 });
 
 export const providerSecrets = pgTable("provider_secrets", {

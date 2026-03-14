@@ -454,14 +454,19 @@ router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
       });
     }
 
-    const ctx = await storage.getTenantContext(tenant.id);
+    const [ctx, adminSettings] = await Promise.all([
+      storage.getTenantContext(tenant.id),
+      storage.getAdminSettings(),
+    ]);
     if (!ctx.isConfigured) {
       return res.status(422).json({ error: "Agent not configured. Please fill in and save your business profile first." });
     }
 
     const { profile, products } = ctx;
+    const globalPrompt = adminSettings?.tenantAiGlobalPrompt?.trim() ?? "";
 
     const systemPrompt = [
+      globalPrompt ? `${globalPrompt}\n` : "",
       `You are an AI assistant for ${profile!.profession}.`,
       `Description: ${profile!.description}`,
       profile!.offers     ? `Offers: ${profile!.offers}`         : "",

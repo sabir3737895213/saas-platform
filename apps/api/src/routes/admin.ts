@@ -220,6 +220,7 @@ router.patch("/settings", adminMiddleware(), async (req: AdminRequest, res: Resp
       currency: z.string().length(3).optional(),
       resendFromEmail: z.string().email().or(z.literal("")).optional(),
       openrouterSiteUrl: z.string().url().or(z.literal("")).optional(),
+      tenantAiGlobalPrompt: z.string().max(4000).optional(),
     }).parse(req.body);
 
     await storage.updateAdminSettings(body);
