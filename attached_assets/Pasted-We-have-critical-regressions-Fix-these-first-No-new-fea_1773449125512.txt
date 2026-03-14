@@ -1,0 +1,86 @@
+We have critical regressions. Fix these first. No new features.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Focus ONLY on the 3 regressions below
+- Do NOT refactor unrelated code
+- Do NOT work on polish, V1/V2 ideas, or new features
+- Diagnose exact root cause before editing
+- Fix only the minimal correct code paths
+- Preserve all working tenant/admin functionality
+
+CRITICAL REGRESSIONS TO FIX
+
+1) Onboarding step 2 — WhatsApp QR is broken
+A new tenant going through the 5-step onboarding cannot properly use/connect the WhatsApp QR step.
+
+2) Onboarding step 4 — blocked by PAYMENT_UNVERIFIED
+At the business-info step, clicking Next triggers:
+403 {"error":"Payment verification required. Please complete your subscription setup.","code":"PAYMENT_UNVERIFIED"}
+
+This is wrong.
+A tenant must be able to complete onboarding before paid-only gating blocks normal app features.
+
+3) Admin login route regressed again
+/admin/login is again leading to the landing page instead of the admin login page.
+
+I need a strict regression fix.
+
+INVESTIGATE EXACTLY
+
+A) Onboarding flow
+- exact onboarding frontend pages/components
+- exact routes hit at each onboarding step
+- exact backend routes called by step 2 and step 4
+- which middleware is applied there
+- where PAYMENT_UNVERIFIED is being thrown from
+- whether onboarding routes are incorrectly behind requirePaymentVerified or tenantMiddleware payment gating
+
+B) WhatsApp QR onboarding step
+- exact frontend component for onboarding QR
+- exact backend route(s) it calls
+- whether those routes are blocked by payment verification, activation wall, or any other middleware
+- whether the QR/session flow itself is broken
+
+C) Admin route regression
+- exact route currently matching /admin/login
+- exact component rendering instead
+- whether this is route config regression, port/runtime regression, or catch-all regression
+- verify with exact file paths and route chain
+
+REQUIRED OUTCOME
+
+1) A brand-new tenant can complete all onboarding steps without being blocked by payment verification
+2) WhatsApp QR step in onboarding works again
+3) /admin/login renders admin login again
+4) paid-only gating must remain active for normal post-onboarding protected features
+
+IMPORTANT DESIGN RULE
+Onboarding/setup flow must be allowed before payment gating.
+Protected tenant app features can still require payment after onboarding.
+
+BEFORE EDITING
+Show:
+1) exact files involved for regression 1
+2) exact files involved for regression 2
+3) exact files involved for regression 3
+4) exact root cause of each
+
+AFTER EDITS
+Run and paste:
+- git diff --name-only
+- git diff --stat
+
+THEN PROVIDE
+1) root cause of each regression
+2) exact fixes
+3) why they are safe
+4) manual verification checklist for:
+   - new tenant onboarding step 1 → 5
+   - WhatsApp QR step
+   - onboarding business-info next step
+   - /admin/login
+   - /admin

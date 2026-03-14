@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Smartphone, User, HelpCircle, Package, Zap,
   CheckCircle2, Plus, Trash2, Loader2, ChevronRight, ChevronLeft,
@@ -45,6 +44,14 @@ export default function Onboarding() {
   const [productPrice, setProductPrice] = useState("");
 
   const current = STEPS[step];
+
+  // ── WhatsApp QR polling (jwtOnly — works before payment verification) ────────
+  const qrQuery = useQuery<{ status: string; qrDataUrl: string | null }>({
+    queryKey: ["/api/tenant/whatsapp/qr"],
+    refetchInterval: current === "whatsapp" ? 3000 : false,
+    staleTime: 0,
+    enabled: current === "whatsapp",
+  });
 
   // ── Mutations ───────────────────────────────────────────────────────────────
   const saveProfile = useMutation({
@@ -157,14 +164,28 @@ export default function Onboarding() {
               <div className="space-y-4 text-center">
                 <h2 className="text-lg font-semibold">{t("onboarding.whatsapp.heading")}</h2>
                 <p className="text-sm text-muted-foreground">{t("onboarding.whatsapp.desc")}</p>
-                <div className="mx-auto w-48 h-48 bg-muted rounded-xl flex items-center justify-center border-2 border-dashed border-border">
-                  <div className="space-y-2 text-center">
-                    <Skeleton className="w-32 h-32 mx-auto rounded-md" />
-                    <p className="text-xs text-muted-foreground">{t("onboarding.whatsapp.scanning")}</p>
-                  </div>
+                <div className="mx-auto w-52 h-52 bg-muted rounded-xl flex items-center justify-center border-2 border-dashed border-border overflow-hidden">
+                  {qrQuery.data?.qrDataUrl ? (
+                    <img
+                      src={qrQuery.data.qrDataUrl}
+                      alt="WhatsApp QR Code"
+                      className="w-48 h-48 rounded-md"
+                      data-testid="img-whatsapp-qr"
+                    />
+                  ) : (
+                    <div className="space-y-2 text-center">
+                      <Loader2 className="w-8 h-8 mx-auto animate-spin text-muted-foreground" />
+                      <p className="text-xs text-muted-foreground">{t("onboarding.whatsapp.scanning")}</p>
+                    </div>
+                  )}
                 </div>
+                {qrQuery.data?.status === "CONNECTED" && (
+                  <p className="text-sm text-emerald-600 font-medium flex items-center justify-center gap-2" data-testid="status-whatsapp-connected">
+                    <CheckCircle2 className="w-4 h-4" /> WhatsApp connected!
+                  </p>
+                )}
                 <p className="text-xs text-muted-foreground">
-                  You can connect WhatsApp later from the WhatsApp page.
+                  You can also connect WhatsApp later from the WhatsApp page.
                 </p>
               </div>
             )}

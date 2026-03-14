@@ -29,6 +29,8 @@ import { sql } from "drizzle-orm";
 import { startCampaignWorker } from "@whatsdash/campaign";
 import { startEmailWorker } from "./workers/email.worker.js";
 import { enqueueEmailCampaign } from "./lib/emailQueue.js";
+import { insertProductSchema } from "@shared/schema";
+import { getOrCreateSession } from "@whatsdash/whatsapp";
 
 const app = express();
 const httpServer = createServer(app);
@@ -81,6 +83,51 @@ app.get("/api/tenant/devis/countries", jwtOnly(), (_req: Request, res: Response)
     vatRate: p.vatRate,
     languages: p.languages,
   })));
+});
+
+// ── Onboarding-safe routes (jwtOnly — no payment gate, accessible during setup) ─
+// These must be registered BEFORE the tenantMiddleware router so Express
+// resolves them first and never hits the payment/status gate.
+app.get("/api/tenant/whatsapp/qr", jwtOnly(), (req: AuthRequest, res: Response) => {
+  const tenantId = req.tenant!.id;
+  try {
+    const manager = getOrCreateSession(tenantId);
+    const qrDataUrl = manager.connectionState.qrCode ?? null;
+    res.json({ status: manager.getStatus(), qrDataUrl });
+  } catch {
+    res.json({ status: "DISCONNECTED", qrDataUrl: null });
+  }
+});
+
+app.post("/api/tenant/whatsapp/session/connect", jwtOnly(), (req: AuthRequest, res: Response) => {
+  const tenantId = req.tenant!.id;
+  try {
+    const manager = getOrCreateSession(tenantId);
+    res.json({ connecting: true, status: manager.getStatus() });
+  } catch {
+    res.json({ connecting: false, error: "Failed to start session" });
+  }
+});
+
+app.put("/api/tenant/profile", jwtOnly(), async (req: AuthRequest, res: Response) => {
+  try {
+    const existing = await storage.getBusinessProfile(req.tenant!.id);
+    const currentSource = (existing as any)?.profileSource ?? "manual";
+    const nextSource = currentSource === "admin_generated" ? "mixed" : currentSource;
+    res.json(await storage.upsertBusinessProfile({
+      ...req.body,
+      tenantId: req.tenant!.id,
+      profileSource: nextSource,
+    }));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
+});
+
+app.post("/api/tenant/products", jwtOnly(), async (req: AuthRequest, res: Response) => {
+  try {
+    const parsed = insertProductSchema.omit({ tenantId: true }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+    res.json(await storage.createProduct({ ...parsed.data, tenantId: req.tenant!.id }));
+  } catch (e: any) { res.status(400).json({ error: e.message }); }
 });
 
 // ── Tenant routes (payment & status gated) ────────────────────────────────────

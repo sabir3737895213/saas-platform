@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Navigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,9 @@ export default function AdminLogin() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const store = useAuthStore();
+  const isAlreadyAdmin = useAuthStore((s) => s.isAdmin());
+
+  if (isAlreadyAdmin) return <Navigate to="/admin" replace />;
 
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
