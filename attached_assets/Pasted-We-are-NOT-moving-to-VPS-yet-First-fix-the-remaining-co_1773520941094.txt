@@ -1,0 +1,84 @@
+We are NOT moving to VPS yet.
+First, fix the remaining core product behavior around AI token pricing and billing.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Focus only on AI token pricing, billing page, token recharge UX, and token accounting consistency
+- Do NOT refactor unrelated SaaS features
+- Do NOT break existing services
+- Preserve current working logic unless directly needed
+- Smallest safe implementation, but this must be a real functional alignment pass
+
+GOAL:
+The SaaS must correctly use the new AI token pricing model and expose it properly in the product UI and billing flow.
+
+NEW TOKEN ECONOMICS TO APPLY:
+- 10 € = 10,000 AI tokens
+- 50 € = 50,000 AI tokens
+- 200 € = 200,000 AI tokens
+- 500 € = 500,000 AI tokens
+
+This means:
+- 1 € = 1,000 AI tokens
+
+REQUIRED WORK:
+
+1) BILLING PAGE (/billing)
+Update the Billing page so the displayed token offers, pricing, labels, and CTA logic match the new pricing model above.
+The current offers shown there are outdated and must be aligned.
+
+2) TOKEN RECHARGE UX
+The top-bar AI token balance chip must be used as the recharge entrypoint:
+- clickable
+- opens recharge modal
+- shows current balance
+- shows token packs using the new prices
+- clear CTA for payment / recharge
+
+3) LOW / ZERO TOKEN STATE
+If tokens are low or zero:
+- the token chip should switch to warning / red state
+- visually indicate recharge is needed
+- clicking it opens the same recharge modal
+
+4) TOKEN ACCOUNTING CONSISTENCY
+Audit the current token deduction logic and confirm it is correctly tied to:
+- Admin AI actions
+- Tenant AI actions
+- any other AI actions that should consume tokens
+
+Clarify which actions consume tenant tokens, which consume admin/platform usage only, and whether anything still needs alignment.
+
+5) BILLING / TOP-UP FLOW
+If there is already a token top-up backend flow, connect the modal and billing page to it properly.
+If there is no complete top-up backend yet, implement the smallest safe path so the UI and pricing are structurally correct and ready for Stripe integration without fake behavior.
+
+IMPORTANT:
+- Preserve sidebar / routes that still matter
+- Do NOT remove working pages unless proven dead
+- Keep the SaaS stable
+- We still want a manual full SaaS test later, so do not introduce risky refactors
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact current token pricing logic
+3) exact current billing page mismatch
+4) exact current token deduction/accounting behavior
+5) whether token top-up backend already exists or not
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) exact new billing/token behavior
+4) exact recharge flow from the top-bar token chip
+5) exact low-balance behavior
+6) exact token-accounting behavior after alignment

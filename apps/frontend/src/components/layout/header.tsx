@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { LogOut, User, ChevronDown, Bell, Zap, Building2, CreditCard, AlertTriangle, Check } from "lucide-react";
 import { LocaleFlag } from "@/components/locale-flag";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { adminApiClient } from "@/services/api-client";
 import type { Tenant } from "@shared/schema";
 import { PLAN_LIMITS } from "@/lib/planLimits";
+import { RechargeModal } from "@/components/recharge-modal";
 
 interface AppHeaderProps {
   adminMode?: boolean;
@@ -66,6 +67,7 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
   const tokensRemaining = planLimit - tokensUsed;
   const lowTokenThreshold = Math.max(1, Math.floor(planLimit * 0.1));
   const isLowTokens = !adminMode && tokensRemaining < lowTokenThreshold;
+  const [showRecharge, setShowRecharge] = useState(false);
 
   const currentLocaleInfo = locales.find((l) => l.locale === currentLocale) ?? locales[0];
 
@@ -85,9 +87,10 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
       {/* Low-token warning */}
       {isLowTokens && (
         <div
-          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-destructive/10 border border-destructive/30 cursor-default animate-pulse"
+          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-destructive/10 border border-destructive/30 cursor-pointer animate-pulse hover:bg-destructive/20 transition-colors"
           data-testid="banner-low-tokens"
-          title="AI credits critically low"
+          title="AI credits critically low — click to top up"
+          onClick={() => setShowRecharge(true)}
         >
           <AlertTriangle className="w-3.5 h-3.5 text-destructive flex-shrink-0" />
           <span className="text-xs font-medium text-destructive">
@@ -99,9 +102,10 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
       {/* AI Tokens badge */}
       {!adminMode && !isLowTokens && (
         <div
-          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 cursor-default"
+          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 cursor-pointer hover:bg-primary/20 transition-colors"
           data-testid="badge-ai-tokens"
-          title="AI tokens consumed"
+          title="AI token balance — click to top up"
+          onClick={() => setShowRecharge(true)}
         >
           <Zap className="w-3.5 h-3.5 text-primary" />
           <span className="text-xs font-medium text-primary">
@@ -242,6 +246,16 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {!adminMode && (
+        <RechargeModal
+          open={showRecharge}
+          onClose={() => setShowRecharge(false)}
+          tokensRemaining={tokensRemaining}
+          plan={plan}
+          isLow={isLowTokens}
+        />
+      )}
     </div>
   );
 }
