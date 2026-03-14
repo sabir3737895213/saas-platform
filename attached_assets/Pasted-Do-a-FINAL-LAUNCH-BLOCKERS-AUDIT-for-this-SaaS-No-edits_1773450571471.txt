@@ -1,0 +1,94 @@
+Do a FINAL LAUNCH BLOCKERS AUDIT for this SaaS.
+No edits yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Audit only, no code changes yet
+- Do NOT refactor anything
+- Do NOT change casing of existing filenames
+- Focus only on real blockers before VPS / production launch
+- Ignore nice-to-have improvements unless they block launch
+
+GOAL:
+We want to know what is STILL BLOCKING a real launch after all recent fixes.
+
+AUDIT THESE AREAS ONLY:
+
+1) Tenant onboarding
+- full new-tenant flow
+- checkout
+- onboarding steps
+- dashboard entry
+- any remaining blockers
+
+2) Admin access/control
+- admin login
+- tenants management
+- audit logs
+- credits/top-up
+- provider status
+- any remaining operational blockers
+
+3) AI systems
+- tenant AI agent
+- admin AI agent
+- admin-generated tenant profile
+- response language
+- token accounting
+- any remaining blockers
+
+4) Devis system
+- devis settings
+- devis builder
+- preview-rates
+- generate
+- PDF / quote flow
+- any remaining blockers
+
+5) Email system
+- resend dependency
+- forgot password
+- email marketing
+- unsubscribe
+- any remaining blockers
+
+6) WhatsApp system
+- QR/session
+- onboarding QR
+- connect/reconnect
+- session persistence assumptions
+- any remaining blockers before VPS
+
+7) Billing / payment
+- payment verification flow
+- Stripe status
+- what is still demo/simulated vs real
+- any remaining blockers
+
+8) Production / VPS readiness
+- env vars
+- runtime/startup
+- persistence risks
+- uploads/files
+- webhook dependencies
+- any remaining blockers
+
+IMPORTANT:
+I do NOT want a broad wishlist.
+I want only:
+- true launch blockers
+- medium-risk issues that should be fixed before production
+- things that can safely wait until after launch
+
+OUTPUT FORMAT:
+1) Launch readiness summary
+2) Exact file paths + line numbers
+3) True launch blockers
+4) Medium-risk pre-launch issues
+5) Safe to postpone
+6) Smallest safe implementation order before VPS
+7) Do NOT implement yet
+Wait for approval
