@@ -30,11 +30,6 @@ export default function AdminLogin() {
 
   if (isAlreadyAdmin) return <Navigate to="/admin" replace />;
 
-  const fillDemo = () => {
-    form.setValue("email", "admin@whatsdash.com");
-    form.setValue("password", "admin1234");
-  };
-
   const handleSubmit = async (data: z.infer<typeof schema>) => {
     try {
       const res = await adminApiClient.post("/api/admin/login", data, { skipRedirectOn401: true });
@@ -61,13 +56,6 @@ export default function AdminLogin() {
             <span className="text-2xl font-bold">WhatsDash</span>
           </div>
           <p className="text-muted-foreground text-sm">Admin portal — restricted access</p>
-          <button
-            onClick={fillDemo}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted hover:bg-muted/80 transition-colors duration-200 text-xs font-medium"
-            data-testid="button-fill-admin-demo"
-          >
-            Fill demo credentials →
-          </button>
         </div>
 
         <Card className="shadow-sm">
@@ -110,9 +98,6 @@ export default function AdminLogin() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-muted-foreground">
-          Demo: <span className="font-mono">admin@whatsdash.com</span> / <span className="font-mono">admin1234</span>
-        </p>
       </div>
     </div>
   );
