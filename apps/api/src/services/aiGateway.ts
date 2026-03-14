@@ -3,6 +3,7 @@ import { storage } from "@whatsdash/database";
 import type { Tenant } from "@whatsdash/database";
 import { getRemainingTokens, assertHasCredits } from "./limits.js";
 import { PLAN_LIMITS } from "../config/limits.js";
+import { getOpenRouterKey } from "../lib/openrouter-client.js";
 
 const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
 const MIN_TOKENS_THRESHOLD = parseInt(process.env.MIN_TOKENS_THRESHOLD ?? "500", 10);
@@ -25,13 +26,14 @@ export async function callOpenRouterForTenant(params: {
 
   const settings = await storage.getAdminSettings();
   const model = settings?.defaultModel ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
+  const apiKey = await getOpenRouterKey();
 
   const response = await axios.post(
     `${OPENROUTER_BASE}/chat/completions`,
     { model, temperature: 0.2, messages, user: tenant.id },
     {
       headers: {
-        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
         "HTTP-Referer": process.env.OPENROUTER_SITE_URL ?? "https://localhost",
         "X-Title": `WhatsDash ${purpose}`,
@@ -76,13 +78,14 @@ export async function callOpenRouterForAdmin(params: {
 
   const settings = await storage.getAdminSettings();
   const model = settings?.defaultModel ?? process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini";
+  const apiKey = await getOpenRouterKey();
 
   const response = await axios.post(
     `${OPENROUTER_BASE}/chat/completions`,
     { model, temperature: 0.3, messages },
     {
       headers: {
-        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
         "HTTP-Referer": process.env.OPENROUTER_SITE_URL ?? "https://localhost",
         "X-Title": `WhatsDash Admin ${purpose}`,

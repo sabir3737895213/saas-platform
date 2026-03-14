@@ -7,6 +7,7 @@ import { callOpenRouterForAdmin } from "../services/aiGateway.js";
 import { getResend } from "../workers/email.worker.js";
 import { z } from "zod";
 import { encryptSecret, maskSecret } from "../lib/secrets-crypto.js";
+import { getOpenRouterKey } from "../lib/openrouter-client.js";
 
 const router = Router();
 
@@ -409,8 +410,12 @@ router.post("/tenants/:id/apply-profile", adminMiddleware(), async (req: AdminRe
 
 router.get("/openrouter-budget", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
   try {
-    const key = process.env.OPENROUTER_API_KEY;
-    if (!key) return res.json({ available: false, reason: "OPENROUTER_API_KEY not configured" });
+    let key: string;
+    try {
+      key = await getOpenRouterKey();
+    } catch {
+      return res.json({ available: false, reason: "OPENROUTER_API_KEY not configured" });
+    }
     const r = await fetch("https://openrouter.ai/api/v1/auth/key", {
       headers: { Authorization: `Bearer ${key}` },
     });
@@ -422,6 +427,56 @@ router.get("/openrouter-budget", adminMiddleware(), async (_req: AdminRequest, r
   }
 });
 
+// ── OpenRouter Secret Management ──────────────────────────────────────────────
+router.get("/openrouter-secrets", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try {
+    const row = await storage.getProviderSecret("openrouter", "apiKey");
+    let status: { configured: boolean; hint: string | null; source: string };
+    if (row) {
+      status = { configured: true, hint: row.hint, source: "db" };
+    } else if (process.env.OPENROUTER_API_KEY) {
+      status = { configured: true, hint: maskKey(process.env.OPENROUTER_API_KEY), source: "env" };
+    } else {
+      status = { configured: false, hint: null, source: "none" };
+    }
+    res.json({ apiKey: status });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/openrouter-secrets", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const { apiKey } = z.object({ apiKey: z.string().min(10) }).parse(req.body);
+    const encrypted = encryptSecret(apiKey);
+    const hint = maskSecret(apiKey);
+    await storage.upsertProviderSecret("openrouter", "apiKey", encrypted, hint);
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: "UPDATE_SETTINGS",
+      note: "OpenRouter API key saved to DB",
+    });
+    res.json({ ok: true });
+  } catch (e: any) {
+    if (e instanceof z.ZodError) return res.status(400).json({ error: e.errors[0].message });
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.delete("/openrouter-secrets", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    await storage.deleteProviderSecret("openrouter", "apiKey");
+    await storage.createAuditLog({
+      adminEmail: req.adminEmail!,
+      actionType: "UPDATE_SETTINGS",
+      note: "OpenRouter API key removed from DB",
+    });
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Provider Status ──────────────────────────────────────────────────────────
 function maskKey(key: string | undefined): string | null {
   if (!key || key.length < 10) return null;
@@ -430,8 +485,12 @@ function maskKey(key: string | undefined): string | null {
 
 router.get("/provider-status", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
   try {
-    const s = await storage.getAdminSettings();
-    const stripeSecrets = await storage.getAllProviderSecrets("stripe");
+    const [s, stripeSecrets, orRow] = await Promise.all([
+      storage.getAdminSettings(),
+      storage.getAllProviderSecrets("stripe"),
+      storage.getProviderSecret("openrouter", "apiKey"),
+    ]);
+
     const dbSecretKey = stripeSecrets.find((r) => r.key === "secretKey");
     const dbWebhookSecret = stripeSecrets.find((r) => r.key === "webhookSecret");
 
@@ -440,10 +499,15 @@ router.get("/provider-status", adminMiddleware(), async (_req: AdminRequest, res
     const stripeSecretKeyHint = dbSecretKey?.hint ?? maskKey(process.env.STRIPE_SECRET_KEY);
     const stripeWebhookSecretHint = dbWebhookSecret?.hint ?? maskKey(process.env.STRIPE_WEBHOOK_SECRET);
 
+    const orConfigured = !!(orRow || process.env.OPENROUTER_API_KEY);
+    const orHint = orRow?.hint ?? maskKey(process.env.OPENROUTER_API_KEY);
+    const orSource = orRow ? "db" : (process.env.OPENROUTER_API_KEY ? "env" : "none");
+
     res.json({
       openrouter: {
-        configured: !!process.env.OPENROUTER_API_KEY,
-        hint: maskKey(process.env.OPENROUTER_API_KEY),
+        configured: orConfigured,
+        hint: orHint,
+        source: orSource,
         model: s?.defaultModel ?? "openai/gpt-4o-mini",
         siteUrl: s?.openrouterSiteUrl ?? process.env.OPENROUTER_SITE_URL ?? null,
       },

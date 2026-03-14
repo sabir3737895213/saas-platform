@@ -27,7 +27,7 @@ interface AdminSettings {
 }
 
 interface ProviderStatus {
-  openrouter: { configured: boolean; hint: string | null; model: string; siteUrl: string | null };
+  openrouter: { configured: boolean; hint: string | null; source: string; model: string; siteUrl: string | null };
   resend: { configured: boolean; apiKeyConfigured: boolean; hint: string | null; fromEmail: string | null };
   stripe: {
     secretKey: { configured: boolean; hint: string | null; source: string };
@@ -38,6 +38,10 @@ interface ProviderStatus {
 interface StripeSecretsStatus {
   secretKey: { configured: boolean; hint: string | null; source: string };
   webhookSecret: { configured: boolean; hint: string | null; source: string };
+}
+
+interface OrSecretsStatus {
+  apiKey: { configured: boolean; hint: string | null; source: string };
 }
 
 function StatusBadge({ configured, future }: { configured?: boolean; future?: boolean }) {
@@ -61,6 +65,44 @@ export default function AdminSettingsPage() {
   });
 
   const [form, setForm] = useState<Partial<AdminSettings>>({});
+
+  const { data: orSecrets, isLoading: orSecretsLoading } = useQuery<OrSecretsStatus>({
+    queryKey: ["/api/admin/openrouter-secrets"],
+    queryFn: () => adminApiClient.get("/api/admin/openrouter-secrets").then((r) => r.json()),
+    staleTime: 30_000,
+  });
+
+  const [orForm, setOrForm] = useState<{ apiKey?: string }>({});
+  const [showOrKey, setShowOrKey] = useState(false);
+
+  const saveOrMutation = useMutation({
+    mutationFn: (data: { apiKey: string }) =>
+      adminApiClient.post("/api/admin/openrouter-secrets", data).then((r) => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/openrouter-secrets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/provider-status"] });
+      setOrForm({});
+      toast({ title: "OpenRouter key saved", description: "API key encrypted and stored in the database." });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const removeOrMutation = useMutation({
+    mutationFn: () => adminApiClient.delete("/api/admin/openrouter-secrets").then((r) => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/openrouter-secrets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/provider-status"] });
+      toast({ title: "OpenRouter key removed", description: "API key deleted from the database." });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const handleOrSave = () => {
+    if (!orForm.apiKey?.trim()) return;
+    saveOrMutation.mutate({ apiKey: orForm.apiKey.trim() });
+  };
+
+  const isOrDirty = !!orForm.apiKey?.trim();
 
   const { data: stripeSecrets, isLoading: stripeLoading } = useQuery<StripeSecretsStatus>({
     queryKey: ["/api/admin/stripe-secrets"],
@@ -219,6 +261,130 @@ export default function AdminSettingsPage() {
                   className="h-9 text-sm font-mono"
                 />
               </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* OpenRouter API Key */}
+      <Card className="rounded-xl border-border/60">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-primary" /> OpenRouter API Key
+          </CardTitle>
+          <CardDescription className="text-xs">
+            AES-256-GCM encrypted before storage. DB key takes priority over the <code className="font-mono text-[10px]">OPENROUTER_API_KEY</code> env var.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {orSecretsLoading ? (
+            <Skeleton className="h-9 w-full" />
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="or-api-key" className="text-xs flex items-center gap-2">
+                    API Key
+                    {orSecrets?.apiKey.configured ? (
+                      <Badge className="text-[10px] px-1.5 py-0 bg-green-500/15 text-green-400 border border-green-500/25 hover:bg-green-500/15">ACTIVE</Badge>
+                    ) : (
+                      <Badge variant="destructive" className="text-[10px] px-1.5 py-0">MISSING</Badge>
+                    )}
+                    {orSecrets?.apiKey.hint && (
+                      <code className="text-[11px] text-muted-foreground font-mono">{orSecrets.apiKey.hint}</code>
+                    )}
+                    {orSecrets?.apiKey.source === "db" && (
+                      <span className="text-[10px] text-muted-foreground">(DB)</span>
+                    )}
+                    {orSecrets?.apiKey.source === "env" && (
+                      <span className="text-[10px] text-muted-foreground">(env)</span>
+                    )}
+                  </Label>
+                  {orSecrets?.apiKey.source === "db" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-destructive hover:text-destructive hover:bg-destructive/10 text-xs"
+                      disabled={removeOrMutation.isPending}
+                      onClick={() => removeOrMutation.mutate()}
+                      data-testid="button-remove-or-key"
+                    >
+                      <Trash2 className="w-3 h-3 mr-1" /> Remove
+                    </Button>
+                  )}
+                </div>
+                <div className="relative">
+                  <Input
+                    id="or-api-key"
+                    data-testid="input-or-api-key"
+                    type={showOrKey ? "text" : "password"}
+                    value={orForm.apiKey ?? ""}
+                    onChange={(e) => setOrForm({ apiKey: e.target.value })}
+                    placeholder={orSecrets?.apiKey.configured ? "Enter new value to update…" : "sk-or-…"}
+                    className="h-9 text-sm font-mono pr-9"
+                    autoComplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    onClick={() => setShowOrKey((v) => !v)}
+                  >
+                    {showOrKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={handleOrSave}
+                  disabled={!isOrDirty || saveOrMutation.isPending}
+                  className="gap-1.5 h-8 text-xs"
+                  data-testid="button-save-or-key"
+                >
+                  {saveOrMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
+                  {saveOrMutation.isPending ? "Saving…" : "Save Key"}
+                </Button>
+                {isOrDirty && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 text-xs text-muted-foreground"
+                    onClick={() => setOrForm({})}
+                  >
+                    Discard
+                  </Button>
+                )}
+                {orSecrets?.apiKey.configured && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={checkOrBudget}
+                    disabled={orLoading}
+                    className="text-xs h-8 ml-auto shrink-0"
+                    data-testid="button-check-or-balance-card"
+                  >
+                    {orLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <FlaskConical className="w-3 h-3 mr-1" />}
+                    {orLoading ? "Checking…" : "Check Balance"}
+                  </Button>
+                )}
+              </div>
+
+              {orBudget && (
+                <p className="text-[11px]">
+                  {orBudget.available ? (
+                    <span className="text-green-400 flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" />
+                      {orBudget.label && <>{orBudget.label} · </>}
+                      {orBudget.balance ? `Balance: ${orBudget.balance}` : "Key valid"}
+                    </span>
+                  ) : (
+                    <span className="text-destructive flex items-center gap-1">
+                      <XCircle className="w-3 h-3" /> {orBudget.error ?? "Failed to reach OpenRouter"}
+                    </span>
+                  )}
+                </p>
+              )}
             </>
           )}
         </CardContent>
@@ -512,7 +678,7 @@ export default function AdminSettingsPage() {
             <Shield className="w-4 h-4 text-primary" /> Provider Status
           </CardTitle>
           <CardDescription className="text-xs">
-            API keys are set via environment secrets only and are never exposed here. Hints show the first 6 and last 4 characters only.
+            Consolidated view of all provider keys. DB-managed keys (Stripe, OpenRouter) are editable in their cards above. Hints show first 6 and last 4 characters.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -535,6 +701,12 @@ export default function AdminSettingsPage() {
                     {providerStatus?.openrouter.hint && (
                       <code className="text-[11px] text-muted-foreground font-mono">{providerStatus.openrouter.hint}</code>
                     )}
+                    {providerStatus?.openrouter.source === "db" && (
+                      <span className="text-[10px] text-muted-foreground">(DB)</span>
+                    )}
+                    {providerStatus?.openrouter.source === "env" && (
+                      <span className="text-[10px] text-muted-foreground">(env)</span>
+                    )}
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     Model: <span className="font-mono">{providerStatus?.openrouter.model ?? "—"}</span>
@@ -542,35 +714,7 @@ export default function AdminSettingsPage() {
                       <> · Referer: <span className="font-mono">{providerStatus.openrouter.siteUrl}</span></>
                     )}
                   </p>
-                  {orBudget && (
-                    <p className="text-[11px] mt-1">
-                      {orBudget.available ? (
-                        <span className="text-green-400 flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" />
-                          {orBudget.label && <>{orBudget.label} · </>}
-                          {orBudget.balance ? `Balance: ${orBudget.balance}` : "Key valid"}
-                        </span>
-                      ) : (
-                        <span className="text-destructive flex items-center gap-1">
-                          <XCircle className="w-3 h-3" /> {orBudget.error ?? "Failed to reach OpenRouter"}
-                        </span>
-                      )}
-                    </p>
-                  )}
                 </div>
-                {providerStatus?.openrouter.configured && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={checkOrBudget}
-                    disabled={orLoading}
-                    className="text-xs h-7 shrink-0"
-                    data-testid="button-check-or-balance"
-                  >
-                    {orLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <FlaskConical className="w-3 h-3" />}
-                    {orLoading ? "" : "Check"}
-                  </Button>
-                )}
               </div>
 
               {/* Resend */}
