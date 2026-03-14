@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   Globe,
   CheckCircle2,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -109,6 +110,18 @@ export default function Landing() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+
+            <Link to="/admin/login">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-teal-500/40 text-teal-400 hover:bg-teal-500/10 hover:text-teal-300 gap-1.5"
+                data-testid="button-nav-admin-login"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                Admin
+              </Button>
+            </Link>
 
             <Link to="/login">
               <Button
