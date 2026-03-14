@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -136,17 +136,7 @@ function AdminLayout() {
             <AppHeader adminMode />
           </header>
           <main className="flex-1 overflow-auto">
-            <Routes>
-              <Route index             element={<AdminRoute><AdminDashboard /></AdminRoute>} />
-              <Route path="tenants"    element={<AdminRoute><TenantsList /></AdminRoute>} />
-              <Route path="campaigns"  element={<AdminRoute><GlobalCampaigns /></AdminRoute>} />
-              <Route path="audit-logs" element={<AdminRoute><AuditLogs /></AdminRoute>} />
-              <Route path="ai-agent"   element={<AdminRoute><AdminAiAgent /></AdminRoute>} />
-              <Route path="ai-usage"   element={<AdminRoute><AiUsagePage /></AdminRoute>} />
-              <Route path="credits"    element={<AdminRoute><CreditsPage /></AdminRoute>} />
-              <Route path="settings"   element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
-              <Route path="*"          element={<NotFound />} />
-            </Routes>
+            <Outlet />
           </main>
         </div>
       </div>
@@ -166,8 +156,17 @@ export default function App() {
             <Route path="/checkout"   element={<Checkout />} />
             <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
             <Route path="/admin/login" element={<AdminLogin />} />
-            <Route path="/admin"      element={<AdminLayout />} />
-            <Route path="/admin/*"    element={<AdminLayout />} />
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index             element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+              <Route path="tenants"    element={<AdminRoute><TenantsList /></AdminRoute>} />
+              <Route path="campaigns"  element={<AdminRoute><GlobalCampaigns /></AdminRoute>} />
+              <Route path="audit-logs" element={<AdminRoute><AuditLogs /></AdminRoute>} />
+              <Route path="ai-agent"   element={<AdminRoute><AdminAiAgent /></AdminRoute>} />
+              <Route path="ai-usage"   element={<AdminRoute><AiUsagePage /></AdminRoute>} />
+              <Route path="credits"    element={<AdminRoute><CreditsPage /></AdminRoute>} />
+              <Route path="settings"   element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
+              <Route path="*"          element={<NotFound />} />
+            </Route>
             <Route path="/q/:publicId" element={<QuotePublic />} />
             <Route path="/*"          element={<TenantLayout />} />
           </Routes>
