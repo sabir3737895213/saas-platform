@@ -178,9 +178,7 @@ export default function DevisBuilderPage() {
         marginPct: Number(marginPct),
         tradeTypes: selectedTrades,
         vatRateOverride: vatOverride ? Number(vatOverride) : undefined,
-        selectedCustomTradeKeys: selectedCustomTradeKeys.length > 0
-          ? selectedCustomTradeKeys
-          : allCustomTrades.map((ct) => ct.key),
+        selectedCustomTradeKeys,
       }),
     onSuccess: async (res) => {
       const data = await res.json();
@@ -196,9 +194,10 @@ export default function DevisBuilderPage() {
 
   const canNext1 = country.length === 2 && !!language;
   const canNext3 = projectDescription.trim().length >= 20;
+  const canSelectTrades = allCustomTrades.length === 0 || selectedCustomTradeKeys.length > 0;
 
   const handleGenerateClick = useCallback(() => {
-    console.debug("[DevisBuilder] Generate clicked — valid:", canNext3, "pending:", generateMutation.isPending);
+    console.debug("[DevisBuilder] Generate clicked — valid:", canNext3, "trades:", canSelectTrades, "pending:", generateMutation.isPending);
     if (generateMutation.isPending) return;
     if (!canNext3) {
       setShowDescError(true);
@@ -206,10 +205,11 @@ export default function DevisBuilderPage() {
       descriptionRef.current?.focus();
       return;
     }
+    if (!canSelectTrades) return;
     setShowDescError(false);
     setStep(3);
     generateMutation.mutate();
-  }, [canNext3, generateMutation]);
+  }, [canNext3, canSelectTrades, generateMutation]);
 
   const stepDetails = [
     { label: "Country", value: selectedCountryProfile?.name ?? country },
