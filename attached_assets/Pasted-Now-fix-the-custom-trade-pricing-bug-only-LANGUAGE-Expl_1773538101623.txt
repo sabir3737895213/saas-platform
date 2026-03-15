@@ -1,0 +1,83 @@
+Now fix the custom trade pricing bug only.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small targeted fix only
+- Do NOT refactor the whole estimate engine
+- Do NOT redesign PDF in this pass
+- Do NOT break the new custom trade selection flow
+- Focus only on the pricing bug where custom trades use labor share instead of full unit price
+
+REAL BUG:
+Custom trades are now selected correctly and passed correctly.
+But the generated estimate still uses only the labor portion of the custom trade price instead of the full configured unit price.
+
+EXAMPLE OF THE BUG:
+If a custom trade cheap price is 50,
+the generated estimate outputs 35.
+That means the system is using 70% labor share only, not the full unit price.
+
+EXPECTED BEHAVIOR:
+If the tenant configured:
+- peinture vinil = 7 / 10 / 13
+- enduit = 5 / 7 / 10
+- ponssage les mure = 2 / 3 / 4
+- sou-couche fondo = 5 / 7 / 10
+- stuco = 50 / 70 / 100
+
+then:
+- Cheap must use exactly 7 / 5 / 2 / 5 / 50
+- Standard must use exactly 10 / 7 / 3 / 7 / 70
+- Pro must use exactly 13 / 10 / 4 / 10 / 100
+
+not reduced labor-only values.
+
+GOAL:
+Make estimate generation use the FULL configured custom trade unit price.
+
+AUDIT FIRST:
+Find exactly where the custom trade prices are transformed into labor/material rates or otherwise reduced before becoming final line item unit prices.
+
+LIKELY ISSUE TO CHECK:
+The custom trade injection may currently do something like:
+- laborRate = price * 0.7
+- materialRate = price * 0.3
+or equivalent
+and later the estimate output may be reading only laborRate.
+
+REQUIREMENTS:
+1) Trace the exact path from:
+   customTrades in /devis-settings
+   → matrix injection
+   → AI prompt
+   → returned line items
+   → final unit price in PDF / estimate
+
+2) Identify the exact cause of the 70% pricing bug
+
+3) Fix it so custom trades use the FULL configured unit price
+   The final estimate line item unit price must equal the tenant’s configured custom trade price for the selected plan.
+
+4) Preserve existing behavior for non-custom/base trades unless directly necessary
+
+5) Keep the selected custom trade flow working exactly as it is now
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact current transformation causing the bug
+3) exact smallest safe fix plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) exact final pricing behavior for custom trades
+4) confirmation that full configured unit price is now used instead of labor-only share

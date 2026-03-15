@@ -42,7 +42,7 @@ STRICT RULES:
 8) LANGUAGE: All text fields must be written in {LANGUAGE}.
 9) SAFETY: Professional, legal, ethical advice only.
 10) TITLES: Line item titles must be professional construction-standard: 3–8 words, starting with a work verb. Good examples: "Supply & Install Underfloor Heating Mat", "Apply Two-Coat Matte Finish", "Remove and Dispose Existing Screed", "Commission EV Charger & Test". Bad examples: "Underfloor heating", "Painting walls", "Electrical work".
-11) SPECIALTY TRADES: If TENANT SPECIALTY TRADES are listed below, you MUST use those exact trade keys and their rates for any relevant line items. These are the contractor's actual service catalog — they override generic base-rate entries. Only fall back to base matrix rates for work types not covered by specialty trades.
+11) SPECIALTY TRADES: If TENANT SPECIALTY TRADES are listed below, you MUST use those exact trade keys and their rates for any relevant line items. These are the contractor's actual service catalog — they override generic base-rate entries. Only fall back to base matrix rates for work types not covered by specialty trades. Matrix entries with _source="custom" have a single "unitRate" — generate ONE combined line item per custom trade using that unitRate as the unitPrice. Do NOT split custom trade entries into separate labor and materials items.
 
 COUNTRY PRICE PROFILE:
 {COUNTRY_PRICE_PROFILE_JSON}
@@ -242,10 +242,8 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
         (adjustedMatrix as any)[ct.key] = {
           label: ct.label,
           unit: ct.unit,
-          laborRate: +(rate * 0.7).toFixed(2),
-          materialRate: +(rate * 0.3).toFixed(2),
+          unitRate: rate,   // full configured price — no labor/material split
           totalRate: rate,
-          laborShare: 0.7,
           group: ct.group,
           _source: "custom",
         };
@@ -375,6 +373,11 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
           if (price > 0) companyPriceLookup[tradeKey] = price;
         }
       }
+    }
+    // Also enforce custom trade prices — full configured rate, not labor-only
+    for (const ct of customTrades) {
+      const rate = ct[resolvedPlan] ?? ct.standard ?? 0;
+      if (rate > 0) companyPriceLookup[ct.key] = rate;
     }
 
     const items: DevisItem[] = (parsed.items ?? []).map((item: any) => {
