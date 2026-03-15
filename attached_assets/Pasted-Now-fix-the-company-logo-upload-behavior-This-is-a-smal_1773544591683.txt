@@ -1,0 +1,82 @@
+Now fix the company logo upload behavior.
+This is a small but important UX/file-quality fix.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Small targeted fix only
+- Do NOT refactor unrelated company profile logic
+- Do NOT break the current upload/remove flow
+- Do NOT change PDF pricing or estimate logic
+- Focus only on logo file quality and upload behavior
+
+REAL PROBLEM:
+Company logos must not be destructively compressed.
+If the upload flow compresses or aggressively transforms the image, the logo loses quality, transparency, and branding fidelity.
+That creates a bad experience for all users.
+
+GOAL:
+Make company logo upload preserve the original logo file quality.
+
+REQUIREMENTS:
+
+1) AUDIT THE CURRENT LOGO UPLOAD FLOW
+Check whether the current logo upload path does any:
+- compression
+- resizing
+- format conversion
+- quality reduction
+- canvas/sharp recompression
+- image optimization that changes the original file
+
+2) PRESERVE ORIGINAL FILE
+For company logos:
+- store the uploaded file as-is
+- no destructive compression
+- no forced resizing
+- no forced format conversion
+- keep transparency if present
+
+3) ACCEPT SUITABLE FORMATS
+Allow at least:
+- PNG
+- JPG / JPEG
+- WebP
+If SVG support is safe in the current PDF flow, mention it, but do not force a large refactor.
+
+4) FRONTEND PREVIEW
+Make sure preview uses:
+- object-fit: contain
+- no cropping
+- no distortion
+
+5) PDF RENDERING
+Keep the current fit-based rendering in the PDF header,
+but do not degrade the original uploaded file.
+
+6) UPDATE THE HELPER TEXT
+Improve the company logo helper text so it clearly says:
+- original logo is preserved
+- recommended format is transparent PNG
+- recommended layout is landscape
+- max size remains reasonable
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) whether any compression/transformation currently happens
+3) exact smallest safe fix
+
+AFTER:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) confirmation that company logos are no longer destructively compressed
+4) what file formats are now supported
+5) what the user now sees in Company Profile

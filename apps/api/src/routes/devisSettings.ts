@@ -19,12 +19,17 @@ const logoStorage = multer.diskStorage({
     cb(null, `${crypto.randomBytes(12).toString("hex")}${ext}`);
   },
 });
+const ALLOWED_LOGO_TYPES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp"]);
+
 const logoUpload = multer({
   storage: logoStorage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) cb(null, true);
-    else cb(new Error("Only image files are allowed"));
+    if (ALLOWED_LOGO_TYPES.has(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Logo must be a PNG, JPG, or WebP image (SVG is not supported in PDF rendering)."));
+    }
   },
 });
 
@@ -235,43 +240,51 @@ router.put("/company-profile", async (req: AuthRequest, res: Response) => {
 });
 
 // POST /company-logo — upload a new logo (multipart/form-data, field: "logo")
-router.post("/company-logo", logoUpload.single("logo"), async (req: AuthRequest, res: Response) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: "No image file uploaded. Use field name 'logo'." });
-    const tenantId = req.tenant!.id;
-    const logoUrl = `/api/uploads/logos/${req.file.filename}`;
-    const existing = await storage.getDevisSettings(tenantId);
-    // Delete old logo file if it exists and is different
-    if (existing?.companyLogoUrl) {
-      try {
-        const oldRel = existing.companyLogoUrl.replace(/^\/api\/uploads\//, "");
-        const oldPath = path.join(process.cwd(), "uploads", oldRel);
-        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
-      } catch { /* ignore cleanup errors */ }
+// Uses callback-style multer invocation so fileFilter rejections return JSON errors (not HTML 500)
+router.post("/company-logo", (req: AuthRequest, res: Response) => {
+  logoUpload.single("logo")(req as any, res, async (err: any) => {
+    if (err) {
+      // multer fileFilter or size limit error — return as clean JSON 400
+      return res.status(400).json({ error: err.message ?? "File upload error" });
     }
-    await storage.upsertDevisSettings({
-      tenantId,
-      country:               existing?.country               ?? "FR",
-      currency:              existing?.currency              ?? "EUR",
-      locale:                existing?.locale                ?? "fr-FR",
-      vatRateDefault:        existing?.vatRateDefault        ?? 20,
-      defaultMarginPct:      existing?.defaultMarginPct      ?? 10,
-      laborIndexOverride:    existing?.laborIndexOverride    ?? null,
-      materialIndexOverride: existing?.materialIndexOverride ?? null,
-      region:                existing?.region                ?? null,
-      city:                  existing?.city                  ?? null,
-      paymentTermsText:      existing?.paymentTermsText      ?? null,
-      companyName:           existing?.companyName           ?? null,
-      companyAddress:        existing?.companyAddress        ?? null,
-      companyPhone:          existing?.companyPhone          ?? null,
-      companyEmail:          existing?.companyEmail          ?? null,
-      companyTaxId:          existing?.companyTaxId          ?? null,
-      companyLogoUrl:        logoUrl,
-    } as any);
-    res.json({ companyLogoUrl: logoUrl });
-  } catch (e: any) {
-    res.status(500).json({ error: e.message });
-  }
+    try {
+      if (!req.file) return res.status(400).json({ error: "No image file uploaded. Use form field name 'logo'." });
+      const tenantId = req.tenant!.id;
+      // File is stored byte-for-byte by multer.diskStorage — no compression, no resize, no conversion
+      const logoUrl = `/api/uploads/logos/${req.file.filename}`;
+      const existing = await storage.getDevisSettings(tenantId);
+      // Delete old logo file from disk if replacing
+      if (existing?.companyLogoUrl) {
+        try {
+          const oldRel = existing.companyLogoUrl.replace(/^\/api\/uploads\//, "");
+          const oldPath = path.join(process.cwd(), "uploads", oldRel);
+          if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+        } catch { /* ignore cleanup errors */ }
+      }
+      await storage.upsertDevisSettings({
+        tenantId,
+        country:               existing?.country               ?? "FR",
+        currency:              existing?.currency              ?? "EUR",
+        locale:                existing?.locale                ?? "fr-FR",
+        vatRateDefault:        existing?.vatRateDefault        ?? 20,
+        defaultMarginPct:      existing?.defaultMarginPct      ?? 10,
+        laborIndexOverride:    existing?.laborIndexOverride    ?? null,
+        materialIndexOverride: existing?.materialIndexOverride ?? null,
+        region:                existing?.region                ?? null,
+        city:                  existing?.city                  ?? null,
+        paymentTermsText:      existing?.paymentTermsText      ?? null,
+        companyName:           existing?.companyName           ?? null,
+        companyAddress:        existing?.companyAddress        ?? null,
+        companyPhone:          existing?.companyPhone          ?? null,
+        companyEmail:          existing?.companyEmail          ?? null,
+        companyTaxId:          existing?.companyTaxId          ?? null,
+        companyLogoUrl:        logoUrl,
+      } as any);
+      res.json({ companyLogoUrl: logoUrl });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
 });
 
 // DELETE /company-logo — remove the logo

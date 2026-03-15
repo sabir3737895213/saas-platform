@@ -130,7 +130,7 @@ export default function CompanyProfile() {
             <Image className="w-4 h-4 text-primary" /> Company Logo
           </CardTitle>
           <CardDescription className="text-xs">
-            Upload your logo to display it in the header of every generated PDF. PNG or JPG, max 5 MB.
+            Upload your logo (PNG, JPG, or WebP — max 5 MB). Your original file is stored without any compression or quality loss.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -160,7 +160,7 @@ export default function CompanyProfile() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp"
                   className="hidden"
                   onChange={handleFileChange}
                   data-testid="input-logo-file"
@@ -198,8 +198,10 @@ export default function CompanyProfile() {
                     Remove Logo
                   </Button>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  Recommended: transparent PNG, landscape, ≤ 400×150 px.
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Accepted: PNG, JPG, WebP — max 5 MB.<br />
+                  Your file is stored as-is — no compression, no quality loss.<br />
+                  Best results: transparent PNG, landscape orientation.
                 </p>
               </div>
             </div>
