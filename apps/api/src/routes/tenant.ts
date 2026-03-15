@@ -8,7 +8,7 @@ import crypto from "crypto";
 import { storage } from "@whatsdash/database";
 import { insertCustomerSchema, insertProductSchema, insertOrderSchema, insertCampaignSchema } from "@shared/schema";
 
-import { handleIncomingMessage, callOpenRouterForTenant } from "../services/aiGateway.js";
+import { handleIncomingMessage, callOpenRouterForTenant, buildTenantSystemPrompt } from "../services/aiGateway.js";
 import { getRemainingTokens } from "../services/limits.js";
 import { PLAN_LIMITS } from "../config/limits.js";
 import { createStripeClient, isStripeConfigured } from "../lib/stripe-client.js";
@@ -540,10 +540,11 @@ router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
       });
     }
 
-    const [ctx, adminSettings, mediaGallery] = await Promise.all([
+    const [ctx, adminSettings, mediaGallery, devisSettings] = await Promise.all([
       storage.getTenantContext(tenant.id),
       storage.getAdminSettings(),
       storage.getMediaItems(tenant.id),
+      storage.getDevisSettings(tenant.id),
     ]);
     if (!ctx.isConfigured) {
       return res.status(422).json({ error: "Agent not configured. Please fill in and save your business profile first." });
@@ -552,37 +553,14 @@ router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
     const { profile, products } = ctx;
     const globalPrompt = adminSettings?.tenantAiGlobalPrompt?.trim() ?? "";
 
-    const imageItems = mediaGallery.filter((m) => m.mimeType.startsWith("image/"));
-
-    const systemPrompt = [
-      globalPrompt ? `${globalPrompt}\n` : "",
-      `You are an AI assistant for ${profile!.profession}.`,
-      `Description: ${profile!.description}`,
-      profile!.offers     ? `Offers: ${profile!.offers}`         : "",
-      profile!.faq        ? `FAQ: ${profile!.faq}`               : "",
-      profile!.guidelines ? `Guidelines: ${profile!.guidelines}` : "",
-      products.length
-        ? `Products: ${products.map((p: any) => `${p.name} ($${p.price})`).join(", ")}`
-        : "",
-      imageItems.length
-        ? [
-            `Service Gallery (${imageItems.length} image${imageItems.length > 1 ? "s" : ""}):`,
-            ...imageItems.map((m) => {
-              const label = m.title || m.alt || m.originalName;
-              return m.description ? `- ${label}: ${m.description}` : `- ${label}`;
-            }),
-          ].join("\n")
-        : "",
-      "",
-      "RULES:",
-      "- Reply in short, conversational WhatsApp-style messages.",
-      '- NEVER invent information. If you don\'t know, say: "I will transfer you to a human."',
-      langRule(profile!.responseLanguage),
-      "- If taking an order, explicitly ask for the shipping address.",
-    ]
-      .filter(Boolean)
-      .join("\n")
-      .trim();
+    const systemPrompt = buildTenantSystemPrompt({
+      profile: profile!,
+      products,
+      mediaItems: mediaGallery,
+      devisSettings,
+      globalPrompt,
+      langRule,
+    });
 
     const { replyText, model, usage, remainingTokens } = await callOpenRouterForTenant({
       tenant,

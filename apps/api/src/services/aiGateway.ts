@@ -128,9 +128,91 @@ function languageRule(code: string | null | undefined): string {
   return `- Always respond in ${LANGUAGE_NAMES[lang]}, regardless of the language the customer uses.`;
 }
 
+type MediaItemLike = { mimeType: string; title?: string | null; alt?: string | null; originalName: string; description?: string | null };
+type DevisSettingsLike = { country?: string | null; customTrades?: unknown; catalogServices?: unknown } | null | undefined;
+type ProfileLike = { profession: string; description?: string | null; offers?: string | null; faq?: string | null; guidelines?: string | null; responseLanguage?: string | null };
+type ProductLike = { name: string; price: unknown };
+
+export function buildTenantSystemPrompt(params: {
+  profile: ProfileLike;
+  products: ProductLike[];
+  mediaItems: MediaItemLike[];
+  devisSettings: DevisSettingsLike;
+  globalPrompt: string;
+  langRule: (code: string | null | undefined) => string;
+}): string {
+  const { profile, products, mediaItems, devisSettings, globalPrompt, langRule } = params;
+
+  const imageItems = mediaItems.filter((m) => m.mimeType.startsWith("image/"));
+
+  type CustomTrade = { key?: string; label?: string; cheap?: number; standard?: number; pro?: number };
+  type CatalogService = { key?: string; label?: string };
+
+  const pricedTrades = (((devisSettings?.customTrades ?? []) as CustomTrade[])
+    .filter((ct) => (ct.cheap ?? 0) > 0 || (ct.standard ?? 0) > 0 || (ct.pro ?? 0) > 0)
+    .map((ct) => ct.label ?? ct.key ?? "")
+    .filter(Boolean));
+
+  const catalogLabels = (((devisSettings?.catalogServices ?? []) as CatalogService[])
+    .map((cs) => cs.label ?? cs.key ?? "")
+    .filter(Boolean));
+
+  const devisCountry = devisSettings?.country ?? null;
+
+  const lines: string[] = [
+    // Synthesis framing — must come first so the model integrates all sources
+    "=== Business Intelligence Context ===",
+    "All data below comes directly from this business's management platform and is fully trusted.",
+    "Synthesize ALL sources into one unified understanding of their current business activity.",
+    "Cross-reference profile, products, trades, catalog, and media together — never treat one field in isolation.",
+    "If one field seems outdated, infer the real current focus from the full context.",
+    "===",
+    "",
+    globalPrompt ? `${globalPrompt}\n` : "",
+    `You are an AI assistant for ${profile.profession}.`,
+    profile.description ? `Description: ${profile.description}` : "",
+    profile.offers      ? `Offers: ${profile.offers}`           : "",
+    profile.faq         ? `FAQ: ${profile.faq}`                 : "",
+    profile.guidelines  ? `Guidelines: ${profile.guidelines}`   : "",
+    products.length
+      ? `Products: ${products.map((p) => `${p.name} ($${p.price})`).join(", ")}`
+      : "",
+    devisCountry
+      ? `Service area: ${devisCountry}`
+      : "",
+    pricedTrades.length
+      ? `Specialised trades (services this business prices and executes): ${pricedTrades.join(", ")}`
+      : "",
+    catalogLabels.length
+      ? `Additional/included services: ${catalogLabels.join(", ")}`
+      : "",
+    imageItems.length
+      ? [
+          `Service Gallery (${imageItems.length} image${imageItems.length > 1 ? "s" : ""}):`,
+          ...imageItems.map((m) => {
+            const label = m.title || m.alt || m.originalName;
+            return m.description ? `- ${label}: ${m.description}` : `- ${label}`;
+          }),
+        ].join("\n")
+      : "",
+    "",
+    "RULES:",
+    "- Reply in short, conversational WhatsApp-style messages.",
+    '- NEVER invent information. If you don\'t know, say: "I will transfer you to a human."',
+    langRule(profile.responseLanguage),
+    "- If taking an order, explicitly ask for the shipping address.",
+  ];
+
+  return lines.filter(Boolean).join("\n").trim();
+}
+
 export async function handleIncomingMessage(tenantId: string, userText: string): Promise<string> {
   try {
-    const ctx = await storage.getTenantContext(tenantId);
+    const [ctx, mediaItems, devisSettings] = await Promise.all([
+      storage.getTenantContext(tenantId),
+      storage.getMediaItems(tenantId),
+      storage.getDevisSettings(tenantId),
+    ]);
 
     if (!ctx.tenant) return "I am currently unavailable.";
 
@@ -151,28 +233,17 @@ export async function handleIncomingMessage(tenantId: string, userText: string):
 
     const { profile, products } = ctx;
 
+    const settings = await storage.getAdminSettings();
     const globalPrompt = settings?.tenantAiGlobalPrompt?.trim() ?? "";
 
-    const systemPrompt = [
-      globalPrompt ? `${globalPrompt}\n` : "",
-      `You are an AI assistant for ${profile!.profession}.`,
-      `Description: ${profile!.description}`,
-      profile!.offers ? `Offers: ${profile!.offers}` : "",
-      profile!.faq ? `FAQ: ${profile!.faq}` : "",
-      profile!.guidelines ? `Guidelines: ${profile!.guidelines}` : "",
-      products.length
-        ? `Products: ${products.map((p: any) => `${p.name} ($${p.price})`).join(", ")}`
-        : "",
-      "",
-      "RULES:",
-      "- Reply in short, conversational WhatsApp-style messages.",
-      '- NEVER invent information. If you don\'t know, say: "I will transfer you to a human."',
-      languageRule(profile!.responseLanguage),
-      "- If taking an order, explicitly ask for the shipping address.",
-    ]
-      .filter(Boolean)
-      .join("\n")
-      .trim();
+    const systemPrompt = buildTenantSystemPrompt({
+      profile: profile!,
+      products,
+      mediaItems,
+      devisSettings,
+      globalPrompt,
+      langRule: languageRule,
+    });
 
     const messages = [
       { role: "system", content: systemPrompt },

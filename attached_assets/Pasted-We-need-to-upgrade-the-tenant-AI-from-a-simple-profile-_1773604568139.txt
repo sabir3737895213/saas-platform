@@ -1,0 +1,82 @@
+We need to upgrade the tenant AI from a simple profile-based assistant into a real business-aware agent.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Do NOT remove any existing tenant data source from AI context
+- Do NOT weaken media integration
+- Do NOT make the AI distrust user data
+- Improve how the AI interprets and combines all tenant data across the SaaS
+
+REAL PRODUCT VISION:
+All tenant data inside the SaaS is trusted input from the tenant.
+
+That includes:
+- business profile
+- profession
+- description
+- offers
+- FAQ
+- products
+- devis config
+- priced trades
+- catalog services
+- media gallery
+- other business configuration inside the SaaS
+
+The AI should not treat one source in isolation.
+Instead, it should build a unified understanding of the tenant’s real business activity from all available data.
+
+GOAL:
+Make tenant AI behave like a real business-aware assistant that:
+- sees all tenant data
+- understands what the tenant actually does
+- adapts to how the tenant evolves over time
+- uses all relevant SaaS data to help more effectively
+
+IMPORTANT:
+This is NOT about distrusting media.
+Media is trusted.
+But media should be interpreted together with the rest of the tenant’s data.
+
+DESIRED BEHAVIOR:
+1) AI should combine all tenant data sources into one business understanding
+2) If one field is outdated but the rest of the SaaS data clearly indicates a newer business focus, the AI should follow the broader business context
+3) Media, products, devis config, trades, and profile should all contribute to the AI’s understanding
+4) The AI should respond based on the tenant’s current overall business reality, not just one isolated field
+5) This must apply to:
+   - production tenant AI
+   - ai/agent-test
+
+TASK:
+1) Audit where tenant AI context is assembled in both:
+   - production tenant AI
+   - ai/agent-test
+2) Identify all current tenant data sources already injected
+3) Improve the system prompt / context synthesis so the AI explicitly understands that:
+   - all tenant data is trusted
+   - it should synthesize a unified business understanding
+   - it should infer the tenant’s real current activity from the full SaaS context
+4) Keep the implementation small and safe
+5) Make sure the same business-aware logic applies to both production and agent-test
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact current context assembly points
+3) which tenant data sources are already included
+4) exact smallest safe implementation plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how the AI now combines tenant data into one business understanding
+3) how this applies to both production and agent-test
+4) confirmation that media, products, profile, and devis data are all still available to AI
+5) why this makes the tenant AI more real and useful
