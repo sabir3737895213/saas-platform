@@ -29,7 +29,6 @@ import Orders from "@/pages/tenant/orders";
 import FlowBuilder from "@/pages/tenant/flow-builder";
 import Integrations from "@/pages/tenant/integrations";
 import Media from "@/pages/tenant/media";
-import Apps from "@/pages/tenant/apps";
 import Billing from "@/pages/tenant/billing";
 import Settings from "@/pages/tenant/settings";
 import AdminLogin from "@/pages/admin/login";
@@ -100,7 +99,6 @@ function TenantLayout() {
               <Route path="/whatsapp"     element={<ProtectedRoute><WhatsAppConnect /></ProtectedRoute>} />
               <Route path="/integrations" element={<ProtectedRoute><Integrations /></ProtectedRoute>} />
               <Route path="/media"        element={<ProtectedRoute><Media /></ProtectedRoute>} />
-              <Route path="/apps"         element={<ProtectedRoute><Apps /></ProtectedRoute>} />
               <Route path="/billing"      element={<ProtectedRoute><Billing /></ProtectedRoute>} />
               <Route path="/settings"     element={<ProtectedRoute><Settings /></ProtectedRoute>} />
               <Route path="/email"        element={<ProtectedRoute><EmailMarketing /></ProtectedRoute>} />
