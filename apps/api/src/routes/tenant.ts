@@ -269,6 +269,38 @@ router.patch("/media/:id", async (req: AuthRequest, res: Response) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+// ── Integrations ──────────────────────────────────────────────────────────────
+const INTEGRATION_MONTHLY_EUR = 7;
+
+const KNOWN_INTEGRATIONS = [
+  { name: "Shopify",       label: "Shopify",       available: false },
+  { name: "Stripe",        label: "Stripe",        available: false },
+  { name: "Slack",         label: "Slack",         available: false },
+  { name: "HubSpot",       label: "HubSpot",       available: false },
+  { name: "Google Sheets", label: "Google Sheets", available: false },
+  { name: "Zapier",        label: "Zapier",        available: false },
+] as const;
+
+router.get("/integrations/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const rows = await storage.getTenantIntegrations(req.tenant!.id);
+    const rowMap = new Map(rows.map((r) => [r.integrationName, r]));
+    const integrations = KNOWN_INTEGRATIONS.map((k) => {
+      const row = rowMap.get(k.name);
+      return {
+        name:        k.name,
+        label:       k.label,
+        available:   k.available,
+        connected:   row?.connected ?? false,
+        connectedAt: row?.connectedAt ?? null,
+      };
+    });
+    const activeCount = integrations.filter((i) => i.connected).length;
+    const monthlyEur  = activeCount * INTEGRATION_MONTHLY_EUR;
+    res.json({ integrations, activeCount, monthlyEur });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 // ── Customers ──────────────────────────────────────────────────────────────────
 router.get("/customers", async (req: AuthRequest, res: Response) => {
   try { res.json(await storage.getCustomers(req.tenant!.id)); }

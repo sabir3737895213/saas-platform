@@ -10,8 +10,9 @@ import {
   passwordResetCodes,
   providerSecrets,
   mediaItems,
+  tenantIntegrations,
 } from "@shared/schema";
-import type { ProviderSecret } from "@shared/schema";
+import type { ProviderSecret, TenantIntegration } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
   Tenant, InsertTenant,
@@ -175,6 +176,9 @@ export interface IStorage {
   createMediaItem(data: InsertMediaItem): Promise<MediaItem>;
   updateMediaItem(id: string, data: Partial<Pick<MediaItem, "title" | "description" | "alt">>): Promise<MediaItem>;
   deleteMediaItem(id: string): Promise<void>;
+
+  getTenantIntegrations(tenantId: string): Promise<TenantIntegration[]>;
+  setTenantIntegrationStatus(tenantId: string, integrationName: string, connected: boolean): Promise<TenantIntegration>;
 
   // ── Password Reset ─────────────────────────────────────────────────────────
   createPasswordResetCode(tenantId: string, codeHash: string, expiresAt: Date): Promise<void>;
@@ -906,6 +910,36 @@ export class DrizzleStorage implements IStorage {
       .where(eq(mediaItems.id, id))
       .returning();
     return rows[0] as MediaItem;
+  }
+
+  async getTenantIntegrations(tenantId: string): Promise<TenantIntegration[]> {
+    return db
+      .select()
+      .from(tenantIntegrations)
+      .where(eq(tenantIntegrations.tenantId, tenantId));
+  }
+
+  async setTenantIntegrationStatus(tenantId: string, integrationName: string, connected: boolean): Promise<TenantIntegration> {
+    const now = new Date();
+    const rows = await db
+      .insert(tenantIntegrations)
+      .values({
+        tenantId,
+        integrationName,
+        connected,
+        connectedAt: connected ? now : null,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [tenantIntegrations.tenantId, tenantIntegrations.integrationName],
+        set: {
+          connected,
+          connectedAt: connected ? now : null,
+          updatedAt: now,
+        },
+      })
+      .returning();
+    return rows[0];
   }
 
   async deleteMediaItem(id: string): Promise<void> {

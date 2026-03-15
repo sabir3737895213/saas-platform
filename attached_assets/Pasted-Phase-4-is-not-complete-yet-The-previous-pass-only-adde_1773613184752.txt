@@ -1,0 +1,73 @@
+Phase 4 is not complete yet.
+
+The previous pass only added frontend display placeholders:
+- Integration Billing card
+- €7/month note
+- static connected: false config
+
+That is not a real billing model.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Continue Phase 4 properly
+- Do NOT touch token logic
+- Do NOT start admin analytics yet
+- Do NOT bill placeholder integrations
+- Build a real active-integration billing state, not just frontend static config
+
+REAL REQUIREMENT:
+Integration billing must be based on real tenant-specific active connections.
+
+A static frontend file with connected: false is not enough.
+
+GOAL:
+Finish Phase 4 properly by creating a real source of truth for tenant integration connection state and using that for monthly billing.
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT REAL CONNECTION STATE
+Check whether any existing backend state already tracks integration connections.
+If yes, reuse it.
+If not, implement the smallest safe persisted model.
+
+2) CREATE REAL TENANT-SPECIFIC ACTIVE STATE
+There must be a real source of truth for:
+- which integrations are active for this tenant
+- which are inactive
+- which are still placeholder / coming soon
+
+3) BILL ONLY REAL ACTIVE INTEGRATIONS
+Monthly cost = active connected integrations × 7 EUR
+Do not count placeholders.
+Do not count integrations that are not actually connected.
+
+4) TENANT UI MUST READ REAL STATE
+Billing page and Integrations page must use the real tenant-specific active integration state, not a static frontend boolean config.
+
+5) KEEP THE IMPLEMENTATION SMALL AND SAFE
+Do not build full OAuth if it does not exist yet.
+But do make the billing model real and persisted.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) whether any real integration connection state already exists
+3) exact smallest safe persisted model
+4) how placeholders will remain non-billable
+5) exact Phase 4 completion plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what the real integration source of truth is now
+3) how active vs placeholder is now determined
+4) how the 7 EUR/month billing is now calculated from real state
+5) confirmation that billing page and integrations page now use real tenant state
+6) confirmation that token logic remained untouched

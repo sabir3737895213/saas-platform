@@ -353,3 +353,17 @@ export const mediaItems = pgTable("media_items", {
 export const insertMediaItemSchema = createInsertSchema(mediaItems).omit({ createdAt: true });
 export type MediaItem    = typeof mediaItems.$inferSelect;
 export type InsertMediaItem = z.infer<typeof insertMediaItemSchema>;
+
+// ── Tenant Integrations ───────────────────────────────────────────────────────
+export const tenantIntegrations = pgTable("tenant_integrations", {
+  id:              varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId:        varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  integrationName: text("integration_name").notNull(),
+  connected:       boolean("connected").notNull().default(false),
+  connectedAt:     timestamp("connected_at"),
+  updatedAt:       timestamp("updated_at").default(sql`now()`),
+}, (t) => [
+  unique("tenant_integration_unique").on(t.tenantId, t.integrationName),
+]);
+
+export type TenantIntegration = typeof tenantIntegrations.$inferSelect;
