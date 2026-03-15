@@ -1,0 +1,63 @@
+Now do one final micro-polish pass on the PDF only.
+Do NOT touch pricing logic.
+
+LANGUAGE:
+- Explain in English
+- Keep it short and practical
+
+STRICT RULES:
+- Very small targeted cleanup only
+- Do NOT change estimate calculation
+- Do NOT change custom trade pricing
+- Do NOT change table structure unless required for these fixes
+- Focus only on the final PDF data/render polish issues
+
+CURRENT STATE:
+The estimate pricing is now correct and the PDF is much better.
+But there are still a few small rendering/data-label issues to clean up.
+
+FIX THESE EXACT ISSUES:
+
+1) ESTIMATOR NOTES PLAN LABEL
+The Estimator Notes text still says "standard" even when the selected plan is Pro.
+It must reflect the actual selected plan:
+- Cheap / Budget-friendly
+- Standard / Mid-range
+- Pro / Premium
+Use the correct wording consistently.
+
+2) COMPANY HEADER DUPLICATION
+The company address line appears duplicated in the PDF header.
+Fix the mapping/rendering so each company field appears once only.
+
+3) CITY DISPLAY / NORMALIZATION
+The city output currently looks wrong/unclean (example: "loussane").
+Audit where city comes from in the PDF context and make sure the displayed city is correct and clean.
+Do not invent a different city; just render the stored value properly and avoid accidental duplication/corruption.
+
+4) LANGUAGE LABEL
+The PDF currently shows "Language: CH", which is a country code, not a language label.
+Fix this so the PDF shows the correct language value/label from the actual estimate context.
+
+IMPORTANT:
+- Do NOT change totals
+- Do NOT change line item prices
+- Do NOT change selected trades logic
+- This is final PDF polish only
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact cause of each of the 4 issues
+3) exact smallest safe fix plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) confirmation that pricing/totals logic was untouched
+4) confirmation of the 4 final PDF fixes

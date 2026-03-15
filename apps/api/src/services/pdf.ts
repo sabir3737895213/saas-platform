@@ -182,7 +182,7 @@ export function drawPdfHeader(
   doc.fontSize(8).font("Helvetica").fillColor("#475569");
   if (company.companyAddress) {
     doc.text(company.companyAddress, L_MARGIN, leftY, { width: halfW, lineBreak: true });
-    leftY += doc.heightOfString(company.companyAddress, { width: halfW }) + 2;
+    leftY += doc.heightOfString(company.companyAddress, { width: halfW, lineBreak: true }) + 2;
   }
   if (company.companyPhone) {
     doc.text(company.companyPhone, L_MARGIN, leftY, { width: halfW });

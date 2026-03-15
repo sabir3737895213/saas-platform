@@ -586,12 +586,19 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
 
     const refStr = d.estimateNumber ?? d.id.slice(0, 8).toUpperCase();
     const dateStr = new Date(d.createdAt).toLocaleDateString("fr-FR");
+
+    // Normalize city: title-case the stored raw value (e.g. "loussane" → "Loussane")
+    const normalizeCity = (c: string | null): string | null => {
+      if (!c || c.trim() === "" || c.toLowerCase() === "not specified") return null;
+      return c.trim().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+    };
+
     drawPdfHeader(doc, company, {
       refLabel: "Réf",
       refValue: refStr,
       date: dateStr,
       country: `${countryProfile.name} (${d.countryCode})`,
-      city: d.city ?? null,
+      city: normalizeCity(d.city),
       status: d.status,
     }, "DEVIS / ESTIMATE");
 
@@ -615,7 +622,12 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       `VAT: ${d.vatRate}%`,
       d.marginPct ? `Margin: ${d.marginPct}%` : null,
     ].filter(Boolean).join("   ·   ");
-    const infoRight = `Language: ${d.language}   ·   Ref: ${refStr}`;
+    const LANG_LABELS: Record<string, string> = {
+      FR: "French", DE: "German", IT: "Italian", NL: "Dutch",
+      ES: "Spanish", PT: "Portuguese", AR: "Arabic", PL: "Polish", EN: "English",
+    };
+    const langLabel = LANG_LABELS[(d.language ?? "").toUpperCase()] ?? d.language ?? "—";
+    const infoRight = `Language: ${langLabel}   ·   Ref: ${refStr}`;
     doc.fontSize(7.5).font("Helvetica").fillColor("#475569")
       .text(infoLeft, L_MARGIN + 6, infoBandY + 7, { width: halfInfo - 6, lineBreak: false });
     doc.fontSize(7.5).font("Helvetica").fillColor("#475569")
@@ -624,9 +636,14 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
 
     // ── Pricing notes (if present) ────────────────────────────────────────────
     if (d.pricingNotes) {
+      const PLAN_LABEL_MAP: Record<string, string> = { cheap: "Budget-Friendly", standard: "Mid-Range", pro: "Premium" };
+      const estimatePlan = (d.userRequest as any)?.plan ?? "";
+      const planLabel = PLAN_LABEL_MAP[estimatePlan] ?? "";
+      const notesHeading = planLabel ? `Estimator Notes — ${planLabel} Pricing` : "Estimator Notes";
+
       doc.rect(L_MARGIN, doc.y, CONTENT_W, 1).fill("#e2e8f0");
       doc.y += 6;
-      doc.fontSize(8).font("Helvetica-Bold").fillColor("#334155").text("Estimator Notes", L_MARGIN, doc.y);
+      doc.fontSize(8).font("Helvetica-Bold").fillColor("#334155").text(notesHeading, L_MARGIN, doc.y);
       doc.y += 11;
       doc.fontSize(8).font("Helvetica").fillColor("#475569")
         .text(d.pricingNotes, L_MARGIN + 8, doc.y, { width: CONTENT_W - 8, lineBreak: true });
