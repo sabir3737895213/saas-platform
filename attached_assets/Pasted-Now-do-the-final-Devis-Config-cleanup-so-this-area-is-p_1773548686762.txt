@@ -1,0 +1,92 @@
+Now do the final Devis Config cleanup so this area is professional and no temporary hack remains.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Final cleanup for this area only
+- Do NOT break existing estimate generation
+- Do NOT break custom trade pricing
+- Do NOT break builder custom trade selection
+- Do NOT break saved tenant data
+- Remove the temporary hack where Add Service creates customTrades with 0 prices
+
+CURRENT PROBLEM:
+Right now, "Add Service" in Trade Catalog creates a customTrade with:
+- cheap = 0
+- standard = 0
+- pro = 0
+
+This is safe temporarily, but it is not a final professional data model.
+It mixes 2 different concepts:
+
+1) catalog service = the company offers this service
+2) priced custom trade = this service has estimate pricing
+
+These must be separated cleanly.
+
+GOAL:
+Make the data model and UI final:
+
+- Trade Catalog = services offered by the company
+- Custom Trades = priced work items only
+
+REQUIREMENTS:
+
+1) SEPARATE THE DATA CONCEPTS
+Introduce a clean structure for catalog-only custom services/trades
+so they are no longer stored inside customTrades with zero prices.
+
+2) TRADE CATALOG
+In Trade Catalog:
+- keep parent/base trade toggles
+- keep custom catalog services visible there
+- allow Add Service there
+- Add Service should create/select a catalog service only
+- no prices in that flow
+
+3) CUSTOM TRADES
+In Custom Trades:
+- show only priced custom trades
+- keep Cheap / Standard / Pro pricing there
+- keep unlimited add behavior
+- do not mix catalog-only services into this section unless the user explicitly turns them into priced trades
+
+4) SAFE DATA MIGRATION / COMPATIBILITY
+There may already be temporary customTrades stored with all-zero prices from the previous implementation.
+Handle this safely.
+
+You must:
+- detect existing zero-price placeholder customTrades
+- migrate or reinterpret them safely as catalog-only services
+- avoid data loss
+- avoid breaking existing tenants
+
+5) BUILDER / ESTIMATE SAFETY
+Builder and estimate generation must continue to use only priced custom trades.
+Catalog-only services must not be treated as priced estimate items.
+
+6) SMALL SAFE IMPLEMENTATION
+Do the smallest safe backend + frontend change needed.
+No broad refactor.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact current data model and where the temporary hack exists
+3) exact final target data model
+4) exact smallest safe implementation plan
+5) how existing zero-price entries will be handled safely
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) what the final separation now is between Trade Catalog and Custom Trades
+4) how existing zero-price placeholder entries were handled
+5) confirmation that estimate generation still uses only priced custom trades

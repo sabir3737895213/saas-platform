@@ -66,10 +66,15 @@ interface CustomTrade {
   cheap: number; standard: number; pro: number;
 }
 
+interface CatalogService {
+  key: string; label: string; unit: string; group: string;
+}
+
 interface CompanyPricing {
-  enabledTrades: string[];
-  priceBook: Record<string, PriceBookEntry>;
-  customTrades: CustomTrade[];
+  enabledTrades:   string[];
+  priceBook:       Record<string, PriceBookEntry>;
+  customTrades:    CustomTrade[];    // priced only
+  catalogServices: CatalogService[]; // unpriced only
 }
 
 const EMPTY_NEW_TRADE   = { label: "", unit: "m2", group: "interior", cheap: "", standard: "", pro: "" };
@@ -149,17 +154,19 @@ export default function DevisSettingsPage() {
     staleTime: 0,
   });
 
-  const [enabledTrades, setEnabledTrades] = useState<string[]>([]);
-  const [priceBook, setPriceBook]         = useState<Record<string, PriceBookEntry>>({});
-  const [customTrades, setCustomTrades]   = useState<CustomTrade[]>([]);
-  const [newTrade, setNewTrade]           = useState<typeof EMPTY_NEW_TRADE>(EMPTY_NEW_TRADE);
-  const [newService, setNewService]       = useState<typeof EMPTY_NEW_SERVICE>(EMPTY_NEW_SERVICE);
+  const [enabledTrades,   setEnabledTrades]   = useState<string[]>([]);
+  const [priceBook,       setPriceBook]       = useState<Record<string, PriceBookEntry>>({});
+  const [customTrades,    setCustomTrades]    = useState<CustomTrade[]>([]);     // priced only
+  const [catalogServices, setCatalogServices] = useState<CatalogService[]>([]);  // unpriced only
+  const [newTrade,        setNewTrade]        = useState<typeof EMPTY_NEW_TRADE>(EMPTY_NEW_TRADE);
+  const [newService,      setNewService]      = useState<typeof EMPTY_NEW_SERVICE>(EMPTY_NEW_SERVICE);
 
   useEffect(() => {
     if (companyPricing) {
       setEnabledTrades(companyPricing.enabledTrades ?? []);
       setPriceBook(companyPricing.priceBook ?? {});
       setCustomTrades(companyPricing.customTrades ?? []);
+      setCatalogServices(companyPricing.catalogServices ?? []);
     }
   }, [companyPricing]);
 
@@ -181,7 +188,8 @@ export default function DevisSettingsPage() {
       apiRequest("PUT", "/api/tenant/devis-settings/company-pricing", {
         enabledTrades,
         priceBook,
-        customTrades,
+        customTrades,    // priced only
+        catalogServices, // unpriced catalog services
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/devis-settings/company-pricing"] });
@@ -190,20 +198,20 @@ export default function DevisSettingsPage() {
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  // ── Custom trade helpers (priced, from Custom Trades section) ─────────────
+  // ── Priced custom trade helpers ────────────────────────────────────────────
   const addCustomTrade = () => {
     if (!newTrade.label.trim()) {
       toast({ title: "Label required", variant: "destructive" }); return;
     }
-    const cheap = Number(newTrade.cheap);
+    const cheap    = Number(newTrade.cheap);
     const standard = Number(newTrade.standard);
-    const pro = Number(newTrade.pro);
+    const pro      = Number(newTrade.pro);
     if (cheap <= 0 || standard <= 0 || pro <= 0) {
       toast({ title: "All three plan prices must be > 0", variant: "destructive" }); return;
     }
     const key = `tenant_${slugify(newTrade.label)}`;
-    if (customTrades.some((ct) => ct.key === key)) {
-      toast({ title: "A custom trade with that label already exists", variant: "destructive" }); return;
+    if (customTrades.some((ct) => ct.key === key) || catalogServices.some((cs) => cs.key === key)) {
+      toast({ title: "A trade with that label already exists", variant: "destructive" }); return;
     }
     setCustomTrades((prev) => [
       ...prev,
@@ -212,25 +220,28 @@ export default function DevisSettingsPage() {
     setNewTrade(EMPTY_NEW_TRADE);
   };
 
-  // ── Service-only catalog add (no pricing required) ─────────────────────────
+  const removeCustomTrade = (key: string) =>
+    setCustomTrades((prev) => prev.filter((ct) => ct.key !== key));
+
+  // ── Catalog-service helpers (no pricing) ───────────────────────────────────
   const addServiceToCatalog = () => {
     if (!newService.label.trim()) {
       toast({ title: "Service name required", variant: "destructive" }); return;
     }
     const key = `tenant_${slugify(newService.label)}`;
-    if (customTrades.some((ct) => ct.key === key)) {
+    if (catalogServices.some((cs) => cs.key === key) || customTrades.some((ct) => ct.key === key)) {
       toast({ title: "A service with that name already exists", variant: "destructive" }); return;
     }
-    setCustomTrades((prev) => [
+    setCatalogServices((prev) => [
       ...prev,
-      { key, label: newService.label.trim(), unit: newService.unit, group: newService.group, cheap: 0, standard: 0, pro: 0 },
+      { key, label: newService.label.trim(), unit: newService.unit, group: newService.group },
     ]);
     setNewService(EMPTY_NEW_SERVICE);
-    toast({ description: "Service added to catalog. Set pricing in Custom Trades below if needed." });
+    toast({ description: "Service added to catalog." });
   };
 
-  const removeCustomTrade = (key: string) =>
-    setCustomTrades((prev) => prev.filter((ct) => ct.key !== key));
+  const removeCatalogService = (key: string) =>
+    setCatalogServices((prev) => prev.filter((cs) => cs.key !== key));
 
   // ── Loading state ─────────────────────────────────────────────────────────
   if (settingsLoading) {
@@ -464,7 +475,7 @@ export default function DevisSettingsPage() {
 
             {(["interior", "systems", "structure"] as const).map((group) => {
               const parentInGroup = PARENT_TRADES.filter((t) => t.group === group);
-              const customInGroup = customTrades.filter((ct) => ct.group === group);
+              const customInGroup = catalogServices.filter((cs) => cs.group === group);
               if (parentInGroup.length === 0 && customInGroup.length === 0) return null;
               return (
                 <div key={group}>
@@ -494,22 +505,29 @@ export default function DevisSettingsPage() {
                       );
                     })}
 
-                    {/* Custom services in this group */}
-                    {customInGroup.map((ct) => (
+                    {/* Catalog-only services in this group (no pricing) */}
+                    {customInGroup.map((cs) => (
                       <div
-                        key={ct.key}
+                        key={cs.key}
                         className="flex items-center gap-3 border border-teal-500/30 rounded-lg px-3 py-2.5 bg-teal-500/5"
-                        data-testid={`trade-row-${ct.key}`}
+                        data-testid={`trade-row-${cs.key}`}
                       >
                         <div className="w-9 flex-shrink-0 flex items-center justify-center">
                           <div className="w-2 h-2 rounded-full bg-teal-400" />
                         </div>
-                        <span className="text-sm font-medium flex-1">{ct.label}</span>
-                        <Badge variant="outline" className="text-xs">{ct.unit}</Badge>
-                        <Badge variant="secondary" className="text-xs">custom</Badge>
-                        {ct.cheap === 0 && ct.standard === 0 && ct.pro === 0 && (
-                          <span className="text-xs text-muted-foreground">no price set</span>
-                        )}
+                        <span className="text-sm font-medium flex-1">{cs.label}</span>
+                        <Badge variant="outline" className="text-xs">{cs.unit}</Badge>
+                        <Badge variant="secondary" className="text-xs">catalog</Badge>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 text-muted-foreground hover:text-destructive flex-shrink-0"
+                          onClick={() => removeCatalogService(cs.key)}
+                          data-testid={`delete-catalog-service-${cs.key}`}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -595,8 +613,8 @@ export default function DevisSettingsPage() {
               <Badge variant="secondary" className="text-xs">{customTrades.length}</Badge>
             </CardTitle>
             <CardDescription>
-              Set your own Cheap / Standard / Pro rates per trade. These override the market rate when generating estimates.
-              Services added in the catalog above also appear here so you can add pricing later.
+              Priced work items with your own Cheap / Standard / Pro rates. These override the AI market rate on all estimates.
+              Catalog services (added above) are separate — add a priced trade here when you want to override their estimate rate.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -613,15 +631,10 @@ export default function DevisSettingsPage() {
                         <span className="text-sm font-medium">{ct.label}</span>
                         <Badge variant="outline" className="text-xs">{ct.unit}</Badge>
                         <Badge variant="secondary" className="text-xs">{ct.group}</Badge>
-                        {ct.cheap === 0 && ct.standard === 0 && ct.pro === 0 && (
-                          <Badge variant="outline" className="text-xs text-muted-foreground">catalog only — no price</Badge>
-                        )}
                       </div>
-                      {(ct.cheap > 0 || ct.standard > 0 || ct.pro > 0) && (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Cheap: {ct.cheap} · Standard: {ct.standard} · Pro: {ct.pro}
-                        </p>
-                      )}
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Cheap: {ct.cheap} · Standard: {ct.standard} · Pro: {ct.pro}
+                      </p>
                     </div>
                     <Button
                       type="button"

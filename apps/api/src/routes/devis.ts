@@ -233,7 +233,12 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
 
     // ── Inject tenant custom trades into matrix ───────────────────────────────
     type CustomTradeEntry = { key: string; label: string; unit: string; group: string; cheap: number; standard: number; pro: number };
-    const allCustomTrades = (settings?.customTrades as CustomTradeEntry[] | null) ?? [];
+    const allRawCustomTrades = (settings?.customTrades as CustomTradeEntry[] | null) ?? [];
+    // Only use custom trades that have at least one plan rate > 0.
+    // Zero-priced entries are catalog-only services with no estimate pricing.
+    const allCustomTrades = allRawCustomTrades.filter(
+      (ct) => (ct.cheap ?? 0) > 0 || (ct.standard ?? 0) > 0 || (ct.pro ?? 0) > 0
+    );
     const selectedCustomTradeKeys: string[] = Array.isArray(rawSelectedCustomTradeKeys) && rawSelectedCustomTradeKeys.length > 0
       ? rawSelectedCustomTradeKeys as string[]
       : allCustomTrades.map((ct) => ct.key); // default: all

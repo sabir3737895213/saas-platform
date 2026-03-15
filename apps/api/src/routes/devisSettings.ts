@@ -343,20 +343,62 @@ const customTradeSchema = z.object({
   pro: z.number().min(0),
 });
 
-const companyPricingSchema = z.object({
-  enabledTrades: z.array(z.string()).default([]),
-  priceBook: z.record(z.string(), priceBookEntrySchema).default({}),
-  customTrades: z.array(customTradeSchema).default([]),
+// Catalog service = label/unit/group only, no pricing
+const catalogServiceSchema = z.object({
+  key: z.string().min(1).regex(/^tenant_/, "Catalog service key must start with tenant_"),
+  label: z.string().min(1).max(80),
+  unit: z.enum(["m2", "m3", "ml", "hour", "unit"]),
+  group: z.enum(["interior", "structure", "systems"]),
 });
+
+const companyPricingSchema = z.object({
+  enabledTrades:   z.array(z.string()).default([]),
+  priceBook:       z.record(z.string(), priceBookEntrySchema).default({}),
+  customTrades:    z.array(customTradeSchema).default([]),    // priced only
+  catalogServices: z.array(catalogServiceSchema).default([]), // unpriced only
+});
+
+type CatalogService = z.infer<typeof catalogServiceSchema>;
+
+// ── Helper: split raw customTrades stored in DB into priced vs. zero-priced ──
+// Zero-priced entries are legacy "catalog only" entries from the old hack;
+// they are promoted to catalogServices in the response (lazy migration).
+function splitStoredCustomTrades(raw: any[]): {
+  pricedTrades: CustomTrade[];
+  legacyCatalogServices: CatalogService[];
+} {
+  const pricedTrades: CustomTrade[] = [];
+  const legacyCatalogServices: CatalogService[] = [];
+  for (const ct of raw) {
+    if ((ct.cheap ?? 0) > 0 || (ct.standard ?? 0) > 0 || (ct.pro ?? 0) > 0) {
+      pricedTrades.push(ct as CustomTrade);
+    } else {
+      legacyCatalogServices.push({ key: ct.key, label: ct.label, unit: ct.unit, group: ct.group });
+    }
+  }
+  return { pricedTrades, legacyCatalogServices };
+}
 
 // GET /company-pricing
 router.get("/company-pricing", async (req: AuthRequest, res: Response) => {
   try {
     const settings = await storage.getDevisSettings(req.tenant!.id);
+    const rawCustomTrades = (settings?.customTrades as any[] | null) ?? [];
+    const { pricedTrades, legacyCatalogServices } = splitStoredCustomTrades(rawCustomTrades);
+
+    // Merge real catalogServices column with legacy zero-priced entries; deduplicate by key
+    const storedCatalog = (settings?.catalogServices as CatalogService[] | null) ?? [];
+    const seenKeys = new Set<string>(storedCatalog.map((cs) => cs.key));
+    const mergedCatalog: CatalogService[] = [
+      ...storedCatalog,
+      ...legacyCatalogServices.filter((cs) => !seenKeys.has(cs.key)),
+    ];
+
     res.json({
-      enabledTrades: (settings?.enabledTrades as string[] | null) ?? [],
-      priceBook: (settings?.priceBook as Record<string, any> | null) ?? {},
-      customTrades: (settings?.customTrades as CustomTrade[] | null) ?? [],
+      enabledTrades:   (settings?.enabledTrades as string[] | null) ?? [],
+      priceBook:       (settings?.priceBook as Record<string, any> | null) ?? {},
+      customTrades:    pricedTrades,
+      catalogServices: mergedCatalog,
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -371,7 +413,7 @@ router.put("/company-pricing", async (req: AuthRequest, res: Response) => {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Validation failed" });
     }
-    const { enabledTrades, priceBook, customTrades } = parsed.data;
+    const { enabledTrades, priceBook, customTrades, catalogServices } = parsed.data;
 
     const existing = await storage.getDevisSettings(tenantId);
     const saved = await storage.upsertDevisSettings({
@@ -393,13 +435,15 @@ router.put("/company-pricing", async (req: AuthRequest, res: Response) => {
       companyTaxId: existing?.companyTaxId ?? null,
       enabledTrades,
       priceBook,
-      customTrades,
+      customTrades,    // priced custom trades only
+      catalogServices, // catalog-only services, no pricing
     } as any);
 
     res.json({
-      enabledTrades: (saved as any).enabledTrades ?? [],
-      priceBook: (saved as any).priceBook ?? {},
-      customTrades: (saved as any).customTrades ?? [],
+      enabledTrades:   (saved as any).enabledTrades   ?? [],
+      priceBook:       (saved as any).priceBook        ?? {},
+      customTrades:    (saved as any).customTrades     ?? [],
+      catalogServices: (saved as any).catalogServices  ?? [],
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
