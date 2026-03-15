@@ -345,6 +345,8 @@ export const mediaItems = pgTable("media_items", {
   size:         integer("size").notNull(),
   url:          text("url").notNull(),
   alt:          text("alt"),
+  title:        text("title"),
+  description:  text("description"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

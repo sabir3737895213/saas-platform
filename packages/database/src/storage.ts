@@ -173,6 +173,7 @@ export interface IStorage {
   // ── Media Library ─────────────────────────────────────────────────────────
   getMediaItems(tenantId: string): Promise<MediaItem[]>;
   createMediaItem(data: InsertMediaItem): Promise<MediaItem>;
+  updateMediaItem(id: string, data: Partial<Pick<MediaItem, "title" | "description" | "alt">>): Promise<MediaItem>;
   deleteMediaItem(id: string): Promise<void>;
 
   // ── Password Reset ─────────────────────────────────────────────────────────
@@ -892,6 +893,18 @@ export class DrizzleStorage implements IStorage {
 
   async createMediaItem(data: InsertMediaItem): Promise<MediaItem> {
     const rows = await db.insert(mediaItems).values(data as any).returning();
+    return rows[0] as MediaItem;
+  }
+
+  async updateMediaItem(
+    id: string,
+    data: Partial<Pick<MediaItem, "title" | "description" | "alt">>,
+  ): Promise<MediaItem> {
+    const rows = await db
+      .update(mediaItems)
+      .set(data)
+      .where(eq(mediaItems.id, id))
+      .returning();
     return rows[0] as MediaItem;
   }
 

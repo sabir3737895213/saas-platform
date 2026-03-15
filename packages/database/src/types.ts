@@ -213,6 +213,8 @@ export interface MediaItem {
   size: number;
   url: string;
   alt: string | null;
+  title: string | null;
+  description: string | null;
   createdAt: Date;
 }
 export type InsertMediaItem = Omit<MediaItem, "id" | "createdAt">;

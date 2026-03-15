@@ -213,6 +213,20 @@ router.delete("/media/:id", async (req: AuthRequest, res: Response) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+router.patch("/media/:id", async (req: AuthRequest, res: Response) => {
+  try {
+    const items = await storage.getMediaItems(req.tenant!.id);
+    const item = items.find((m) => m.id === req.params.id);
+    if (!item) return res.status(404).json({ error: "Media item not found" });
+    const { title, description } = req.body as { title?: string; description?: string };
+    const updated = await storage.updateMediaItem(req.params.id, {
+      title:       typeof title === "string"       ? title.trim()       || null : undefined,
+      description: typeof description === "string" ? description.trim() || null : undefined,
+    });
+    res.json(updated);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 // ── Customers ──────────────────────────────────────────────────────────────────
 router.get("/customers", async (req: AuthRequest, res: Response) => {
   try { res.json(await storage.getCustomers(req.tenant!.id)); }
@@ -551,7 +565,13 @@ router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
         ? `Products: ${products.map((p: any) => `${p.name} ($${p.price})`).join(", ")}`
         : "",
       imageItems.length
-        ? `Service Gallery (${imageItems.length} image${imageItems.length > 1 ? "s" : ""}): ${imageItems.map((m) => m.alt || m.originalName).join(", ")}`
+        ? [
+            `Service Gallery (${imageItems.length} image${imageItems.length > 1 ? "s" : ""}):`,
+            ...imageItems.map((m) => {
+              const label = m.title || m.alt || m.originalName;
+              return m.description ? `- ${label}: ${m.description}` : `- ${label}`;
+            }),
+          ].join("\n")
         : "",
       "",
       "RULES:",

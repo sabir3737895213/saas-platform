@@ -1,0 +1,85 @@
+Good progress on Media.
+Now do the next small but important improvement:
+add title and description metadata to media items, and make AI Agent use them.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small focused improvement only
+- Do NOT remove the working Media library
+- Do NOT break upload/list/delete
+- Do NOT break Products
+- Improve Media metadata and AI usefulness only
+
+REAL PROBLEM:
+Right now media items are basically just uploaded files.
+The tenant still cannot properly describe each media item.
+
+This is not enough for AI usage.
+
+For service businesses, each media item should have at least:
+- title
+- description
+
+so the AI Agent can understand:
+- what the media shows
+- which service it relates to
+- when it is useful in responses
+
+GOAL:
+Add title + description to media items and use them in AI Agent context.
+
+REQUIREMENTS:
+
+1) DATA MODEL
+Extend media items with:
+- title
+- description
+Keep existing files safe.
+
+2) MEDIA UI
+On the Media page:
+- allow the user to enter/edit title
+- allow the user to enter/edit description
+- this can be:
+  - during upload
+  - or after upload via edit action
+Choose the smallest safe UX.
+
+3) AI AGENT CONTEXT
+Update the AI media context so it uses:
+- title
+- description
+- fallback to filename only if metadata is missing
+
+The AI should understand media semantically, not just by raw filename.
+
+4) SAFE MIGRATION
+Existing media items without title/description must still work.
+Use safe nullable fields and fallback behavior.
+
+5) DO NOT OVERBUILD
+No huge DAM system.
+No advanced taxonomy in this pass.
+Just make Media actually useful for AI.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact current media model
+3) exact smallest safe implementation plan
+4) how AI context will improve
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) how the user now adds/edits media title + description
+4) how AI Agent now uses media metadata
+5) confirmation that upload/list/delete still work
