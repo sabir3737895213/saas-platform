@@ -203,6 +203,20 @@ export interface Order {
 
 export type InsertOrder = Omit<Order, "id" | "createdAt">;
 
+// ── Media Library ──────────────────────────────────────────────────────────────
+export interface MediaItem {
+  id: string;
+  tenantId: string;
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  url: string;
+  alt: string | null;
+  createdAt: Date;
+}
+export type InsertMediaItem = Omit<MediaItem, "id" | "createdAt">;
+
 // Insert types
 export type InsertTenant = Omit<Tenant, "id">;
 export type InsertBusinessProfile = Omit<BusinessProfile, "id">;

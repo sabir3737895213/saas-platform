@@ -334,3 +334,20 @@ export const insertQuoteSchema = createInsertSchema(quotes).omit({ id: true, cre
 export type Quote = typeof quotes.$inferSelect;
 
 export const PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
+
+// ── Media Library ─────────────────────────────────────────────────────────────
+export const mediaItems = pgTable("media_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  filename:     text("filename").notNull(),
+  originalName: text("original_name").notNull(),
+  mimeType:     text("mime_type").notNull(),
+  size:         integer("size").notNull(),
+  url:          text("url").notNull(),
+  alt:          text("alt"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertMediaItemSchema = createInsertSchema(mediaItems).omit({ createdAt: true });
+export type MediaItem    = typeof mediaItems.$inferSelect;
+export type InsertMediaItem = z.infer<typeof insertMediaItemSchema>;

@@ -9,6 +9,7 @@ import {
   devisSettings as devisSettingsTable,
   passwordResetCodes,
   providerSecrets,
+  mediaItems,
 } from "@shared/schema";
 import type { ProviderSecret } from "@shared/schema";
 import type {
@@ -26,6 +27,7 @@ import type {
   EmailLog, InsertEmailLog,
   Devis, InsertDevis,
   DevisSettings, InsertDevisSettings,
+  MediaItem, InsertMediaItem,
 } from "./types.js";
 
 export interface IStorage {
@@ -167,6 +169,11 @@ export interface IStorage {
   createDevis(data: InsertDevis): Promise<Devis>;
   updateDevis(id: string, data: Partial<InsertDevis>): Promise<Devis>;
   deleteDevis(id: string): Promise<void>;
+
+  // ── Media Library ─────────────────────────────────────────────────────────
+  getMediaItems(tenantId: string): Promise<MediaItem[]>;
+  createMediaItem(data: InsertMediaItem): Promise<MediaItem>;
+  deleteMediaItem(id: string): Promise<void>;
 
   // ── Password Reset ─────────────────────────────────────────────────────────
   createPasswordResetCode(tenantId: string, codeHash: string, expiresAt: Date): Promise<void>;
@@ -872,6 +879,24 @@ export class DrizzleStorage implements IStorage {
 
   async deleteDevis(id: string) {
     await db.delete(devisTable).where(eq(devisTable.id, id));
+  }
+
+  // ── Media Library ──────────────────────────────────────────────────────────
+  async getMediaItems(tenantId: string): Promise<MediaItem[]> {
+    return db
+      .select()
+      .from(mediaItems)
+      .where(eq(mediaItems.tenantId, tenantId))
+      .orderBy(desc(mediaItems.createdAt)) as Promise<MediaItem[]>;
+  }
+
+  async createMediaItem(data: InsertMediaItem): Promise<MediaItem> {
+    const rows = await db.insert(mediaItems).values(data as any).returning();
+    return rows[0] as MediaItem;
+  }
+
+  async deleteMediaItem(id: string): Promise<void> {
+    await db.delete(mediaItems).where(eq(mediaItems.id, id));
   }
 
   // ── Password Reset ──────────────────────────────────────────────────────────

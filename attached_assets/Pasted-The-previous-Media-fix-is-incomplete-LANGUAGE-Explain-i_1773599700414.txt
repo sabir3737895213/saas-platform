@@ -1,0 +1,81 @@
+The previous Media fix is incomplete.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Do NOT stop at restoring only the sidebar item
+- Build the smallest working Media feature
+- Do NOT break Products
+- Do NOT refactor unrelated tenant pages
+- Media must become a real working feature, not a Coming Soon placeholder
+
+REAL REQUIREMENT:
+Media is not just a nav item.
+It must be a real tenant feature for service businesses.
+
+Products = sellable items
+Media = service gallery / portfolio / visual assets
+
+Also:
+AI Agent must be able to use the tenant's media gallery.
+
+CURRENT PROBLEM:
+Right now /media is only a placeholder page ("Coming Soon").
+That is not enough.
+
+GOAL:
+Turn Media into a real working Media Library and make it usable by the tenant and available to AI Agent.
+
+REQUIREMENTS:
+
+1) BUILD A REAL MEDIA LIBRARY
+Replace the placeholder /media page with a working page that supports:
+- upload media files
+- list existing media
+- preview thumbnails when possible
+- delete media
+- basic empty state when no media exists
+
+2) KEEP IT SEPARATE FROM PRODUCTS
+Media is for service visuals / portfolio / gallery assets.
+Do NOT merge it into Products.
+
+3) REUSE EXISTING FILE UPLOAD PATTERNS IF POSSIBLE
+If there is already an upload/storage pattern in the SaaS, reuse it.
+Do the smallest safe backend + frontend implementation.
+
+4) AI AGENT AWARENESS
+Add the minimum safe integration so AI Agent can access/use the tenant’s media library context.
+At minimum:
+- media items should be available in the tenant AI context as media references
+- explain clearly where this context is injected
+Do NOT over-engineer this part, but do make Media actually usable by AI Agent.
+
+5) SAFE IMPLEMENTATION
+Do not break:
+- Products
+- Orders
+- existing uploads
+- Devis flow
+- PDF logic
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) whether existing upload/storage routes can be reused
+3) exact smallest safe implementation plan
+4) how Media will become available to AI Agent
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) what Media can now do
+4) how AI Agent now uses or sees the media gallery
+5) confirmation that Products remains untouched

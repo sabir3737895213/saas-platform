@@ -44,6 +44,28 @@ const imageUpload = multer({
 import { getSocketManager, getOrCreateSession, removeSocketManager } from "@whatsdash/whatsapp";
 import type { AuthRequest } from "../middleware/tenant.js";
 
+// ── Media upload storage ──────────────────────────────────────────────────────
+const MEDIA_UPLOADS_DIR = path.resolve(process.cwd(), "uploads", "media");
+fs.mkdirSync(MEDIA_UPLOADS_DIR, { recursive: true });
+
+const mediaStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, MEDIA_UPLOADS_DIR),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, "");
+    const unique = crypto.randomBytes(12).toString("hex");
+    cb(null, `${unique}${ext}`);
+  },
+});
+const mediaUpload = multer({
+  storage: mediaStorage,
+  limits: { fileSize: 20 * 1024 * 1024 }, // 20 MB
+  fileFilter: (_req, file, cb) => {
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "application/pdf"];
+    if (allowed.includes(file.mimetype)) cb(null, true);
+    else cb(new Error("Unsupported file type. Allowed: JPEG, PNG, WebP, GIF, MP4, PDF"));
+  },
+});
+
 const router = Router();
 
 async function processInboundMessage(tenantId: string, from: string, text: string) {
@@ -146,6 +168,47 @@ router.delete("/products/:id", async (req: AuthRequest, res: Response) => {
     const product = await storage.getProduct(req.params.id);
     if (!product || product.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Product not found" });
     await storage.deleteProduct(req.params.id);
+    res.json({ success: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Media Library ─────────────────────────────────────────────────────────────
+router.get("/media", async (req: AuthRequest, res: Response) => {
+  try { res.json(await storage.getMediaItems(req.tenant!.id)); }
+  catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/media/upload", (req: AuthRequest, res: Response) => {
+  mediaUpload.single("file")(req as any, res as any, async (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+    try {
+      const url = `/api/uploads/media/${req.file.filename}`;
+      const item = await storage.createMediaItem({
+        tenantId: req.tenant!.id,
+        filename:     req.file.filename,
+        originalName: req.file.originalname,
+        mimeType:     req.file.mimetype,
+        size:         req.file.size,
+        url,
+        alt: (req.body?.alt as string | undefined) ?? null,
+      });
+      res.json(item);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+});
+
+router.delete("/media/:id", async (req: AuthRequest, res: Response) => {
+  try {
+    const items = await storage.getMediaItems(req.tenant!.id);
+    const item = items.find((m) => m.id === req.params.id);
+    if (!item) return res.status(404).json({ error: "Media item not found" });
+    // Remove file from disk (silent failure if already gone)
+    const diskPath = path.join(MEDIA_UPLOADS_DIR, item.filename);
+    try { fs.unlinkSync(diskPath); } catch {}
+    await storage.deleteMediaItem(req.params.id);
     res.json({ success: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
@@ -463,9 +526,10 @@ router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
       });
     }
 
-    const [ctx, adminSettings] = await Promise.all([
+    const [ctx, adminSettings, mediaGallery] = await Promise.all([
       storage.getTenantContext(tenant.id),
       storage.getAdminSettings(),
+      storage.getMediaItems(tenant.id),
     ]);
     if (!ctx.isConfigured) {
       return res.status(422).json({ error: "Agent not configured. Please fill in and save your business profile first." });
@@ -473,6 +537,8 @@ router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
 
     const { profile, products } = ctx;
     const globalPrompt = adminSettings?.tenantAiGlobalPrompt?.trim() ?? "";
+
+    const imageItems = mediaGallery.filter((m) => m.mimeType.startsWith("image/"));
 
     const systemPrompt = [
       globalPrompt ? `${globalPrompt}\n` : "",
@@ -483,6 +549,9 @@ router.post("/ai/agent-test", async (req: AuthRequest, res: Response) => {
       profile!.guidelines ? `Guidelines: ${profile!.guidelines}` : "",
       products.length
         ? `Products: ${products.map((p: any) => `${p.name} ($${p.price})`).join(", ")}`
+        : "",
+      imageItems.length
+        ? `Service Gallery (${imageItems.length} image${imageItems.length > 1 ? "s" : ""}): ${imageItems.map((m) => m.alt || m.originalName).join(", ")}`
         : "",
       "",
       "RULES:",
