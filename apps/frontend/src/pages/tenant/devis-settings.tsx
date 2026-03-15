@@ -119,7 +119,8 @@ export default function DevisSettingsPage() {
     }
   }, [settings, reset]);
 
-  const selectedCountry = watch("country");
+  const selectedCountry  = watch("country");
+  const watchedCurrency  = watch("currency") || "EUR";
 
   const saveMutation = useMutation({
     mutationFn: (data: DevisSettingsData) => apiRequest("PUT", "/api/tenant/devis-settings", data),
@@ -698,17 +699,22 @@ export default function DevisSettingsPage() {
               <div className="grid grid-cols-3 gap-2">
                 {(["cheap", "standard", "pro"] as const).map((plan) => (
                   <div key={plan} className="space-y-1">
-                    <Label className="text-xs capitalize text-muted-foreground">{plan} price</Label>
-                    <Input
-                      type="number"
-                      step="0.5"
-                      min={0}
-                      value={newTrade[plan]}
-                      onChange={(e) => setNewTrade((p) => ({ ...p, [plan]: e.target.value }))}
-                      placeholder="0"
-                      className="text-sm h-8"
-                      data-testid={`input-new-trade-${plan}`}
-                    />
+                    <Label className="text-xs capitalize text-muted-foreground">{plan}</Label>
+                    <div className="flex h-8 rounded-md border border-input overflow-hidden focus-within:ring-1 focus-within:ring-ring">
+                      <span className="flex items-center px-2 bg-muted text-xs font-medium text-muted-foreground border-r border-input flex-shrink-0 select-none">
+                        {watchedCurrency}
+                      </span>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        value={newTrade[plan]}
+                        onChange={(e) => setNewTrade((p) => ({ ...p, [plan]: e.target.value }))}
+                        placeholder="0"
+                        className="flex-1 bg-background text-sm px-2 outline-none min-w-0 no-spinner"
+                        data-testid={`input-new-trade-${plan}`}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
