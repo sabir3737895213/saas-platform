@@ -1,0 +1,104 @@
+Now fix the PDF quote/devis visual presentation only.
+Do NOT change pricing logic in this pass.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Focus only on PDF layout / styling / formatting
+- Do NOT change estimate calculation logic
+- Do NOT change custom trade pricing logic
+- Do NOT change token/billing logic
+- Preserve all current data and totals
+- Only improve client-facing PDF quality
+
+CURRENT STATE:
+The estimate calculation is now correct.
+But the generated PDF still looks unprofessional and broken in several places:
+- header layout is messy
+- top blocks are not well aligned
+- text wrapping is awkward
+- company/client/project blocks are visually weak
+- line items table looks too technical
+- totals formatting is broken/ugly (for example number grouping looks wrong)
+- some labels like “labor” are too generic for a client-facing quote
+- overall PDF still looks like a technical dump, not a professional devis
+
+GOAL:
+Make the PDF look like a real professional client-facing renovation/building quote.
+
+REQUIRED IMPROVEMENTS:
+
+1) HEADER / META LAYOUT
+Create a clean structure with:
+- company block
+- document block (Devis / Estimate, reference, date, status, country)
+- client/project block
+No overlapping, no tight stacking, no broken alignment.
+
+2) PROJECT SECTION
+Improve:
+- project title
+- project description wrapping
+- assumptions / summary block
+Spacing must be clean and readable.
+
+3) LINE ITEMS TABLE
+Improve the visual structure of the table:
+- better column widths
+- better headers
+- better row spacing
+- safer text wrapping
+- clearer alignment for quantity, unit price, totals
+- more professional naming where possible
+If “labor” is shown as a generic trade label, replace it with a more meaningful client-facing label where the data allows.
+
+4) TOTALS BLOCK
+Fix the totals formatting completely:
+- subtotal
+- VAT
+- total
+No broken number grouping like “CHF 18 /906,00”
+Use a clean currency/number format consistently.
+
+5) FOOTER / TERMS
+Make footer area cleaner:
+- payment terms
+- notes / assumptions
+- company footer
+Readable and properly spaced.
+
+6) GENERAL VISUAL QUALITY
+Make the PDF feel professional:
+- clean spacing
+- consistent typography
+- proper margins
+- no overflow
+- no clipped text
+- balanced visual hierarchy
+
+IMPORTANT:
+Do NOT change:
+- line item quantities
+- unit prices
+- total calculation
+- selected custom trades behavior
+- estimate engine behavior
+
+BEFORE EDITING:
+Show:
+1) exact files involved in PDF rendering
+2) exact root cause of the broken current layout
+3) exact visual structure you will implement
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) what visual structure the new PDF now follows
+4) what formatting/alignment issues were fixed

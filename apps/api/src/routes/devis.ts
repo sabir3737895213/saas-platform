@@ -10,7 +10,7 @@ import { createRequire } from "module";
 const _devisRequire = createRequire(import.meta.url);
 const { WORK_STAGES } = _devisRequire("../config/workStages.js") as { WORK_STAGES: Record<string, any[]> };
 import type { AuthRequest } from "../middleware/tenant.js";
-import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, ensureSpace, drawLineItemsTable, type LineItemRow } from "../services/pdf.js";
+import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, ensureSpace, drawLineItemsTable, type LineItemRow, L_MARGIN, CONTENT_W } from "../services/pdf.js";
 
 const router = Router();
 
@@ -559,8 +559,12 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
     if (!d || d.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Not found" });
 
     const countryProfile = COUNTRY_PROFILES[d.countryCode] ?? { name: d.countryCode, currency: d.currency };
-    const fmt = (n: number | null | undefined, cur: string) =>
-      n == null ? "TBD" : `${cur} ${n.toLocaleString("fr-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const fmt = (n: number | null | undefined, cur: string): string => {
+      if (n == null) return "TBD";
+      const [int, dec] = n.toFixed(2).split(".");
+      const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+      return `${cur} ${grouped}.${dec}`;
+    };
 
     const tenantSettings = await storage.getDevisSettings(d.tenantId);
     const company = {
@@ -591,35 +595,62 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       status: d.status,
     }, "DEVIS / ESTIMATE");
 
-    doc.fontSize(14).font("Helvetica-Bold").fillColor("#0f172a").text(d.title);
+    // ── Project title + description ───────────────────────────────────────────
+    doc.fontSize(15).font("Helvetica-Bold").fillColor("#0f172a")
+      .text(d.title, L_MARGIN, doc.y, { width: CONTENT_W });
     if (d.description) {
-      doc.moveDown(0.2);
-      doc.fontSize(9).font("Helvetica").fillColor("#475569").text(d.description, { width: 495 });
+      doc.moveDown(0.25);
+      doc.fontSize(9).font("Helvetica").fillColor("#475569")
+        .text(d.description, L_MARGIN, doc.y, { width: CONTENT_W, lineBreak: true });
     }
-    doc.moveDown(0.3);
-    doc.fontSize(8).font("Helvetica").fillColor("#64748b")
-      .text(`Currency: ${d.currency}  ·  VAT: ${d.vatRate}%${d.marginPct ? "  ·  Margin: " + d.marginPct + "%" : ""}  ·  Language: ${d.language}`);
-    doc.moveDown(0.8);
+    doc.moveDown(0.5);
 
+    // ── Info band (light background, 2-column) ────────────────────────────────
+    const infoBandY = doc.y;
+    const halfInfo = Math.floor(CONTENT_W / 2);
+    doc.rect(L_MARGIN, infoBandY, CONTENT_W, 22).fill("#f1f5f9");
+    doc.rect(L_MARGIN, infoBandY, CONTENT_W, 22).strokeColor("#e2e8f0").lineWidth(0.5).stroke();
+    const infoLeft = [
+      `Currency: ${d.currency}`,
+      `VAT: ${d.vatRate}%`,
+      d.marginPct ? `Margin: ${d.marginPct}%` : null,
+    ].filter(Boolean).join("   ·   ");
+    const infoRight = `Language: ${d.language}   ·   Ref: ${refStr}`;
+    doc.fontSize(7.5).font("Helvetica").fillColor("#475569")
+      .text(infoLeft, L_MARGIN + 6, infoBandY + 7, { width: halfInfo - 6, lineBreak: false });
+    doc.fontSize(7.5).font("Helvetica").fillColor("#475569")
+      .text(infoRight, L_MARGIN + halfInfo, infoBandY + 7, { width: halfInfo, align: "right", lineBreak: false });
+    doc.y = infoBandY + 30;
+
+    // ── Pricing notes (if present) ────────────────────────────────────────────
     if (d.pricingNotes) {
-      doc.fontSize(10).font("Helvetica-Bold").fillColor("#000000").text("Pricing Notes");
-      doc.fontSize(9).font("Helvetica").fillColor("#444444").text(d.pricingNotes, { width: 495 });
-      doc.moveDown(1);
+      doc.rect(L_MARGIN, doc.y, CONTENT_W, 1).fill("#e2e8f0");
+      doc.y += 6;
+      doc.fontSize(8).font("Helvetica-Bold").fillColor("#334155").text("Estimator Notes", L_MARGIN, doc.y);
+      doc.y += 11;
+      doc.fontSize(8).font("Helvetica").fillColor("#475569")
+        .text(d.pricingNotes, L_MARGIN + 8, doc.y, { width: CONTENT_W - 8, lineBreak: true });
+      doc.y += 10;
     }
 
-    doc.fontSize(11).font("Helvetica-Bold").fillColor("#000000").text("Line Items");
-    doc.moveDown(0.4);
+    // ── Section heading ────────────────────────────────────────────────────────
+    doc.fontSize(10).font("Helvetica-Bold").fillColor("#1e293b").text("ESTIMATE BREAKDOWN", L_MARGIN, doc.y);
+    doc.moveDown(0.35);
 
     const items = d.items as DevisItem[];
     const lineRows: LineItemRow[] = items.map((item) => {
       const itemTotal = item.unitPrice != null ? item.quantity * item.unitPrice : null;
+      const subDesc = item.assumption
+        ? [item.description, item.assumption].filter(Boolean).join(" — ")
+        : (item.description || null);
       return {
-        trade:      item.category,
-        description: item.assumption ? `${item.title} — ${item.assumption}` : item.title,
-        qty:        String(item.quantity),
-        unit:       item.unit,
-        unitPrice:  item.unitPrice != null ? `${d.currency} ${item.unitPrice.toFixed(2)}` : "TBD",
-        lineTotal:  itemTotal != null ? `${d.currency} ${itemTotal.toFixed(2)}` : "—",
+        title:       item.title,
+        description: subDesc,
+        qty:         String(item.quantity),
+        unit:        item.unit,
+        unitPrice:   item.unitPrice != null ? fmt(item.unitPrice, d.currency) : "TBD",
+        lineTotal:   itemTotal != null ? fmt(itemTotal, d.currency) : "—",
+        hasTbd:      item.unitPrice == null,
       };
     });
     drawLineItemsTable(doc, lineRows);

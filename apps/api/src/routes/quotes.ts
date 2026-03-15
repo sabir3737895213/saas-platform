@@ -133,8 +133,12 @@ router.get("/:id/pdf", async (req: Request, res: Response) => {
   const dataCurrency: string = d.currency ?? row.currency;
   const dataLocale: string = d.locale ?? "en-GB";
   const dataVatRate: number = d.vatRateApplied ?? d.vatRate ?? 0;
-  const fmt = (n: number | null | undefined) =>
-    n == null ? "TBD" : `${dataCurrency} ${n.toLocaleString(dataLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmt = (n: number | null | undefined): string => {
+    if (n == null) return "TBD";
+    const [int, dec] = n.toFixed(2).split(".");
+    const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+    return `${dataCurrency} ${grouped}.${dec}`;
+  };
   const dateStr = new Date(row.createdAt!).toLocaleDateString(dataLocale);
   const shortId = row.id.slice(0, 8).toUpperCase();
 
@@ -165,8 +169,8 @@ router.get("/:id/pdf", async (req: Request, res: Response) => {
   doc.moveDown(0.4);
 
   drawLineItemsTable(doc, (d.lines ?? []).map((l: any): LineItemRow => ({
-    trade: String(l.tradeId).replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()),
-    description: null,
+    title: String(l.tradeId).replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()),
+    description: l.description ?? null,
     qty: String(l.quantity),
     unit: l.unit,
     unitPrice: fmt(l.unitPrice),
