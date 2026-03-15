@@ -1,0 +1,80 @@
+Now restore Media as a separate tenant feature.
+Do NOT merge it into Products.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small product-structure fix only
+- Do NOT break Products
+- Do NOT remove Products
+- Do NOT refactor unrelated tenant pages
+- Restore Media as its own separate concept in the SaaS
+
+REAL PRODUCT REQUIREMENT:
+Products and Media are NOT the same thing.
+
+Products = items the tenant sells to customers
+- product catalog
+- prices
+- orders
+- delivery logic
+
+Media = portfolio / service gallery / visual assets
+- service examples
+- before/after photos
+- work samples
+- branding visuals
+- images/files related to services the tenant provides
+- not product-selling logic
+
+The tenant may be:
+- a merchant selling products
+- a service business showing media/portfolio
+- or both
+
+GOAL:
+Bring back Media as a separate page in the tenant sidebar and keep Products untouched.
+
+REQUIREMENTS:
+
+1) RESTORE MEDIA PAGE
+Restore the tenant Media page as its own route and sidebar item.
+
+2) KEEP PRODUCTS SEPARATE
+Products must stay exactly for sellable products/catalog items.
+Do not repurpose Products to behave like Media.
+
+3) MEDIA PURPOSE
+Media should be for:
+- uploaded service visuals
+- portfolio/gallery
+- non-product visual assets
+
+4) SIDEBAR
+After the fix:
+- Products stays visible
+- Media is also visible again as a separate item
+
+5) SAFE IMPLEMENTATION
+If the old Media page/file still exists, reuse it.
+If it was deleted, restore it in the smallest safe way.
+Do not do a broad redesign in this pass.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) whether the Media page/route still exists anywhere
+3) exact smallest safe restoration plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why Media and Products are now clearly separated
+3) confirmation that Products was untouched
+4) confirmation that Media is back in the sidebar and as a working route

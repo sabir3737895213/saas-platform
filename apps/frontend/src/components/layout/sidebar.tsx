@@ -10,7 +10,7 @@ import {
   LayoutDashboard, Smartphone, Megaphone, Bot,
   CreditCard, Settings, Zap, ShieldCheck, FlaskConical,
   Mail, HardHat, Hammer, Search, Download, Building,
-  ShoppingCart, Plug,
+  ShoppingCart, Plug, Image,
   MessageSquare, Users, Package, GitBranch, FileText, SlidersHorizontal,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +50,7 @@ const NAV_GROUPS = [
       { key: "campaigns",     url: "/campaigns",      icon: Megaphone,       labelKey: "nav.campaigns" },
       { key: "products",      url: "/products",       icon: Package,         labelKey: "nav.products",      label: "Products" },
       { key: "orders",        url: "/orders",         icon: ShoppingCart,    labelKey: "nav.orders",        label: "Orders" },
+      { key: "media",         url: "/media",          icon: Image,           labelKey: "nav.media",         label: "Media" },
     ],
   },
   {
