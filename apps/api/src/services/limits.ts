@@ -1,5 +1,20 @@
 import { PLAN_LIMITS } from "../config/limits.js";
 
+export const BILLABLE_PURPOSES = {
+  AI_TEST:         "ai_test",
+  AGENT_TEST:      "agent_test",
+  SUPPORT_CHAT:    "support_chat",
+  DEVIS_GENERATE:  "devis_generate",
+  DEVIS_ASSISTANT: "devis_assistant",
+  WHATSAPP_REPLY:  "whatsapp_reply",
+  MEDIA_UPLOAD:    "media_upload",
+  PRODUCT_UPLOAD:  "product_upload",
+} as const;
+
+export type BillablePurpose = typeof BILLABLE_PURPOSES[keyof typeof BILLABLE_PURPOSES];
+
+export const FLAT_UPLOAD_TOKENS = 50;
+
 export const getRemainingTokens = (tenant: { plan?: string | null; tokensUsed?: number | null; tokenTopupTotal?: number | null }): number => {
   const basLimit = PLAN_LIMITS[tenant.plan ?? "PRO"] ?? PLAN_LIMITS.PRO;
   const topup = tenant.tokenTopupTotal ?? 0;

@@ -9,7 +9,7 @@ import { storage } from "@whatsdash/database";
 import { insertCustomerSchema, insertProductSchema, insertOrderSchema, insertCampaignSchema } from "@shared/schema";
 
 import { handleIncomingMessage, callOpenRouterForTenant, buildTenantSystemPrompt } from "../services/aiGateway.js";
-import { getRemainingTokens } from "../services/limits.js";
+import { getRemainingTokens, BILLABLE_PURPOSES, FLAT_UPLOAD_TOKENS } from "../services/limits.js";
 import { PLAN_LIMITS } from "../config/limits.js";
 import { createStripeClient, isStripeConfigured } from "../lib/stripe-client.js";
 import { enqueueCampaign } from "@whatsdash/campaign";
@@ -136,6 +136,13 @@ router.post("/products/upload-image", imageUpload.single("image"), (req: AuthReq
   try {
     if (!req.file) return res.status(400).json({ error: "No image uploaded" });
     const url = `/api/uploads/products/${req.file.filename}`;
+    storage.deductTokensAndLog(req.tenant!.id, {
+      model: "platform",
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: FLAT_UPLOAD_TOKENS,
+      purpose: BILLABLE_PURPOSES.PRODUCT_UPLOAD,
+    }).catch((e: any) => console.warn("[billing:product_upload]", e.message));
     res.json({ url });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -193,6 +200,13 @@ router.post("/media/upload", (req: AuthRequest, res: Response) => {
         url,
         alt: (req.body?.alt as string | undefined) ?? null,
       });
+      storage.deductTokensAndLog(req.tenant!.id, {
+        model: "platform",
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: FLAT_UPLOAD_TOKENS,
+        purpose: BILLABLE_PURPOSES.MEDIA_UPLOAD,
+      }).catch((e: any) => console.warn("[billing:media_upload]", e.message));
       res.json(item);
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -314,7 +328,6 @@ router.post("/conversations/:id/messages", async (req: AuthRequest, res: Respons
     const { sender, content } = req.body;
 
     const msg = await storage.createMessage({ conversationId: req.params.id, sender, content });
-    await storage.updateTenant(tenantId, { messagesUsed: (req.tenant!.messagesUsed ?? 0) + 1 });
 
     if (sender === "USER") {
       handleIncomingMessage(tenantId, content)

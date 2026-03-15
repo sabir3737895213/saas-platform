@@ -1,0 +1,93 @@
+Now do Phase 2 of the billing/usage work.
+
+Phase 1 is done.
+Do NOT redo token display consistency.
+Focus only on deduction logic and billable action classification.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small safe phase only
+- Do NOT touch integration monthly billing yet
+- Do NOT add admin analytics windows yet
+- Do NOT redesign tenant dashboards yet
+- Do NOT break existing working token displays from Phase 1
+- Focus only on token deduction correctness
+
+GOAL OF PHASE 2:
+Fix token deduction logic so only billable service actions consume tokens, and they always deduct correctly.
+
+BUSINESS RULES:
+
+BILLABLE ACTIONS:
+- AI replies
+- AI generation
+- AI analysis
+- AI execution / orchestration
+- estimate/devis generation
+- automated service processing
+- upload files
+- any tenant service operation that is part of paid SaaS usage
+
+NON-BILLABLE ACTIONS:
+- opening pages
+- navigation
+- manual edits
+- manually changing title/description/text
+- saving settings
+- browsing services
+- reading data without processing
+
+TASK:
+
+1) AUDIT CURRENT DEDUCTION POINTS
+Find every place where tokens are currently:
+- deducted
+- incremented
+- checked
+- logged
+- consumed by service actions
+
+2) IDENTIFY BROKEN LOGIC
+Explain why token values sometimes increase incorrectly instead of decreasing.
+Show the exact broken points if they exist.
+
+3) CLASSIFY ACTION TYPES
+Create a clear code-level distinction between:
+- billable actions
+- non-billable actions
+
+This must be explicit and understandable in code.
+
+4) IMPLEMENT ONLY THE SMALLEST SAFE FIX
+Make sure:
+- billable actions deduct tokens automatically
+- non-billable actions do not deduct tokens
+- upload files are treated as billable
+- existing tenant AI / devis / media / products features do not break
+
+5) KEEP SOURCE OF TRUTH CONSISTENT
+Do not introduce a second token formula.
+Keep using the Phase 1 canonical balance model.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) every current deduction/check point
+3) the root cause of incorrect deduction behavior
+4) the proposed billable vs non-billable classification
+5) exact smallest safe Phase 2 implementation plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) which actions are now billable vs non-billable
+3) how upload files are now billed
+4) confirmation that token deduction now only happens on billable actions
+5) confirmation that Phase 1 token display consistency remains intact
