@@ -167,6 +167,7 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       marginPct: rawMarginPct,
       tradeTypes,
       vatRateOverride,
+      selectedCustomTradeKeys: rawSelectedCustomTradeKeys,
     } = req.body;
 
     const projectDesc = projectDescription ?? description;
@@ -228,7 +229,13 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
     }
 
     // ── Inject tenant custom trades into matrix ───────────────────────────────
-    const customTrades = (settings?.customTrades as Array<{ key: string; label: string; unit: string; group: string; cheap: number; standard: number; pro: number }> | null) ?? [];
+    type CustomTradeEntry = { key: string; label: string; unit: string; group: string; cheap: number; standard: number; pro: number };
+    const allCustomTrades = (settings?.customTrades as CustomTradeEntry[] | null) ?? [];
+    const selectedCustomTradeKeys: string[] = Array.isArray(rawSelectedCustomTradeKeys) && rawSelectedCustomTradeKeys.length > 0
+      ? rawSelectedCustomTradeKeys as string[]
+      : allCustomTrades.map((ct) => ct.key); // default: all
+    const customTrades = allCustomTrades.filter((ct) => selectedCustomTradeKeys.includes(ct.key));
+    const excludedCustomTrades = allCustomTrades.filter((ct) => !selectedCustomTradeKeys.includes(ct.key));
     for (const ct of customTrades) {
       const rate = ct[resolvedPlan] ?? ct.standard ?? 0;
       if (rate > 0) {
@@ -302,6 +309,12 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
     }
     if (enabledTradeKeys.length > 0) {
       specialtyParts.push(`Enabled standard trade groups: ${enabledTradeKeys.join(", ")}`);
+    }
+    if (excludedCustomTrades.length > 0) {
+      specialtyParts.push(
+        "EXCLUDED work steps (user explicitly deselected these — do NOT generate line items for them):\n" +
+        excludedCustomTrades.map((ct) => `  key="${ct.key}" | label="${ct.label}"`).join("\n")
+      );
     }
     const tenantSpecialtyTradesText = specialtyParts.length > 0
       ? specialtyParts.join("\n\n")

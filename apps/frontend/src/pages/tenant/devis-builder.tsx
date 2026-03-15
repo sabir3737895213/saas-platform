@@ -26,6 +26,8 @@ import {
 
 interface Country { code: string; name: string; currency: string; vatRate: number; languages: string[] }
 interface DevisSettings { country: string; city: string | null; defaultMarginPct: number; vatRateDefault: number; locale: string }
+interface CustomTrade { key: string; label: string; unit: string; group: string; cheap: number; standard: number; pro: number }
+interface CompanyPricing { enabledTrades: string[]; priceBook: Record<string, any>; customTrades: CustomTrade[] }
 interface RatePreview {
   country: string; city: string | null; currency: string; vatRate: number;
   cityMultiplier: number; laborMultiplier: number; materialMultiplier: number;
@@ -71,10 +73,13 @@ export default function DevisBuilderPage() {
   const [pdfUploading, setPdfUploading] = useState(false);
   const [pdfFileName, setPdfFileName] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [selectedCustomTradeKeys, setSelectedCustomTradeKeys] = useState<string[]>([]);
 
   const { data: countries = [], isLoading: countriesLoading } = useQuery<Country[]>({ queryKey: ["/api/tenant/devis/countries"] });
   const { data: settings, isLoading: settingsLoading } = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
   const { data: companyProfile } = useQuery<{ companyName?: string | null }>({ queryKey: ["/api/tenant/devis-settings/company-profile"] });
+  const { data: companyPricing } = useQuery<CompanyPricing>({ queryKey: ["/api/tenant/devis-settings/company-pricing"] });
+  const allCustomTrades = companyPricing?.customTrades ?? [];
 
   useEffect(() => {
     if (settings) {
@@ -83,6 +88,13 @@ export default function DevisBuilderPage() {
       if (settings.defaultMarginPct) setMarginPct(String(settings.defaultMarginPct));
     }
   }, [settings]);
+
+  // Auto-select all custom trades when first loaded
+  useEffect(() => {
+    if (allCustomTrades.length > 0 && selectedCustomTradeKeys.length === 0) {
+      setSelectedCustomTradeKeys(allCustomTrades.map((ct) => ct.key));
+    }
+  }, [allCustomTrades]);
 
   const selectedCountryProfile = countries.find((c) => c.code === country);
 
@@ -166,6 +178,9 @@ export default function DevisBuilderPage() {
         marginPct: Number(marginPct),
         tradeTypes: selectedTrades,
         vatRateOverride: vatOverride ? Number(vatOverride) : undefined,
+        selectedCustomTradeKeys: selectedCustomTradeKeys.length > 0
+          ? selectedCustomTradeKeys
+          : allCustomTrades.map((ct) => ct.key),
       }),
     onSuccess: async (res) => {
       const data = await res.json();
@@ -564,6 +579,71 @@ export default function DevisBuilderPage() {
               </div>
             </div>
 
+            {/* Custom Trades Selection */}
+            {allCustomTrades.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Included Work Steps</Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Select which services to include in this estimate. Unselected steps will be excluded.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="text-xs text-teal-400 hover:text-teal-300 transition-colors"
+                    data-testid="button-toggle-all-custom-trades"
+                    onClick={() =>
+                      setSelectedCustomTradeKeys(
+                        selectedCustomTradeKeys.length === allCustomTrades.length
+                          ? []
+                          : allCustomTrades.map((ct) => ct.key)
+                      )
+                    }
+                  >
+                    {selectedCustomTradeKeys.length === allCustomTrades.length ? "Deselect all" : "Select all"}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" data-testid="custom-trades-selector">
+                  {allCustomTrades.map((ct) => {
+                    const selected = selectedCustomTradeKeys.includes(ct.key);
+                    const rate = ct[plan] ?? ct.standard ?? 0;
+                    return (
+                      <button
+                        key={ct.key}
+                        type="button"
+                        data-testid={`button-custom-trade-${ct.key}`}
+                        onClick={() =>
+                          setSelectedCustomTradeKeys((prev) =>
+                            prev.includes(ct.key)
+                              ? prev.filter((k) => k !== ct.key)
+                              : [...prev, ct.key]
+                          )
+                        }
+                        className={`rounded-lg border p-2.5 text-left transition-all ${
+                          selected
+                            ? "border-teal-500/60 bg-teal-500/10"
+                            : "border-border bg-muted/20 opacity-50 hover:opacity-80 hover:border-muted-foreground/40"
+                        }`}
+                      >
+                        <div className={`text-xs font-semibold truncate ${selected ? "text-teal-300" : "text-muted-foreground"}`}>
+                          {ct.label}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                          {rate > 0 ? `${rate} / ${ct.unit}` : ct.unit}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                {selectedCustomTradeKeys.length === 0 && (
+                  <p className="text-xs text-amber-500" data-testid="warning-no-custom-trades">
+                    No work steps selected — the AI will use only standard base rates.
+                  </p>
+                )}
+              </div>
+            )}
+
             <Separator />
 
             <div className="bg-muted/30 rounded-lg p-4 space-y-2">
@@ -664,6 +744,7 @@ export default function DevisBuilderPage() {
                       setMeasurements("");
                       setTimeline("");
                       setSelectedTrades([]);
+                      setSelectedCustomTradeKeys([]);
                       setGeneratedId(null);
                     }}
                     data-testid="button-new-estimate"

@@ -1,0 +1,75 @@
+Now fix the missing Custom Trades selection in Devis Builder step 2.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Do NOT refactor the whole estimate system
+- Do NOT break existing pricing logic
+- Do NOT break Devis Config
+- Focus only on making the builder let the user select which custom trades/work steps should be included in the estimate
+- Smallest safe implementation
+
+REAL PRODUCT PROBLEM:
+In /devis-settings, the tenant defines Custom Trades and their prices.
+But in /devis-builder step 2, the user can only choose:
+- Cheap
+- Standard
+- Pro
+
+This is not enough.
+
+The builder must also let the user choose which actual work steps / custom trades are included in the estimate.
+Otherwise the AI guesses too much and includes irrelevant work.
+
+GOAL:
+Add Custom Trades selection UI to Devis Builder step 2 and make estimate generation respect that selection.
+
+REQUIREMENTS:
+
+1) LOAD CUSTOM TRADES
+Read the tenant’s customTrades from the same Devis Config source already used by the estimate backend.
+
+2) SHOW THEM IN DEVIS BUILDER STEP 2
+In the Project step, below or near Service Plan, add a clear section like:
+- Included Work Steps
+- Custom Trades
+- Select the services to include in this estimate
+
+3) MULTI-SELECT BEHAVIOR
+The user must be able to choose:
+- which custom trades are included
+- which are excluded
+
+Only selected custom trades should be treated as preferred / relevant for the estimate.
+
+4) GENERATE PAYLOAD
+When the user clicks Generate Estimate, include the selected custom trade keys in the payload.
+
+5) BACKEND / AI RESPECT
+The estimate generation must respect this selection:
+- selected custom trades = allowed/preferred
+- unselected custom trades must not be included unless absolutely required and explicitly justified
+- plan (Cheap / Standard / Pro) remains only the pricing tier, not the scope definition
+
+6) KEEP EXISTING DESCRIPTION INPUT
+The free-text project description remains important.
+The new selected custom trades should guide the AI, not replace the description.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) how customTrades are currently available to the builder (or not)
+3) exact smallest safe implementation plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) how the user now selects custom trades in Devis Builder
+4) how estimate generation respects that selection
