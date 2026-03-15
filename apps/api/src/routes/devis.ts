@@ -189,9 +189,12 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       storage.getDevisSettings(tenant.id),
     ]);
 
-    const resolvedLanguage = language ?? settings?.country === countryCode.toUpperCase()
-      ? (settings?.locale?.split("-")[0]?.toUpperCase() ?? profile.languages[0])
-      : profile.languages[0];
+    const VALID_LANG_CODES = new Set(["FR", "DE", "IT", "NL", "ES", "PT", "AR", "PL", "EN"]);
+    const localeDerivedLang = settings?.locale?.split("-")[0]?.toUpperCase() ?? "";
+    const safeLocaleLang = VALID_LANG_CODES.has(localeDerivedLang) ? localeDerivedLang : profile.languages[0];
+    const resolvedLanguage = language ?? (settings?.country === countryCode.toUpperCase()
+      ? (safeLocaleLang ?? profile.languages[0])
+      : profile.languages[0]);
 
     const marginPct = rawMarginPct !== undefined ? Number(rawMarginPct) : (settings?.defaultMarginPct ?? 0);
     const vatRate = vatRateOverride !== undefined ? Number(vatRateOverride) : (settings?.vatRateDefault ?? profile.vatRate);
@@ -626,7 +629,13 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       FR: "French", DE: "German", IT: "Italian", NL: "Dutch",
       ES: "Spanish", PT: "Portuguese", AR: "Arabic", PL: "Polish", EN: "English",
     };
-    const langLabel = LANG_LABELS[(d.language ?? "").toUpperCase()] ?? d.language ?? "—";
+    // If d.language is a country code (e.g. "CH") rather than a language code,
+    // fall back to the first language of the country's profile (e.g. CH → ["FR","DE","IT"] → "FR" → "French")
+    const rawLang = (d.language ?? "").toUpperCase();
+    const langLabel = LANG_LABELS[rawLang]
+      ?? LANG_LABELS[(countryProfile as any).languages?.[0]?.toUpperCase() ?? ""]
+      ?? d.language
+      ?? "—";
     const infoRight = `Language: ${langLabel}   ·   Ref: ${refStr}`;
     doc.fontSize(7.5).font("Helvetica").fillColor("#475569")
       .text(infoLeft, L_MARGIN + 6, infoBandY + 7, { width: halfInfo - 6, lineBreak: false });
