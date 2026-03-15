@@ -72,7 +72,11 @@ interface CompanyPricing {
   customTrades: CustomTrade[];
 }
 
-const EMPTY_NEW_TRADE = { label: "", unit: "m2", group: "interior", cheap: "", standard: "", pro: "" };
+const EMPTY_NEW_TRADE   = { label: "", unit: "m2", group: "interior", cheap: "", standard: "", pro: "" };
+const EMPTY_NEW_SERVICE = { label: "", unit: "m2", group: "interior" };
+
+const slugify = (s: string) =>
+  s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
 export default function DevisSettingsPage() {
   const { toast } = useToast();
@@ -145,9 +149,10 @@ export default function DevisSettingsPage() {
   });
 
   const [enabledTrades, setEnabledTrades] = useState<string[]>([]);
-  const [priceBook, setPriceBook] = useState<Record<string, PriceBookEntry>>({});
-  const [customTrades, setCustomTrades] = useState<CustomTrade[]>([]);
-  const [newTrade, setNewTrade] = useState<typeof EMPTY_NEW_TRADE>(EMPTY_NEW_TRADE);
+  const [priceBook, setPriceBook]         = useState<Record<string, PriceBookEntry>>({});
+  const [customTrades, setCustomTrades]   = useState<CustomTrade[]>([]);
+  const [newTrade, setNewTrade]           = useState<typeof EMPTY_NEW_TRADE>(EMPTY_NEW_TRADE);
+  const [newService, setNewService]       = useState<typeof EMPTY_NEW_SERVICE>(EMPTY_NEW_SERVICE);
 
   useEffect(() => {
     if (companyPricing) {
@@ -170,25 +175,6 @@ export default function DevisSettingsPage() {
     }
   };
 
-  const updatePrice = (tradeKey: string, plan: "cheap" | "standard" | "pro", raw: string, unit: string) => {
-    const val = raw === "" ? 0 : Number(raw);
-    setPriceBook((prev) => ({
-      ...prev,
-      [tradeKey]: {
-        cheap: prev[tradeKey]?.cheap ?? 0,
-        standard: prev[tradeKey]?.standard ?? 0,
-        pro: prev[tradeKey]?.pro ?? 0,
-        unit,
-        ...{ [plan]: val },
-      },
-    }));
-  };
-
-  const priceValue = (tradeKey: string, plan: "cheap" | "standard" | "pro"): string => {
-    const v = priceBook[tradeKey]?.[plan];
-    return v && v > 0 ? String(v) : "";
-  };
-
   const savePricingMutation = useMutation({
     mutationFn: () =>
       apiRequest("PUT", "/api/tenant/devis-settings/company-pricing", {
@@ -203,10 +189,7 @@ export default function DevisSettingsPage() {
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  // ── Custom trade helpers ───────────────────────────────────────────────────
-  const slugify = (s: string) =>
-    s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-
+  // ── Custom trade helpers (priced, from Custom Trades section) ─────────────
   const addCustomTrade = () => {
     if (!newTrade.label.trim()) {
       toast({ title: "Label required", variant: "destructive" }); return;
@@ -226,6 +209,23 @@ export default function DevisSettingsPage() {
       { key, label: newTrade.label.trim(), unit: newTrade.unit, group: newTrade.group, cheap, standard, pro },
     ]);
     setNewTrade(EMPTY_NEW_TRADE);
+  };
+
+  // ── Service-only catalog add (no pricing required) ─────────────────────────
+  const addServiceToCatalog = () => {
+    if (!newService.label.trim()) {
+      toast({ title: "Service name required", variant: "destructive" }); return;
+    }
+    const key = `tenant_${slugify(newService.label)}`;
+    if (customTrades.some((ct) => ct.key === key)) {
+      toast({ title: "A service with that name already exists", variant: "destructive" }); return;
+    }
+    setCustomTrades((prev) => [
+      ...prev,
+      { key, label: newService.label.trim(), unit: newService.unit, group: newService.group, cheap: 0, standard: 0, pro: 0 },
+    ]);
+    setNewService(EMPTY_NEW_SERVICE);
+    toast({ description: "Service added to catalog. Set pricing in Custom Trades below if needed." });
   };
 
   const removeCustomTrade = (key: string) =>
@@ -444,34 +444,44 @@ export default function DevisSettingsPage() {
           <div>
             <h2 className="text-xl font-semibold">Trades & Pricing</h2>
             <p className="text-sm text-muted-foreground">
-              Enable the trades your company offers and set your own Cheap / Standard / Pro rates.
-              Leave prices blank to use market rates.
+              Select the services your company offers in the Trade Catalog.
+              Set custom pricing per trade in the Custom Trades section.
             </p>
           </div>
         </div>
 
-        {/* Section A+B — Parent trade toggles + pricing */}
+        {/* ── Trade Catalog — selection only ── */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Trade Catalog</CardTitle>
-            <CardDescription>Toggle trades your company provides. Set custom rates per plan or leave blank to use market rates.</CardDescription>
+            <CardDescription>
+              Toggle the services your company provides. Custom rates are set in the Custom Trades section below.
+              Can't find your service? Add it at the bottom of this list.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            {(["interior", "systems", "structure"] as const).map((group) => (
-              <div key={group}>
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
-                  {GROUP_LABELS[group]}
-                </p>
-                <div className="space-y-2">
-                  {PARENT_TRADES.filter((t) => t.group === group).map((trade) => {
-                    const enabled = isTradeEnabled(trade.key);
-                    return (
-                      <div
-                        key={trade.key}
-                        className={`border rounded-lg p-3 transition-colors ${enabled ? "border-border/60" : "border-border/30 opacity-60"}`}
-                        data-testid={`trade-row-${trade.key}`}
-                      >
-                        <div className="flex items-center gap-3 mb-2">
+
+            {(["interior", "systems", "structure"] as const).map((group) => {
+              const parentInGroup = PARENT_TRADES.filter((t) => t.group === group);
+              const customInGroup = customTrades.filter((ct) => ct.group === group);
+              if (parentInGroup.length === 0 && customInGroup.length === 0) return null;
+              return (
+                <div key={group}>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
+                    {GROUP_LABELS[group]}
+                  </p>
+                  <div className="space-y-1.5">
+                    {/* Parent (catalog) trades — toggle only */}
+                    {parentInGroup.map((trade) => {
+                      const enabled = isTradeEnabled(trade.key);
+                      return (
+                        <div
+                          key={trade.key}
+                          className={`flex items-center gap-3 border rounded-lg px-3 py-2.5 transition-colors ${
+                            enabled ? "border-border/60 bg-background" : "border-border/30 opacity-50"
+                          }`}
+                          data-testid={`trade-row-${trade.key}`}
+                        >
                           <Switch
                             checked={enabled}
                             onCheckedChange={(v) => toggleTrade(trade.key, v)}
@@ -480,43 +490,113 @@ export default function DevisSettingsPage() {
                           <span className="text-sm font-medium flex-1">{trade.label}</span>
                           <Badge variant="outline" className="text-xs">{trade.unit}</Badge>
                         </div>
+                      );
+                    })}
 
-                        {enabled && (
-                          <div className="grid grid-cols-3 gap-2 mt-1">
-                            {(["cheap", "standard", "pro"] as const).map((plan) => (
-                              <div key={plan} className="space-y-1">
-                                <Label className="text-xs capitalize text-muted-foreground">{plan}</Label>
-                                <Input
-                                  type="number"
-                                  step="0.5"
-                                  min={0}
-                                  value={priceValue(trade.key, plan)}
-                                  onChange={(e) => updatePrice(trade.key, plan, e.target.value, trade.unit)}
-                                  placeholder="market"
-                                  className="text-sm h-8"
-                                  data-testid={`price-${trade.key}-${plan}`}
-                                />
-                              </div>
-                            ))}
-                          </div>
+                    {/* Custom services in this group */}
+                    {customInGroup.map((ct) => (
+                      <div
+                        key={ct.key}
+                        className="flex items-center gap-3 border border-teal-500/30 rounded-lg px-3 py-2.5 bg-teal-500/5"
+                        data-testid={`trade-row-${ct.key}`}
+                      >
+                        <div className="w-9 flex-shrink-0 flex items-center justify-center">
+                          <div className="w-2 h-2 rounded-full bg-teal-400" />
+                        </div>
+                        <span className="text-sm font-medium flex-1">{ct.label}</span>
+                        <Badge variant="outline" className="text-xs">{ct.unit}</Badge>
+                        <Badge variant="secondary" className="text-xs">custom</Badge>
+                        {ct.cheap === 0 && ct.standard === 0 && ct.pro === 0 && (
+                          <span className="text-xs text-muted-foreground">no price set</span>
                         )}
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Add Service — catalog quick-add, no pricing required */}
+            <Separator />
+            <div className="space-y-3 pt-1">
+              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                Add a Service
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Can't find your service or niche above? Add it here. You can set pricing for it in Custom Trades below.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="space-y-1 md:col-span-1">
+                  <Label className="text-xs">Service Name</Label>
+                  <Input
+                    value={newService.label}
+                    onChange={(e) => setNewService((p) => ({ ...p, label: e.target.value }))}
+                    placeholder="e.g. Stucco vénitien"
+                    className="text-sm h-8"
+                    data-testid="input-new-service-label"
+                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addServiceToCatalog())}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Unit</Label>
+                  <Select
+                    value={newService.unit}
+                    onValueChange={(v) => setNewService((p) => ({ ...p, unit: v }))}
+                  >
+                    <SelectTrigger className="text-sm h-8" data-testid="select-new-service-unit">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="m2">m2</SelectItem>
+                      <SelectItem value="m3">m3</SelectItem>
+                      <SelectItem value="ml">ml</SelectItem>
+                      <SelectItem value="hour">hour</SelectItem>
+                      <SelectItem value="unit">unit</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Group</Label>
+                  <Select
+                    value={newService.group}
+                    onValueChange={(v) => setNewService((p) => ({ ...p, group: v }))}
+                  >
+                    <SelectTrigger className="text-sm h-8" data-testid="select-new-service-group">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="interior">Interior</SelectItem>
+                      <SelectItem value="structure">Structure</SelectItem>
+                      <SelectItem value="systems">Systems</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-            ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addServiceToCatalog}
+                data-testid="button-add-service"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                Add to Catalog
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
-        {/* Section C — Custom trades */}
+        {/* ── Custom Trades — pricing only ── */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               Custom Trades
               <Badge variant="secondary" className="text-xs">{customTrades.length}</Badge>
             </CardTitle>
-            <CardDescription>Add trades specific to your business. These are treated as enabled by default.</CardDescription>
+            <CardDescription>
+              Set your own Cheap / Standard / Pro rates per trade. These override the market rate when generating estimates.
+              Services added in the catalog above also appear here so you can add pricing later.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {customTrades.length > 0 && (
@@ -532,10 +612,15 @@ export default function DevisSettingsPage() {
                         <span className="text-sm font-medium">{ct.label}</span>
                         <Badge variant="outline" className="text-xs">{ct.unit}</Badge>
                         <Badge variant="secondary" className="text-xs">{ct.group}</Badge>
+                        {ct.cheap === 0 && ct.standard === 0 && ct.pro === 0 && (
+                          <Badge variant="outline" className="text-xs text-muted-foreground">catalog only — no price</Badge>
+                        )}
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Cheap: {ct.cheap} · Standard: {ct.standard} · Pro: {ct.pro}
-                      </p>
+                      {(ct.cheap > 0 || ct.standard > 0 || ct.pro > 0) && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Cheap: {ct.cheap} · Standard: {ct.standard} · Pro: {ct.pro}
+                        </p>
+                      )}
                     </div>
                     <Button
                       type="button"
@@ -553,9 +638,14 @@ export default function DevisSettingsPage() {
               </div>
             )}
 
-            {/* Add custom trade form */}
+            {/* Add custom trade form — pricing required */}
             <div className="space-y-3">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Add custom trade</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                Add priced trade
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Requires all three plan prices. These override the AI market rate for this trade on all estimates.
+              </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Label</Label>
@@ -631,7 +721,7 @@ export default function DevisSettingsPage() {
                 data-testid="button-add-custom-trade"
               >
                 <Plus className="h-3.5 w-3.5 mr-1.5" />
-                Add Trade
+                Add Priced Trade
               </Button>
             </div>
           </CardContent>

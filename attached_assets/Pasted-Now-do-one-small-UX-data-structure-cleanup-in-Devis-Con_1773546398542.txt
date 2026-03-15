@@ -1,0 +1,72 @@
+Now do one small UX/data-structure cleanup in Devis Config.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small safe refactor only
+- Do NOT break existing estimate generation
+- Do NOT break custom trade pricing
+- Do NOT break builder custom trade selection
+- Focus only on cleaning up the Trade Catalog behavior in /devis-settings
+
+REAL PRODUCT GOAL:
+In Devis Config, the Trade Catalog should be only for selecting which services/trades the company offers.
+
+It should NOT show pricing inputs there anymore.
+
+Pricing should stay in the Custom Trades section.
+
+DESIRED BEHAVIOR:
+
+1) TRADE CATALOG = SELECTION ONLY
+In the Trade Catalog section:
+- show service/trade name
+- show toggle/checkbox
+- optional unit badge
+- NO Cheap / Standard / Pro inputs there
+
+2) USER CAN ADD MISSING SERVICES
+If the user does not find their service/niche in the catalog, they must be able to add a new service/trade from the same page.
+
+That new service should then be selectable in the catalog.
+
+No artificial small limit.
+
+3) KEEP PRICING IN CUSTOM TRADES
+The Custom Trades section remains the place where the user defines:
+- label
+- unit
+- group
+- Cheap / Standard / Pro prices
+
+4) CLEAN PRODUCT SEPARATION
+After this pass:
+- Trade Catalog = what services the company offers
+- Custom Trades = specific priced work items
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact current data model for enabledTrades and customTrades
+3) exact smallest safe implementation plan
+
+IMPLEMENTATION GOAL:
+- remove price inputs from the Trade Catalog UI
+- keep toggles
+- add a lightweight "Add Service" capability in the catalog flow
+- make sure newly added services can be toggled/selected
+- do not break existing saved data
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) what the new Trade Catalog behavior is
+4) how a user now adds/selects services
+5) confirmation that pricing remains only in Custom Trades
