@@ -1,0 +1,74 @@
+Now do Phase 3 of the billing/usage work.
+
+Phase 1 and Phase 2 are done.
+Do NOT revisit source-of-truth or deduction hardening.
+Focus only on tenant-side visibility and low-balance warning behavior.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small safe phase only
+- Do NOT touch integration monthly billing yet
+- Do NOT add admin analytics windows yet
+- Do NOT break the now-correct token accounting
+- Do NOT redesign the full tenant UI
+- Improve tenant billing visibility only
+
+GOAL OF PHASE 3:
+Make token usage and low-balance status clearly understandable for tenants across the tenant UI.
+
+REQUIREMENTS:
+
+1) TENANT TOKEN VISIBILITY
+Tenant-facing pages should clearly and consistently show:
+- remaining tokens
+- used tokens
+- total available capacity if relevant
+Use the same canonical balance source already established in Phase 1.
+
+2) LOW-BALANCE ALERT
+When a tenant has 100 remaining tokens or less:
+- show a clear warning/upgrade/top-up message
+- make it visible and consistent
+- do not rely on the old vague behavior only
+
+3) CONSISTENT TENANT EXPERIENCE
+Audit all tenant-facing places where token info or warnings appear:
+- header
+- sidebar
+- dashboard
+- billing page
+- AI-related pages if relevant
+
+Make the experience consistent and understandable.
+
+4) DO NOT CHANGE BILLING LOGIC
+Do not change:
+- deduction logic
+- billable classification
+- upload billing enforcement
+- integration billing
+
+5) SMALL SAFE UI IMPROVEMENT
+Do the minimum safe UI/UX work needed so tenants can clearly understand their token state.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current tenant-facing token displays/warnings
+3) exact gaps in tenant visibility
+4) exact smallest safe Phase 3 plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) where tenants now see token usage clearly
+3) how the low-balance warning now works
+4) confirmation that billing logic was untouched
+5) what still remains for later phases

@@ -11,15 +11,15 @@ export function CreditWarningBanner() {
   if (!tenant) return null;
 
   const plan = tenant.plan ?? "PRO";
-  const limit = PLAN_LIMITS[plan] ?? 100;
+  const limit = (PLAN_LIMITS[plan] ?? 100) + ((tenant as any)?.tokenTopupTotal ?? 0);
   const used = tenant.tokensUsed ?? 0;
   const remaining = Math.max(0, limit - used);
   const ratio = limit > 0 ? remaining / limit : 0;
 
-  if (ratio > 0.2) return null;
+  if (remaining > 100 && ratio > 0.2) return null;
 
   const isExhausted = remaining <= 0;
-  const isUrgent    = !isExhausted && ratio <= 0.05;
+  const isUrgent    = !isExhausted && (remaining <= 100 || ratio <= 0.05);
   const isWarning   = !isExhausted && !isUrgent && ratio < 0.2;
 
   if (!isExhausted && !isUrgent && !isWarning) return null;

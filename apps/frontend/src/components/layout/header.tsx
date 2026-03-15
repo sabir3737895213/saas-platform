@@ -104,16 +104,16 @@ export function AppHeader({ adminMode = false }: AppHeaderProps) {
         <div
           className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 cursor-pointer hover:bg-primary/20 transition-colors"
           data-testid="badge-ai-tokens"
-          title="AI token balance — click to top up"
+          title="AI token balance remaining — click to top up"
           onClick={() => setShowRecharge(true)}
         >
           <Zap className="w-3.5 h-3.5 text-primary" />
           <span className="text-xs font-medium text-primary">
-            {tokensUsed >= 1_000_000
-              ? `${(tokensUsed / 1_000_000).toFixed(1)}M`
-              : tokensUsed >= 1_000
-              ? `${(tokensUsed / 1_000).toFixed(1)}k`
-              : tokensUsed} tokens
+            {tokensRemaining >= 1_000_000
+              ? `${(tokensRemaining / 1_000_000).toFixed(1)}M`
+              : tokensRemaining >= 1_000
+              ? `${(tokensRemaining / 1_000).toFixed(1)}k`
+              : tokensRemaining} remaining
           </span>
         </div>
       )}

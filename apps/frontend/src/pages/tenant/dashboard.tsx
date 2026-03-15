@@ -344,8 +344,11 @@ export default function Dashboard() {
                     <Zap className={`w-4 h-4 ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`} />
                   </div>
                 </div>
-                <p className={`text-3xl font-semibold tracking-tight mb-3 ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`}>
-                  {fmt(kpis?.tokensUsed ?? 0)}
+                <p className={`text-3xl font-semibold tracking-tight mb-1 ${tokenPct > 80 ? "text-destructive" : "text-teal-400"}`} data-testid="kpi-tokens-remaining">
+                  {fmt(kpis?.tokensRemaining ?? 0)}
+                </p>
+                <p className="text-[10px] text-slate-500 tabular-nums mb-3">
+                  {fmt(kpis?.tokensUsed ?? 0)} used of {fmt(kpis?.planLimit ?? 0)}
                 </p>
                 <div className="flex items-center gap-2">
                   <Progress value={tokenPct} className={`h-1 flex-1 ${tokenPct > 80 ? "[&>div]:bg-destructive" : "[&>div]:bg-teal-500"}`} />
