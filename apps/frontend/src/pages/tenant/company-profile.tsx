@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useEffect, useRef, useState } from "react";
+import { getToken } from "@/lib/auth";
 import { Building2, MapPin, Phone, Mail, FileText, Save, Loader2, CheckCircle, ImagePlus, Trash2, Image } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -77,7 +78,7 @@ export default function CompanyProfile() {
       formData.append("logo", file);
       const res = await fetch("/api/tenant/devis-settings/company-logo", {
         method: "POST",
-        headers: { Authorization: `Bearer ${localStorage.getItem("token") ?? ""}` },
+        headers: { Authorization: `Bearer ${getToken() ?? ""}` },
         body: formData,
       });
       if (!res.ok) {
