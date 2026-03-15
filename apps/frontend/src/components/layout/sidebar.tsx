@@ -84,7 +84,7 @@ export function AppSidebar() {
   const [search, setSearch] = useState("");
 
   const plan = tenant?.plan ?? "PRO";
-  const tokenLimit = PLAN_LIMITS[plan] ?? 100;
+  const tokenLimit = (PLAN_LIMITS[plan] ?? PLAN_LIMITS.PRO) + ((tenant as any)?.tokenTopupTotal ?? 0);
   const tokensUsedNum = tenant?.tokensUsed ?? 0;
 
   const tokenLimitBI = BigInt(tokenLimit);

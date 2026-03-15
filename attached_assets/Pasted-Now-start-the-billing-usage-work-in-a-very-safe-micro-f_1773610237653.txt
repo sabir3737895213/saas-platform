@@ -1,0 +1,77 @@
+Now start the billing/usage work in a very safe micro-fix phase.
+
+This is Phase 1 only.
+Do NOT implement the full billing system yet.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Audit and foundation only
+- Do NOT change integration billing yet
+- Do NOT add admin analytics yet
+- Do NOT redesign dashboards yet
+- Do NOT risk breaking existing services
+- Focus only on token inconsistency and source-of-truth discovery
+
+GOAL OF PHASE 1:
+Find why token balances are inconsistent across pages and establish one canonical source of truth for tenant token balance.
+
+CURRENT PROBLEM:
+Different pages show different token counts.
+Sometimes token values appear inconsistent or wrong.
+Before changing deduction logic, we need one reliable token accounting source.
+
+TASK:
+
+1) AUDIT ALL TOKEN LOGIC
+Find every place where token balance is:
+- calculated
+- displayed
+- deducted
+- incremented
+- cached
+- inferred
+
+2) IDENTIFY THE CURRENT SOURCE OF TRUTH
+Explain whether the platform currently uses:
+- tokensUsed
+- tokenTopupTotal
+- plan limit
+- cached tenant values
+- usage summary endpoints
+- multiple formulas
+
+3) IDENTIFY THE INCONSISTENCY ROOT CAUSE
+Show exactly why dashboard / sidebar / AI workspace show different numbers.
+
+4) IMPLEMENT ONLY THE SMALLEST SAFE FOUNDATION FIX
+Do only what is necessary so all tenant-facing token displays read from the same canonical balance source.
+
+5) DO NOT YET CHANGE:
+- integration billing
+- low balance alerts
+- admin monitoring windows
+- Admin AI awareness
+- billable action classification
+unless a tiny prerequisite is absolutely necessary
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) all current token calculation/display points
+3) the inconsistency root cause
+4) exact smallest safe Phase 1 fix plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what the canonical token source of truth is now
+3) why the token numbers were inconsistent before
+4) confirmation that tenant pages now read the same balance source
+5) what still remains for later phases

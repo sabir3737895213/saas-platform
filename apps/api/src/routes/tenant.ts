@@ -663,7 +663,7 @@ router.get("/metrics/overview", async (req: AuthRequest, res: Response) => {
     ]);
 
     const plan = req.tenant!.plan ?? "PRO";
-    const planLimit      = PLAN_LIMITS[plan] ?? PLAN_LIMITS.PRO;
+    const planLimit      = (PLAN_LIMITS[plan] ?? PLAN_LIMITS.PRO) + (req.tenant!.tokenTopupTotal ?? 0);
     const tokensUsed     = stats.tokensUsed;
     const tokensRemaining = Math.max(0, planLimit - tokensUsed);
     const tokenLimitPct  = planLimit > 0 ? Math.min(Math.round((tokensUsed / planLimit) * 100), 100) : 0;
