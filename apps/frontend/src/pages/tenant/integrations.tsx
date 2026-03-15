@@ -1,9 +1,10 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plug } from "lucide-react";
+import { Plug, Info } from "lucide-react";
 import { SiShopify, SiStripe, SiSlack, SiHubspot, SiGooglesheets, SiZapier } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
+import { INTEGRATION_MONTHLY_EUR } from "@/lib/integrationBilling";
 
 const INTEGRATIONS = [
   { name: "Shopify",       icon: SiShopify,      desc: "Sync your store products and orders",      color: "text-emerald-500" },
@@ -29,6 +30,10 @@ export default function Integrations() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Integrations</h1>
         <p className="text-muted-foreground text-sm mt-1">Connect your favourite tools to WhatsDash</p>
+        <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
+          <Info className="w-3.5 h-3.5 flex-shrink-0" />
+          <span>Each connected integration is billed at <span className="font-semibold text-foreground">€{INTEGRATION_MONTHLY_EUR}/month</span>, separate from AI token usage.</span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

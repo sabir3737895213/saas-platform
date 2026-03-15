@@ -1,0 +1,82 @@
+Now do Phase 4 of the billing/usage work.
+
+Phases 1, 2, and 3 are done.
+Do NOT revisit token source-of-truth, deduction logic, or tenant low-balance UI.
+Focus only on integration monthly billing.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small safe phase only
+- Do NOT redesign the integrations page completely
+- Do NOT touch token deduction logic
+- Do NOT add admin analytics windows yet
+- Do NOT bill placeholder or coming-soon integrations
+- Focus only on active integration monthly billing
+
+BUSINESS RULE:
+Each active connected integration must cost:
+- 7 EUR per month per integration
+
+Examples:
+- 1 active integration = 7 EUR/month
+- 2 active integrations = 14 EUR/month
+- 3 active integrations = 21 EUR/month
+
+Only integrations that are truly connected/active should count.
+Do NOT bill placeholder or non-functional integrations.
+
+GOAL OF PHASE 4:
+Implement a safe monthly billing model for active integrations and show it clearly in the tenant experience.
+
+TASK:
+
+1) AUDIT CURRENT INTEGRATION STATE
+Find:
+- where integrations are defined
+- how active vs inactive is currently represented
+- which integrations are real vs placeholder
+- where integration status is displayed
+
+2) DEFINE BILLABLE INTEGRATION RULE
+Implement a clear rule in code:
+- only truly connected/active integrations are billable
+- each active integration = 7 EUR/month
+
+3) IMPLEMENT MONTHLY INTEGRATION TOTAL
+Add the smallest safe billing calculation for:
+- active integration count
+- monthly integration total in EUR
+
+4) TENANT VISIBILITY
+Show this clearly in tenant-facing UI where relevant:
+- number of active integrations
+- monthly integrations cost total
+
+Do not over-redesign the page.
+Only add what is necessary.
+
+5) KEEP TOKENS SEPARATE
+Do NOT mix integration monthly billing with token balance.
+These are separate billing layers.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current integration model/state
+3) which integrations are truly billable vs placeholder
+4) exact smallest safe Phase 4 plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how active integrations are now represented
+3) how the 7 EUR/month rule is applied
+4) where tenants now see active integration count and monthly cost
+5) confirmation that token logic remained untouched

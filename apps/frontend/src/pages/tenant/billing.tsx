@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
-import { CreditCard, Zap, BarChart3, Info, AlertTriangle, Ban, CheckCircle, Package, Loader2 } from "lucide-react";
+import { CreditCard, Zap, BarChart3, Info, AlertTriangle, Ban, CheckCircle, Package, Loader2, Plug } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Tenant } from "@shared/schema";
 import { TOKEN_PACKS, type PackKey } from "@/lib/tokenPacks";
+import { INTEGRATION_MONTHLY_EUR, getActiveIntegrationCount, getMonthlyIntegrationCost } from "@/lib/integrationBilling";
 
 interface UsageSummary {
   plan: string;
@@ -85,6 +86,9 @@ export default function Billing() {
       setLoadingPack(null);
     }
   };
+
+  const activeIntegrationCount = getActiveIntegrationCount();
+  const monthlyIntegrationCost = getMonthlyIntegrationCost();
 
   return (
     <div className="p-6 space-y-6 max-w-3xl">
@@ -189,6 +193,39 @@ export default function Billing() {
               )}
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Integration Billing */}
+      <Card className="rounded-xl border-border/60" data-testid="card-integration-billing">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Plug className="w-4 h-4 text-primary" /> Integration Billing
+          </CardTitle>
+          <CardDescription className="text-xs">Monthly cost for connected integrations</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="rounded-lg bg-muted/30 border border-border/40 p-3">
+              <p className="text-xs text-muted-foreground">Active Integrations</p>
+              <p className="text-lg font-semibold mt-0.5" data-testid="text-active-integrations">
+                {activeIntegrationCount}
+              </p>
+            </div>
+            <div className="rounded-lg bg-muted/30 border border-border/40 p-3">
+              <p className="text-xs text-muted-foreground">Monthly Total</p>
+              <p className="text-lg font-semibold mt-0.5" data-testid="text-integration-monthly-cost">
+                €{monthlyIntegrationCost.toFixed(2)}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+            <span>
+              Each connected integration is billed at €{INTEGRATION_MONTHLY_EUR}/month separately from AI token usage.
+              {activeIntegrationCount === 0 && " No integrations are currently connected."}
+            </span>
+          </div>
         </CardContent>
       </Card>
 
