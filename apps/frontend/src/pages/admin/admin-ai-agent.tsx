@@ -51,6 +51,18 @@ interface GeneratedProfile {
   guidelines: string;
 }
 
+interface ContextSummary {
+  productCount: number;
+  tradeCount: number;
+  catalogCount: number;
+  mediaCount: number;
+  estimateCount: number;
+  campaignCount: number;
+  orderCount: number;
+  contactCount: number;
+  serviceArea: string | null;
+}
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 function StatPill({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string | number }) {
@@ -89,6 +101,7 @@ function ProfileGeneratorPanel() {
   const [selectedTenantId, setSelectedTenantId] = useState<string>("");
   const [preview, setPreview] = useState<GeneratedProfile | null>(null);
   const [generatedModel, setGeneratedModel] = useState<string>("");
+  const [contextSummary, setContextSummary] = useState<ContextSummary | null>(null);
 
   const { data: tenants, isLoading: tenantsLoading } = useQuery<TenantRow[]>({
     queryKey: ["/api/admin/tenants"],
@@ -103,11 +116,12 @@ function ProfileGeneratorPanel() {
         const err = await res.json();
         throw new Error(err.error ?? "Generation failed");
       }
-      return res.json() as Promise<{ profile: GeneratedProfile; model: string }>;
+      return res.json() as Promise<{ profile: GeneratedProfile; model: string; contextSummary: ContextSummary }>;
     },
     onSuccess: (data) => {
       setPreview(data.profile);
       setGeneratedModel(data.model);
+      if (data.contextSummary) setContextSummary(data.contextSummary);
       toast({ title: "Profile generated", description: "Review the fields below, then apply." });
     },
     onError: (e: any) => toast({ title: "Generation failed", description: e.message, variant: "destructive" }),
@@ -162,7 +176,7 @@ function ProfileGeneratorPanel() {
               ) : (
                 <Select
                   value={selectedTenantId}
-                  onValueChange={(v) => { setSelectedTenantId(v); setPreview(null); }}
+                  onValueChange={(v) => { setSelectedTenantId(v); setPreview(null); setContextSummary(null); }}
                   data-testid="select-generate-profile-tenant"
                 >
                   <SelectTrigger className="text-sm" data-testid="trigger-generate-profile-tenant">
@@ -190,6 +204,61 @@ function ProfileGeneratorPanel() {
                 : <><Sparkles className="w-3.5 h-3.5" />Generate Profile</>}
             </Button>
           </div>
+
+          {contextSummary && (
+            <div className="rounded-lg border bg-muted/20 px-3 py-2.5 space-y-1" data-testid="context-summary-block">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
+                Context used for generation
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {contextSummary.serviceArea && (
+                  <span className="text-[10px] bg-background border rounded px-1.5 py-0.5" data-testid="ctx-service-area">
+                    📍 {contextSummary.serviceArea}
+                  </span>
+                )}
+                {contextSummary.productCount > 0 && (
+                  <span className="text-[10px] bg-background border rounded px-1.5 py-0.5">
+                    {contextSummary.productCount} product{contextSummary.productCount !== 1 ? "s" : ""}
+                  </span>
+                )}
+                {contextSummary.tradeCount > 0 && (
+                  <span className="text-[10px] bg-background border rounded px-1.5 py-0.5">
+                    {contextSummary.tradeCount} trade{contextSummary.tradeCount !== 1 ? "s" : ""}
+                  </span>
+                )}
+                {contextSummary.catalogCount > 0 && (
+                  <span className="text-[10px] bg-background border rounded px-1.5 py-0.5">
+                    {contextSummary.catalogCount} catalog service{contextSummary.catalogCount !== 1 ? "s" : ""}
+                  </span>
+                )}
+                {contextSummary.mediaCount > 0 && (
+                  <span className="text-[10px] bg-background border rounded px-1.5 py-0.5">
+                    {contextSummary.mediaCount} image{contextSummary.mediaCount !== 1 ? "s" : ""}
+                  </span>
+                )}
+                {contextSummary.estimateCount > 0 && (
+                  <span className="text-[10px] bg-background border rounded px-1.5 py-0.5">
+                    {contextSummary.estimateCount} estimate{contextSummary.estimateCount !== 1 ? "s" : ""}
+                  </span>
+                )}
+                {contextSummary.contactCount > 0 && (
+                  <span className="text-[10px] bg-background border rounded px-1.5 py-0.5">
+                    {contextSummary.contactCount} contact{contextSummary.contactCount !== 1 ? "s" : ""}
+                  </span>
+                )}
+                {contextSummary.campaignCount > 0 && (
+                  <span className="text-[10px] bg-background border rounded px-1.5 py-0.5">
+                    {contextSummary.campaignCount} campaign{contextSummary.campaignCount !== 1 ? "s" : ""}
+                  </span>
+                )}
+                {contextSummary.orderCount > 0 && (
+                  <span className="text-[10px] bg-background border rounded px-1.5 py-0.5">
+                    {contextSummary.orderCount} order{contextSummary.orderCount !== 1 ? "s" : ""}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           {preview && (
             <div className="space-y-3 border rounded-lg p-4 bg-muted/30">

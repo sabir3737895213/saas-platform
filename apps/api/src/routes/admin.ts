@@ -298,44 +298,120 @@ router.post("/tenants/:id/generate-profile", adminMiddleware(), async (req: Admi
     const tenant = await storage.getTenant(req.params.id);
     if (!tenant) return res.status(404).json({ error: "Tenant not found" });
 
-    const ctx = await storage.getTenantContext(req.params.id);
+    // Fetch all available tenant data in parallel for full business intelligence
+    const [ctx, mediaItems, devisSettings, devisList, campaigns, orders, contacts] = await Promise.all([
+      storage.getTenantContext(req.params.id),
+      storage.getMediaItems(req.params.id),
+      storage.getDevisSettings(req.params.id),
+      storage.getDevisList(req.params.id),
+      storage.getCampaigns(req.params.id),
+      storage.getOrders(req.params.id),
+      storage.getContacts(req.params.id),
+    ]);
     const { profile, products } = ctx;
 
-    const contextLines = [
-      `Business email: ${tenant.email}`,
-      tenant.phone    ? `Phone: ${tenant.phone}`       : "",
-      tenant.country  ? `Country: ${tenant.country}`   : "",
-      tenant.language ? `Language: ${tenant.language}` : "",
-      tenant.city     ? `City: ${tenant.city}`         : "",
-      tenant.plan     ? `Plan: ${tenant.plan}`         : "",
+    // Build priced trades and catalog from devis settings
+    type CustomTrade = { key?: string; label?: string; cheap?: number; standard?: number; pro?: number };
+    type CatalogService = { key?: string; label?: string };
+    const pricedTrades = ((devisSettings?.customTrades as CustomTrade[] | null) ?? [])
+      .filter((ct) => (ct.cheap ?? 0) > 0 || (ct.standard ?? 0) > 0 || (ct.pro ?? 0) > 0)
+      .map((ct) => ct.label ?? ct.key ?? "")
+      .filter(Boolean);
+    const catalogLabels = ((devisSettings?.catalogServices as CatalogService[] | null) ?? [])
+      .map((cs) => cs.label ?? cs.key ?? "")
+      .filter(Boolean);
+
+    // Build image portfolio summary
+    const imageItems = mediaItems.filter((m) => m.mimeType.startsWith("image/"));
+
+    // Activity signal counts
+    const signals = {
+      estimates:  devisList.length,
+      campaigns:  campaigns.length,
+      orders:     orders.length,
+      contacts:   contacts.length,
+      mediaItems: imageItems.length,
+      products:   (products as any[]).length,
+      trades:     pricedTrades.length,
+    };
+
+    // Structured Tenant Intelligence Brief for the AI
+    const intelligenceBrief = [
+      "=== TENANT INTELLIGENCE BRIEF ===",
+      "",
+      "Business Identity:",
+      `  Email: ${tenant.email}`,
+      tenant.phone    ? `  Phone: ${tenant.phone}`       : "",
+      `  Plan: ${tenant.plan ?? "unknown"}`,
+      tenant.country  ? `  Country: ${tenant.country}`   : "",
+      tenant.language ? `  Language: ${tenant.language}` : "",
+      tenant.city     ? `  City: ${tenant.city}`         : "",
+      "",
+      profile ? "Business Profile (existing AI profile — use as strong hint):" : "Business Profile: not yet configured.",
       profile?.responseLanguage && profile.responseLanguage !== "auto"
-        ? `Tenant AI response language: ${profile.responseLanguage} — write all profile content in this language`
+        ? `  AI response language: ${profile.responseLanguage} — write all generated content in this language`
         : "",
-      profile?.profession  ? `Existing profession hint: ${profile.profession}`   : "",
-      profile?.description ? `Existing description hint: ${profile.description}` : "",
-      (products as any[])?.length
-        ? `Products: ${(products as any[]).map((p: any) => `${p.name} ($${p.price})`).join(", ")}`
-        : "No products listed yet.",
-    ].filter(Boolean).join("\n");
+      profile?.profession  ? `  Profession: ${profile.profession}`   : "",
+      profile?.description ? `  Description: ${profile.description}` : "",
+      profile?.offers      ? `  Offers: ${profile.offers}`           : "",
+      "",
+      (products as any[]).length
+        ? `Products (${(products as any[]).length}):\n${(products as any[]).map((p: any) => `  - ${p.name} ($${p.price})`).join("\n")}`
+        : "Products: none listed.",
+      "",
+      pricedTrades.length
+        ? `Specialised Trades (priced work this business executes):\n${pricedTrades.map((t) => `  - ${t}`).join("\n")}`
+        : "Specialised Trades: none configured.",
+      "",
+      catalogLabels.length
+        ? `Additional/Included Services:\n${catalogLabels.map((s) => `  - ${s}`).join("\n")}`
+        : "",
+      devisSettings?.country
+        ? `Service Area (devis): ${devisSettings.country}`
+        : "",
+      "",
+      imageItems.length
+        ? `Media Portfolio (${imageItems.length} image${imageItems.length !== 1 ? "s" : ""}):\n${imageItems.map((m) => {
+            const label = m.title || m.alt || m.originalName;
+            return m.description ? `  - ${label}: ${m.description}` : `  - ${label}`;
+          }).join("\n")}`
+        : "Media Portfolio: no images uploaded yet.",
+      "",
+      "Activity Signals (platform usage indicators):",
+      `  Estimates/Quotes created: ${signals.estimates}`,
+      `  Email campaigns sent: ${signals.campaigns}`,
+      `  Orders received: ${signals.orders}`,
+      `  Contacts imported: ${signals.contacts}`,
+      "",
+      "=== END BRIEF ===",
+    ].filter((l) => l !== undefined && l !== null).join("\n");
 
     const systemPrompt = [
-      "You are a business profiling AI for WhatsDash.",
-      "Generate a suggested WhatsApp AI Agent profile for the business described below.",
+      "You are a business profiling AI for WhatsDash — a WhatsApp business management SaaS.",
+      "Your task: generate a rich, accurate WhatsApp AI Agent profile for the business described in the intelligence brief below.",
+      "",
+      "The brief contains ALL available data about this tenant from the SaaS platform. Treat it as ground truth.",
+      "Synthesize ALL data sources (profile hints, products, trades, catalog, portfolio, activity) into a coherent understanding of who this business is and what they do.",
+      "Do NOT cherry-pick one field — infer the real business activity from the full picture.",
+      "",
       "Return ONLY a valid JSON object with exactly these five string keys:",
       '{ "profession": "...", "description": "...", "offers": "...", "faq": "...", "guidelines": "..." }',
-      "profession: one-line business type/role (e.g. 'Online clothing boutique')",
-      "description: 2-3 sentences about what the business does and who it serves",
-      "offers: bullet-style list of products or services offered",
-      "faq: 3-5 common customer questions with short clear answers",
-      "guidelines: 3-5 concise rules for the AI agent to follow",
-      `Write in the appropriate language. Business language hint: ${tenant.language ?? "en"}, country: ${tenant.country ?? "unknown"}.`,
+      "",
+      "profession: one-line business type/role. Be specific based on their actual trades and products (e.g. 'Tile & Renovation Contractor — Geneva, CH')",
+      "description: 2-3 sentences capturing what the business does, who it serves, and what sets it apart. Use trade and portfolio data.",
+      "offers: bullet-style list of their actual services and products (use trades, catalog, products, and media clues)",
+      "faq: 3-5 realistic customer questions with concise answers based on actual business data",
+      "guidelines: 3-5 concise rules for the AI agent to follow when responding to customers",
+      "",
+      `Language: write all content in the business's language. Language hint: ${tenant.language ?? "en"}, country: ${tenant.country ?? "unknown"}.`,
+      "If an existing profession or description is provided, use it as a strong signal but enrich with the full context.",
       "Do NOT include markdown code fences. Return raw JSON only.",
     ].join("\n");
 
     const { replyText, model, usage } = await callOpenRouterForAdmin({
       messages: [
         { role: "system", content: systemPrompt },
-        { role: "user",   content: `Generate AI profile for this business:\n\n${contextLines}` },
+        { role: "user",   content: intelligenceBrief },
       ],
       purpose: "admin_generate_tenant_profile",
     });
@@ -361,7 +437,22 @@ router.post("/tenants/:id/generate-profile", adminMiddleware(), async (req: Admi
       return res.status(500).json({ error: "AI returned unexpected format. Please try again." });
     }
 
-    res.json({ profile: parsed.data, model, usage });
+    res.json({
+      profile: parsed.data,
+      model,
+      usage,
+      contextSummary: {
+        productCount:  signals.products,
+        tradeCount:    signals.trades,
+        catalogCount:  catalogLabels.length,
+        mediaCount:    signals.mediaItems,
+        estimateCount: signals.estimates,
+        campaignCount: signals.campaigns,
+        orderCount:    signals.orders,
+        contactCount:  signals.contacts,
+        serviceArea:   devisSettings?.country ?? null,
+      },
+    });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }

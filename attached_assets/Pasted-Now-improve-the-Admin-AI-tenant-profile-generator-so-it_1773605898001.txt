@@ -1,0 +1,86 @@
+Now improve the Admin AI tenant profile generator so it uses the full tenant intelligence context.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small but meaningful improvement only
+- Do NOT break the current Admin AI page
+- Do NOT break tenant AI
+- Do NOT remove the current preview/apply workflow
+- Improve the quality of tenant profile generation by giving Admin AI much richer tenant context
+
+TARGET PAGE:
+- /admin/ai-agent
+
+REAL REQUIREMENT:
+Admin AI is supposed to manage and improve tenant AI profiles.
+So when it generates a tenant AI profile, it must use all meaningful tenant data from the SaaS, not just a small subset.
+
+The generated profile should reflect:
+- who the tenant is
+- what they actually do
+- what services they provide
+- what products they sell
+- what media/portfolio they have
+- what is configured in devis/trades/catalog
+- what business signals exist in the account
+- what outcomes they appear to be trying to achieve on the SaaS
+
+GOAL:
+Make the Admin AI profile generation use full tenant business intelligence.
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT GENERATION INPUTS
+Find exactly what tenant data is currently used when generating the Admin AI profile preview.
+
+2) EXPAND TENANT CONTEXT
+Include as much relevant tenant context as safely possible, such as:
+- business profile / current AI profile
+- products
+- media metadata
+- devis config
+- priced trades
+- catalog services
+- company profile
+- country / language / currency
+- customer/order/campaign/business signals if available
+- subscription/plan context if useful
+- recent usage/activity signals if available
+
+3) SYNTHESIS BEFORE PROFILE GENERATION
+Admin AI should not just receive raw fields.
+It should receive a synthesized tenant intelligence context that helps it understand:
+- who this tenant is
+- what business they are running
+- what seems already configured
+- what seems missing
+- what the tenant is trying to do in the SaaS
+
+4) KEEP THE EXISTING UX
+Keep the current preview/apply flow in /admin/ai-agent.
+Just improve the quality of what gets generated.
+
+5) OPTIONAL BUT USEFUL
+If small and safe, add a compact "tenant context summary" block in the admin UI so the admin can see what the generator is basing the profile on.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact current tenant data inputs used by the generator
+3) which additional tenant data sources are available
+4) exact smallest safe implementation plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what tenant data the Admin AI generator now sees
+3) how the generator now builds a fuller business understanding of the tenant
+4) whether both preview and apply flow remain unchanged
+5) confirmation that the generated tenant AI profile is now based on broader SaaS data
