@@ -13,6 +13,7 @@ export interface CompanyProfile {
   companyPhone?: string | null;
   companyEmail?: string | null;
   companyTaxId?: string | null;
+  companyLogoUrl?: string | null;
 }
 
 export interface DocMeta {
@@ -172,8 +173,27 @@ export function drawPdfHeader(
   const rightX = L_MARGIN + halfW + 16;
   const rightW = CONTENT_W - halfW - 16;
 
-  // LEFT — company identity
+  // LEFT — company identity (with optional logo above company name)
   let leftY = startY;
+
+  // Render logo if available (resolve URL → filesystem path)
+  if (company.companyLogoUrl) {
+    try {
+      const UPLOADS_DIR = path.join(process.cwd(), "uploads");
+      // Strip leading /api/uploads/ or /api/uploads to get relative sub-path
+      const rel = company.companyLogoUrl.replace(/^\/api\/uploads\//, "");
+      const logoPath = path.join(UPLOADS_DIR, rel);
+      if (fs.existsSync(logoPath)) {
+        const MAX_W = 120;
+        const MAX_H = 48;
+        doc.image(logoPath, L_MARGIN, leftY, { fit: [MAX_W, MAX_H], align: "left", valign: "top" });
+        leftY += MAX_H + 8;
+      }
+    } catch {
+      // If logo fails to load, silently skip — text header continues normally
+    }
+  }
+
   if (company.companyName) {
     doc.fontSize(14).font("Helvetica-Bold").fillColor("#0f172a")
       .text(company.companyName, L_MARGIN, leftY, { width: halfW });

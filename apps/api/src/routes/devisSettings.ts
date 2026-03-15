@@ -4,6 +4,29 @@ import { storage } from "@whatsdash/database";
 import { COUNTRY_PROFILES } from "../lib/countryProfiles.js";
 import { buildAdjustedMatrix, getCityMultiplier } from "../config/adjustedMatrix.js";
 import type { AuthRequest } from "../middleware/tenant.js";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+import crypto from "crypto";
+
+const LOGOS_DIR = path.resolve(process.cwd(), "uploads", "logos");
+fs.mkdirSync(LOGOS_DIR, { recursive: true });
+
+const logoStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, LOGOS_DIR),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, "");
+    cb(null, `${crypto.randomBytes(12).toString("hex")}${ext}`);
+  },
+});
+const logoUpload = multer({
+  storage: logoStorage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) cb(null, true);
+    else cb(new Error("Only image files are allowed"));
+  },
+});
 
 const router = Router();
 
@@ -158,11 +181,12 @@ router.get("/company-profile", async (req: AuthRequest, res: Response) => {
   try {
     const settings = await storage.getDevisSettings(req.tenant!.id);
     res.json({
-      companyName: settings?.companyName ?? null,
+      companyName:    settings?.companyName    ?? null,
       companyAddress: settings?.companyAddress ?? null,
-      companyPhone: settings?.companyPhone ?? null,
-      companyEmail: settings?.companyEmail ?? null,
-      companyTaxId: settings?.companyTaxId ?? null,
+      companyPhone:   settings?.companyPhone   ?? null,
+      companyEmail:   settings?.companyEmail   ?? null,
+      companyTaxId:   settings?.companyTaxId   ?? null,
+      companyLogoUrl: settings?.companyLogoUrl ?? null,
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -190,19 +214,98 @@ router.put("/company-profile", async (req: AuthRequest, res: Response) => {
       region: existing?.region ?? null,
       city: existing?.city ?? null,
       paymentTermsText: existing?.paymentTermsText ?? null,
-      companyName: String(companyName).trim(),
+      companyName:    String(companyName).trim(),
       companyAddress: companyAddress ? String(companyAddress).trim() : null,
-      companyPhone: companyPhone ? String(companyPhone).trim() : null,
-      companyEmail: companyEmail ? String(companyEmail).trim() : null,
-      companyTaxId: companyTaxId ? String(companyTaxId).trim() : null,
+      companyPhone:   companyPhone   ? String(companyPhone).trim()   : null,
+      companyEmail:   companyEmail   ? String(companyEmail).trim()   : null,
+      companyTaxId:   companyTaxId   ? String(companyTaxId).trim()   : null,
+      companyLogoUrl: existing?.companyLogoUrl ?? null,  // preserved — managed via POST/DELETE /company-logo
     });
     res.json({
-      companyName: saved.companyName,
+      companyName:    saved.companyName,
       companyAddress: saved.companyAddress,
-      companyPhone: saved.companyPhone,
-      companyEmail: saved.companyEmail,
-      companyTaxId: saved.companyTaxId,
+      companyPhone:   saved.companyPhone,
+      companyEmail:   saved.companyEmail,
+      companyTaxId:   saved.companyTaxId,
+      companyLogoUrl: saved.companyLogoUrl,
     });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// POST /company-logo — upload a new logo (multipart/form-data, field: "logo")
+router.post("/company-logo", logoUpload.single("logo"), async (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: "No image file uploaded. Use field name 'logo'." });
+    const tenantId = req.tenant!.id;
+    const logoUrl = `/api/uploads/logos/${req.file.filename}`;
+    const existing = await storage.getDevisSettings(tenantId);
+    // Delete old logo file if it exists and is different
+    if (existing?.companyLogoUrl) {
+      try {
+        const oldRel = existing.companyLogoUrl.replace(/^\/api\/uploads\//, "");
+        const oldPath = path.join(process.cwd(), "uploads", oldRel);
+        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      } catch { /* ignore cleanup errors */ }
+    }
+    await storage.upsertDevisSettings({
+      tenantId,
+      country:               existing?.country               ?? "FR",
+      currency:              existing?.currency              ?? "EUR",
+      locale:                existing?.locale                ?? "fr-FR",
+      vatRateDefault:        existing?.vatRateDefault        ?? 20,
+      defaultMarginPct:      existing?.defaultMarginPct      ?? 10,
+      laborIndexOverride:    existing?.laborIndexOverride    ?? null,
+      materialIndexOverride: existing?.materialIndexOverride ?? null,
+      region:                existing?.region                ?? null,
+      city:                  existing?.city                  ?? null,
+      paymentTermsText:      existing?.paymentTermsText      ?? null,
+      companyName:           existing?.companyName           ?? null,
+      companyAddress:        existing?.companyAddress        ?? null,
+      companyPhone:          existing?.companyPhone          ?? null,
+      companyEmail:          existing?.companyEmail          ?? null,
+      companyTaxId:          existing?.companyTaxId          ?? null,
+      companyLogoUrl:        logoUrl,
+    } as any);
+    res.json({ companyLogoUrl: logoUrl });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// DELETE /company-logo — remove the logo
+router.delete("/company-logo", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenantId = req.tenant!.id;
+    const existing = await storage.getDevisSettings(tenantId);
+    if (existing?.companyLogoUrl) {
+      try {
+        const oldRel = existing.companyLogoUrl.replace(/^\/api\/uploads\//, "");
+        const oldPath = path.join(process.cwd(), "uploads", oldRel);
+        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      } catch { /* ignore cleanup errors */ }
+    }
+    await storage.upsertDevisSettings({
+      tenantId,
+      country:               existing?.country               ?? "FR",
+      currency:              existing?.currency              ?? "EUR",
+      locale:                existing?.locale                ?? "fr-FR",
+      vatRateDefault:        existing?.vatRateDefault        ?? 20,
+      defaultMarginPct:      existing?.defaultMarginPct      ?? 10,
+      laborIndexOverride:    existing?.laborIndexOverride    ?? null,
+      materialIndexOverride: existing?.materialIndexOverride ?? null,
+      region:                existing?.region                ?? null,
+      city:                  existing?.city                  ?? null,
+      paymentTermsText:      existing?.paymentTermsText      ?? null,
+      companyName:           existing?.companyName           ?? null,
+      companyAddress:        existing?.companyAddress        ?? null,
+      companyPhone:          existing?.companyPhone          ?? null,
+      companyEmail:          existing?.companyEmail          ?? null,
+      companyTaxId:          existing?.companyTaxId          ?? null,
+      companyLogoUrl:        null,
+    } as any);
+    res.json({ companyLogoUrl: null });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }

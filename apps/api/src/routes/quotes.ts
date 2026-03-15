@@ -110,11 +110,12 @@ async function getCompanyForRequest(req: Request): Promise<CompanyProfile> {
     if (!decoded.tenantId) return {};
     const settings = await storage.getDevisSettings(decoded.tenantId);
     return {
-      companyName: settings?.companyName ?? null,
+      companyName:    settings?.companyName    ?? null,
       companyAddress: settings?.companyAddress ?? null,
-      companyPhone: settings?.companyPhone ?? null,
-      companyEmail: settings?.companyEmail ?? null,
-      companyTaxId: settings?.companyTaxId ?? null,
+      companyPhone:   settings?.companyPhone   ?? null,
+      companyEmail:   settings?.companyEmail   ?? null,
+      companyTaxId:   settings?.companyTaxId   ?? null,
+      companyLogoUrl: settings?.companyLogoUrl ?? null,
     };
   } catch {
     return {};

@@ -8,8 +8,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useEffect } from "react";
-import { Building2, MapPin, Phone, Mail, FileText, Save, Loader2, CheckCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Building2, MapPin, Phone, Mail, FileText, Save, Loader2, CheckCircle, ImagePlus, Trash2, Image } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const companySchema = z.object({
@@ -21,10 +21,16 @@ const companySchema = z.object({
 });
 type CompanyForm = z.infer<typeof companySchema>;
 
+interface CompanyData extends CompanyForm {
+  companyLogoUrl?: string | null;
+}
+
 export default function CompanyProfile() {
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery<CompanyForm>({
+  const { data, isLoading } = useQuery<CompanyData>({
     queryKey: ["/api/tenant/devis-settings/company-profile"],
   });
 
@@ -49,6 +55,7 @@ export default function CompanyProfile() {
         companyEmail:   data.companyEmail   ?? "",
         companyTaxId:   data.companyTaxId   ?? "",
       });
+      setLogoPreview(data.companyLogoUrl ?? null);
     }
   }, [data]);
 
@@ -64,6 +71,49 @@ export default function CompanyProfile() {
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
+  const logoUploadMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append("logo", file);
+      const res = await fetch("/api/tenant/devis-settings/company-logo", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("token") ?? ""}` },
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Upload failed" }));
+        throw new Error(err.error ?? "Upload failed");
+      }
+      return res.json() as Promise<{ companyLogoUrl: string }>;
+    },
+    onSuccess: (data) => {
+      setLogoPreview(data.companyLogoUrl);
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/devis-settings/company-profile"] });
+      toast({ title: "Logo uploaded", description: "Your logo will appear in all generated PDFs." });
+    },
+    onError: (e: any) => toast({ title: "Upload failed", description: e.message, variant: "destructive" }),
+  });
+
+  const logoRemoveMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/tenant/devis-settings/company-logo");
+      return res.json();
+    },
+    onSuccess: () => {
+      setLogoPreview(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/devis-settings/company-profile"] });
+      toast({ title: "Logo removed" });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    logoUploadMutation.mutate(file);
+    e.target.value = "";
+  }
+
   return (
     <div className="p-6 space-y-6 max-w-2xl">
       <div>
@@ -73,6 +123,91 @@ export default function CompanyProfile() {
         </p>
       </div>
 
+      {/* ── Logo Card ─────────────────────────────────────────────────────── */}
+      <Card className="rounded-xl border-border/60">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <Image className="w-4 h-4 text-primary" /> Company Logo
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Upload your logo to display it in the header of every generated PDF. PNG or JPG, max 5 MB.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : (
+            <div className="flex items-start gap-4">
+              {/* Preview area */}
+              <div
+                className="flex-shrink-0 w-32 h-20 rounded-lg border border-dashed border-border flex items-center justify-center bg-muted/30 overflow-hidden"
+                data-testid="logo-preview-area"
+              >
+                {logoPreview ? (
+                  <img
+                    src={logoPreview}
+                    alt="Company logo preview"
+                    className="max-w-full max-h-full object-contain"
+                    data-testid="img-company-logo"
+                  />
+                ) : (
+                  <ImagePlus className="w-6 h-6 text-muted-foreground/50" />
+                )}
+              </div>
+
+              {/* Controls */}
+              <div className="flex flex-col gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleFileChange}
+                  data-testid="input-logo-file"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={logoUploadMutation.isPending}
+                  data-testid="button-upload-logo"
+                >
+                  {logoUploadMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <ImagePlus className="w-4 h-4 mr-2" />
+                  )}
+                  {logoPreview ? "Replace Logo" : "Upload Logo"}
+                </Button>
+                {logoPreview && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => logoRemoveMutation.mutate()}
+                    disabled={logoRemoveMutation.isPending}
+                    className="text-destructive hover:text-destructive"
+                    data-testid="button-remove-logo"
+                  >
+                    {logoRemoveMutation.isPending ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-4 h-4 mr-2" />
+                    )}
+                    Remove Logo
+                  </Button>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Recommended: transparent PNG, landscape, ≤ 400×150 px.
+                </p>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ── Company Details Card ──────────────────────────────────────────── */}
       <Card className="rounded-xl border-border/60">
         <CardHeader className="pb-4">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -236,8 +371,8 @@ export default function CompanyProfile() {
       <Card className="rounded-xl border-border/60 bg-muted/30">
         <CardContent className="pt-5 pb-4">
           <p className="text-xs text-muted-foreground leading-relaxed">
-            <strong className="text-foreground">Where this appears:</strong> The company name, address, phone,
-            email, and tax ID are printed in the top-right corner of every PDF header — on both the Devis (estimate)
+            <strong className="text-foreground">Where this appears:</strong> The company logo, name, address, phone,
+            email, and tax ID are printed in the top-left corner of every PDF header — on both the Devis (estimate)
             PDFs and the Quote PDFs you download from the dashboard. Keeping this up to date ensures your documents
             look professional and comply with local invoicing requirements.
           </p>

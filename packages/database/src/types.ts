@@ -152,6 +152,7 @@ export interface DevisSettings {
   companyPhone?: string | null;
   companyEmail?: string | null;
   companyTaxId?: string | null;
+  companyLogoUrl?: string | null;
   enabledTrades?: string[] | null;
   priceBook?: Record<string, PriceBookEntry> | null;
   updatedAt: Date;

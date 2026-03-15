@@ -571,11 +571,12 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
 
     const tenantSettings = await storage.getDevisSettings(d.tenantId);
     const company = {
-      companyName: tenantSettings?.companyName ?? null,
+      companyName:    tenantSettings?.companyName    ?? null,
       companyAddress: tenantSettings?.companyAddress ?? null,
-      companyPhone: tenantSettings?.companyPhone ?? null,
-      companyEmail: tenantSettings?.companyEmail ?? null,
-      companyTaxId: tenantSettings?.companyTaxId ?? null,
+      companyPhone:   tenantSettings?.companyPhone   ?? null,
+      companyEmail:   tenantSettings?.companyEmail   ?? null,
+      companyTaxId:   tenantSettings?.companyTaxId   ?? null,
+      companyLogoUrl: tenantSettings?.companyLogoUrl ?? null,
     };
     if (!company.companyName) {
       return res.status(422).json({ error: "Company profile incomplete: add a company name before generating a PDF." });
