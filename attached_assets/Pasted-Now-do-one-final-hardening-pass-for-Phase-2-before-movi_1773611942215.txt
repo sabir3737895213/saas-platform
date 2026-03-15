@@ -1,0 +1,80 @@
+Now do one final hardening pass for Phase 2 before moving to Phase 3.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small focused hardening only
+- Do NOT start Phase 3 yet
+- Do NOT redesign dashboards yet
+- Do NOT touch integration monthly billing yet
+- Do NOT break working upload flows unless the tenant truly lacks sufficient balance
+- Make upload billing production-safe
+
+CURRENT ISSUE:
+Uploads are now billable, but the deduction is still fire-and-forget.
+That means a file can be uploaded successfully even if token deduction fails afterward.
+
+This is not production-grade.
+
+GOAL:
+Make billable uploads use pre-check + hard deduction behavior.
+
+REQUIRED BEHAVIOR:
+For billable uploads (media upload, product image upload):
+1) check the tenant has sufficient remaining balance before upload is accepted
+2) perform token deduction as part of the upload transaction flow
+3) if deduction cannot be committed, the upload must not be accepted
+4) no "upload succeeded but tokens were not deducted" loophole remains
+
+BUSINESS RULES:
+- upload files are billable
+- uploads must consume tokens reliably
+- manual non-billable actions remain free
+- keep the Phase 1 token source of truth
+- keep the Phase 2 billable/non-billable classification
+
+TASK:
+
+1) AUDIT CURRENT UPLOAD BILLING FLOW
+Show exactly how media upload and product upload currently save files and then deduct tokens.
+
+2) IDENTIFY THE CURRENT GAP
+Explain why fire-and-forget upload deduction is not safe.
+
+3) IMPLEMENT PRE-CHECK + HARD DEDUCTION
+For upload endpoints:
+- verify enough remaining tokens before accepting the upload
+- make the deduction mandatory for successful completion
+- if deduction fails, return an error and do not leave behind a successful billable upload
+
+4) HANDLE FILE CLEANUP SAFELY
+If the file is written to disk before a later failure:
+- clean it up safely
+- avoid orphan uploaded files
+
+5) KEEP OTHER BILLABLE ACTIONS UNCHANGED
+Do NOT rework AI token deduction in this pass.
+Only harden upload billing.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current media upload billing flow
+3) current product upload billing flow
+4) exact hardening plan
+5) how you will prevent successful uploads without successful deduction
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how pre-check now works
+3) how hard deduction now works
+4) how cleanup works on failure
+5) confirmation that uploads can no longer succeed without token deduction
+6) confirmation that Phase 1 and Phase 2 logic remains intact

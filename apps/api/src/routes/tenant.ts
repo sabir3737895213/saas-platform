@@ -132,20 +132,29 @@ router.put("/profile", async (req: AuthRequest, res: Response) => {
 });
 
 // ── Products ───────────────────────────────────────────────────────────────────
-router.post("/products/upload-image", imageUpload.single("image"), (req: AuthRequest, res: Response) => {
+router.post("/products/upload-image", imageUpload.single("image"), async (req: AuthRequest, res: Response) => {
+  if (!req.file) return res.status(400).json({ error: "No image uploaded" });
+  const diskPath = path.join(PRODUCT_UPLOADS_DIR, req.file.filename);
+
+  const remaining = getRemainingTokens(req.tenant!);
+  if (remaining < FLAT_UPLOAD_TOKENS) {
+    try { fs.unlinkSync(diskPath); } catch {}
+    return res.status(402).json({ error: "Insufficient token balance. Please top up to upload files." });
+  }
+
   try {
-    if (!req.file) return res.status(400).json({ error: "No image uploaded" });
-    const url = `/api/uploads/products/${req.file.filename}`;
-    storage.deductTokensAndLog(req.tenant!.id, {
+    await storage.deductTokensAndLog(req.tenant!.id, {
       model: "platform",
       promptTokens: 0,
       completionTokens: 0,
       totalTokens: FLAT_UPLOAD_TOKENS,
       purpose: BILLABLE_PURPOSES.PRODUCT_UPLOAD,
-    }).catch((e: any) => console.warn("[billing:product_upload]", e.message));
+    });
+    const url = `/api/uploads/products/${req.file.filename}`;
     res.json({ url });
   } catch (e: any) {
-    res.status(500).json({ error: e.message });
+    try { fs.unlinkSync(diskPath); } catch {}
+    res.status(500).json({ error: "Upload billing failed. Please try again." });
   }
 });
 
@@ -189,10 +198,20 @@ router.post("/media/upload", (req: AuthRequest, res: Response) => {
   mediaUpload.single("file")(req as any, res as any, async (err) => {
     if (err) return res.status(400).json({ error: err.message });
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+
+    const diskPath = path.join(MEDIA_UPLOADS_DIR, req.file.filename);
+
+    const remaining = getRemainingTokens(req.tenant!);
+    if (remaining < FLAT_UPLOAD_TOKENS) {
+      try { fs.unlinkSync(diskPath); } catch {}
+      return res.status(402).json({ error: "Insufficient token balance. Please top up to upload files." });
+    }
+
+    let item: Awaited<ReturnType<typeof storage.createMediaItem>> | undefined;
     try {
       const url = `/api/uploads/media/${req.file.filename}`;
-      const item = await storage.createMediaItem({
-        tenantId: req.tenant!.id,
+      item = await storage.createMediaItem({
+        tenantId:     req.tenant!.id,
         filename:     req.file.filename,
         originalName: req.file.originalname,
         mimeType:     req.file.mimetype,
@@ -200,17 +219,26 @@ router.post("/media/upload", (req: AuthRequest, res: Response) => {
         url,
         alt: (req.body?.alt as string | undefined) ?? null,
       });
-      storage.deductTokensAndLog(req.tenant!.id, {
+    } catch (e: any) {
+      try { fs.unlinkSync(diskPath); } catch {}
+      return res.status(500).json({ error: e.message });
+    }
+
+    try {
+      await storage.deductTokensAndLog(req.tenant!.id, {
         model: "platform",
         promptTokens: 0,
         completionTokens: 0,
         totalTokens: FLAT_UPLOAD_TOKENS,
         purpose: BILLABLE_PURPOSES.MEDIA_UPLOAD,
-      }).catch((e: any) => console.warn("[billing:media_upload]", e.message));
-      res.json(item);
+      });
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      try { fs.unlinkSync(diskPath); } catch {}
+      try { await storage.deleteMediaItem(item!.id); } catch {}
+      return res.status(500).json({ error: "Upload billing failed. Please try again." });
     }
+
+    res.json(item);
   });
 });
 
