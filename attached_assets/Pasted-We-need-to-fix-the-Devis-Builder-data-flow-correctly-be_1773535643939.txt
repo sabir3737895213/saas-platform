@@ -1,0 +1,88 @@
+We need to fix the Devis Builder data flow correctly before doing more PDF polish.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, structured, and practical
+
+STRICT RULES:
+- Do NOT refactor the whole SaaS
+- Do NOT break previous working features
+- Fix this step by step
+- Focus on the real data flow problem first
+- PDF styling can be improved later, but data correctness comes first
+
+CONTEXT:
+The current Devis Builder is using plan-level pricing too broadly.
+That causes wrong estimates when the user actually works with specific custom trades / work steps.
+
+REAL PRODUCT PROBLEM:
+In /devis-settings, the tenant defines:
+- enabled trades
+- custom trades
+- exact prices per plan (Cheap / Standard / Pro)
+- specific work steps like:
+  - peinture vinil
+  - enduit
+  - ponssage les mure
+  - sou-couche fondo
+  - stuco
+
+But in /devis-builder, step 2 only lets the user choose:
+- Cheap
+- Standard
+- Pro
+
+That is not enough.
+
+The AI then applies the whole plan too broadly, instead of pricing only the actual work steps relevant to the project.
+
+GOAL OF THIS PASS:
+Fix the estimate data logic so the Devis Builder correctly uses the tenant’s configured custom trades and prices from /devis-settings.
+
+REQUIREMENTS:
+
+1) AUDIT THE DATA FLOW
+Trace exactly how:
+- /devis-settings data
+- enabled trades
+- custom trades
+- plan prices
+are currently consumed by /devis-builder and by estimate generation.
+
+2) IDENTIFY THE CURRENT BUG PRECISELY
+I want the exact reason why the AI estimate is not using the tenant’s custom trades correctly.
+
+3) FIX THE BUILDER / ESTIMATE LOGIC
+The estimate flow must use:
+- the tenant’s Devis Config data
+- especially custom trades and their plan prices
+- only for the work actually relevant to the described project
+
+The selected plan (Cheap / Standard / Pro) should only choose the pricing tier,
+NOT automatically imply unrelated work steps.
+
+4) COMPANY PROFILE LINK
+Also audit whether /company-profile data should be injected into the quote/devis rendering context.
+Do not redesign it yet, just identify the correct insertion point and use.
+
+5) DO NOT DO FULL PDF REDESIGN IN THIS PASS
+Only fix data correctness and context flow first.
+Visual PDF polish can be handled afterward.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current data flow from /devis-settings to /devis-builder to estimate generation
+3) exact current bug
+4) exact smallest safe fix plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) why it is safe
+3) how Devis Builder now uses custom trades correctly
+4) what still remains for the later PDF visual polish pass

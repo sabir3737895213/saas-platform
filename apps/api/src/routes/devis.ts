@@ -20,6 +20,7 @@ function buildSystemPrompt(
   tradePricingMatrixJson: string,
   tenantCatalogJson: string,
   tenantGuidelinesText: string,
+  tenantSpecialtyTradesText: string,
   userRequestJson: string
 ) {
   return `You are "Devis Builder", a professional construction estimator for European and Moroccan markets.
@@ -41,12 +42,16 @@ STRICT RULES:
 8) LANGUAGE: All text fields must be written in {LANGUAGE}.
 9) SAFETY: Professional, legal, ethical advice only.
 10) TITLES: Line item titles must be professional construction-standard: 3–8 words, starting with a work verb. Good examples: "Supply & Install Underfloor Heating Mat", "Apply Two-Coat Matte Finish", "Remove and Dispose Existing Screed", "Commission EV Charger & Test". Bad examples: "Underfloor heating", "Painting walls", "Electrical work".
+11) SPECIALTY TRADES: If TENANT SPECIALTY TRADES are listed below, you MUST use those exact trade keys and their rates for any relevant line items. These are the contractor's actual service catalog — they override generic base-rate entries. Only fall back to base matrix rates for work types not covered by specialty trades.
 
 COUNTRY PRICE PROFILE:
 {COUNTRY_PRICE_PROFILE_JSON}
 
 TRADE PRICING MATRIX (adjusted for country + city + margin — authoritative):
 {TRADE_PRICING_MATRIX_JSON}
+
+TENANT SPECIALTY TRADES (USE THESE KEYS AND RATES — they are this contractor's actual catalog):
+{TENANT_SPECIALTY_TRADES_TEXT}
 
 TENANT PRODUCT CATALOG (authoritative if provided):
 {TENANT_CATALOG_JSON}
@@ -89,6 +94,7 @@ Return ONLY the JSON object.`
     .replace("{LANGUAGE}", language)
     .replace("{COUNTRY_PRICE_PROFILE_JSON}", countryPriceProfileJson)
     .replace("{TRADE_PRICING_MATRIX_JSON}", tradePricingMatrixJson)
+    .replace("{TENANT_SPECIALTY_TRADES_TEXT}", tenantSpecialtyTradesText)
     .replace("{TENANT_CATALOG_JSON}", tenantCatalogJson)
     .replace("{TENANT_GUIDELINES_TEXT}", tenantGuidelinesText)
     .replace("{USER_REQUEST_JSON}", userRequestJson);
@@ -281,6 +287,26 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       ctx.profile?.guidelines ? `Guidelines: ${ctx.profile.guidelines}` : "",
     ].filter(Boolean).join("\n") || "No specific guidelines.";
 
+    // ── Build specialty trades context for AI ─────────────────────────────────
+    const specialtyParts: string[] = [];
+    if (customTrades.length > 0) {
+      specialtyParts.push(
+        "Custom trades — MUST use these keys and rates for relevant line items:\n" +
+        customTrades
+          .map((ct) => {
+            const rate = ct[resolvedPlan] ?? ct.standard ?? 0;
+            return `  key="${ct.key}" | label="${ct.label}" | unit=${ct.unit} | ${resolvedPlan} rate=${rate} ${settings?.currency ?? ""}`;
+          })
+          .join("\n")
+      );
+    }
+    if (enabledTradeKeys.length > 0) {
+      specialtyParts.push(`Enabled standard trade groups: ${enabledTradeKeys.join(", ")}`);
+    }
+    const tenantSpecialtyTradesText = specialtyParts.length > 0
+      ? specialtyParts.join("\n\n")
+      : "None configured — use any applicable base matrix rates.";
+
     const userRequestJson = JSON.stringify({
       countryCode: countryCode.toUpperCase(),
       city: resolvedCity ?? "Not specified",
@@ -288,6 +314,7 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       qualityLevel,
       pricingPlan: resolvedPlan,
       tradesRequested: selectedTrades.length > 0 ? selectedTrades : "all applicable",
+      preferredTradeKeys: customTrades.length > 0 ? customTrades.map((ct) => ct.key) : [],
       projectDescription: projectDesc,
       measurements: measurements ?? "Not provided",
       timeline: timeline ?? "Not specified",
@@ -300,6 +327,7 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       tradePricingMatrixJson,
       tenantCatalogJson,
       tenantGuidelinesText,
+      tenantSpecialtyTradesText,
       userRequestJson
     );
 
