@@ -176,6 +176,21 @@ router.get("/tenants/:id/usage-logs", adminMiddleware(), async (req: AdminReques
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+const WINDOW_MS: Record<string, number> = {
+  "24h": 24 * 60 * 60 * 1000,
+  "7d":   7 * 24 * 60 * 60 * 1000,
+  "1m":  30 * 24 * 60 * 60 * 1000,
+  "1y": 365 * 24 * 60 * 60 * 1000,
+};
+
+router.get("/billing-overview", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const window = String(req.query.window ?? "7d");
+    const ms = WINDOW_MS[window] ?? WINDOW_MS["7d"];
+    res.json(await storage.getAdminBillingOverview(ms));
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 router.delete("/tenants/:id", adminMiddleware(), async (req: AdminRequest, res: Response) => {
   try {
     const tenant = await storage.getTenant(req.params.id);
@@ -246,13 +261,26 @@ router.post("/ai-chat", adminMiddleware(), async (req: AdminRequest, res: Respon
       messages: z.array(z.object({ role: z.string(), content: z.string() })).min(1).max(50),
     }).parse(req.body);
 
-    const [stats, recentUsage] = await Promise.all([
+    const [stats, recentUsage, billing] = await Promise.all([
       storage.getAdminStats(),
       storage.getUsageLogs(20),
+      storage.getAdminBillingOverview(7 * 24 * 60 * 60 * 1000),
     ]);
 
     const tokenSummary = recentUsage.slice(0, 20).map((u: any) =>
       `- [${u.purpose ?? "unknown"}] ${u.totalTokens} tok / ${u.model} / tenant:${(u.tenantId ?? "platform").slice(0, 8)}`
+    ).join("\n");
+
+    const top5Consumers = billing.tenants.slice(0, 5).map((t) =>
+      `  • ${t.email} (${t.plan}) — used:${t.tokensUsed.toLocaleString()} remaining:${t.remaining.toLocaleString()}${t.isLowBalance ? " ⚠ LOW" : ""}`
+    ).join("\n");
+
+    const lowBalanceTenants = billing.tenants.filter((t) => t.isLowBalance).slice(0, 10).map((t) =>
+      `  • ${t.email} — ${t.remaining} tokens left`
+    ).join("\n");
+
+    const purposeLines = billing.purposeBreakdown.slice(0, 6).map((p) =>
+      `  • ${p.purpose}: ${p.totalTokens.toLocaleString()} tok (${p.callCount} calls)`
     ).join("\n");
 
     const systemPrompt = [
@@ -266,13 +294,29 @@ router.post("/ai-chat", adminMiddleware(), async (req: AdminRequest, res: Respon
       `Active: ${stats.activeTenants} | Pending: ${stats.pendingTenants} | Suspended: ${stats.suspendedTenants}`,
       `Total messages used: ${stats.totalMessagesUsed.toLocaleString()}`,
       `Total campaigns: ${stats.totalCampaigns}`,
-      `Est. MRR: $${stats.estimatedMRR}`,
+      `Est. subscription MRR: €${stats.estimatedMRR}`,
+      "",
+      `=== BILLING & BALANCE (7-day window) ===`,
+      `Tokens consumed in window: ${billing.totals.tokensInWindow.toLocaleString()}`,
+      `Low-balance tenants: ${billing.totals.lowBalanceCount} (≤100 tokens remaining OR ≥85% used)`,
+      `Active integrations across platform: ${billing.totals.activeIntegrationCount}`,
+      `Integration monthly revenue: €${billing.totals.integrationMonthlyEur.toFixed(2)}`,
+      "",
+      `Top 5 token consumers:`,
+      top5Consumers || "  No data.",
+      "",
+      billing.totals.lowBalanceCount > 0
+        ? `Low-balance tenants:\n${lowBalanceTenants}`
+        : "No low-balance tenants.",
+      "",
+      `Token usage by purpose (7d):`,
+      purposeLines || "  No purpose data in window.",
       "",
       `=== LAST 20 AI CALLS ===`,
       tokenSummary || "No AI calls yet.",
       "",
       "Answer in English. Be concise, factual, and structured. Use bullet points for lists.",
-      "When you notice anomalies (e.g. excessive token usage, suspended accounts, zero activity), flag them clearly.",
+      "When you notice anomalies (e.g. excessive token usage, low balances, suspended accounts, zero activity), flag them clearly.",
     ].join("\n");
 
     const fullMessages = [

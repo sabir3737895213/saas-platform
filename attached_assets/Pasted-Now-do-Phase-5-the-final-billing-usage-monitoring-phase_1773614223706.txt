@@ -1,0 +1,78 @@
+Now do Phase 5, the final billing/usage monitoring phase.
+
+Phases 1, 2, 3, and 4 are done.
+Do NOT revisit token source-of-truth, deduction logic, tenant UI, or integration billing persistence.
+Focus only on admin monitoring and Admin AI awareness.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Final monitoring phase only
+- Do NOT redesign the whole admin panel
+- Do NOT break tenant billing pages
+- Do NOT touch token deduction logic
+- Do NOT touch tenant integration billing state
+- Add monitoring and intelligence safely
+
+GOAL OF PHASE 5:
+Give the admin panel and Admin AI clear visibility into tenant usage, billing, low balances, and integration billing.
+
+REQUIREMENTS:
+
+1) ADMIN BILLING / USAGE MONITORING
+Add clear admin-side monitoring for:
+- total token usage
+- per-tenant token usage
+- per-action-type usage
+- low-balance tenants
+- active integrations per tenant
+- integration monthly revenue totals
+
+2) TIME WINDOWS
+Support these windows where relevant:
+- 24 hours
+- 7 days
+- 1 month
+- 1 year
+
+3) ADMIN PANEL VISIBILITY
+Expose the minimum safe UI in admin pages so the admin can see:
+- who is consuming the most
+- who is low on balance
+- who has active integrations
+- what the monthly integrations total looks like
+
+4) ADMIN AI AWARENESS
+Admin AI should be able to see these billing/usage signals when reasoning about tenants:
+- token consumption
+- activity level
+- low balance status
+- integration count / monthly integration billing
+Use the smallest safe context injection.
+
+5) KEEP IMPLEMENTATION SAFE
+Do not overbuild analytics.
+Do not add heavy charting unless already easy to support.
+Use compact summaries/tables/cards if needed.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) what admin monitoring already exists
+3) what usage/billing signals are already stored and reusable
+4) exact smallest safe Phase 5 implementation plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what admin monitoring is now available
+3) how low-balance tenants are identified
+4) how integration revenue is now tracked/displayed
+5) how Admin AI now sees these billing/usage signals
+6) confirmation that tenant-side billing logic remained untouched

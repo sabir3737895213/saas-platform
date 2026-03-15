@@ -99,6 +99,28 @@ export interface IStorage {
     estimatedMRR: number;
   }>;
 
+  getAdminBillingOverview(windowMs: number): Promise<{
+    tenants: Array<{
+      tenantId: string;
+      name: string;
+      email: string;
+      plan: string;
+      tokensUsed: number;
+      tokenTopupTotal: number;
+      planLimit: number;
+      remaining: number;
+      integrationCount: number;
+      isLowBalance: boolean;
+    }>;
+    purposeBreakdown: Array<{ purpose: string; callCount: number; totalTokens: number }>;
+    totals: {
+      tokensInWindow: number;
+      lowBalanceCount: number;
+      activeIntegrationCount: number;
+      integrationMonthlyEur: number;
+    };
+  }>;
+
   getAllCampaigns(): Promise<(Campaign & { tenantName: string; tenantEmail: string })[]>;
 
   deductTokensAndLog(tenantId: string, usage: {
@@ -477,6 +499,76 @@ export class DrizzleStorage implements IStorage {
       totalMessagesUsed,
       totalCampaigns: campCount[0]?.count ?? 0,
       estimatedMRR,
+    };
+  }
+
+  async getAdminBillingOverview(windowMs: number) {
+    const BILLING_PLAN_LIMITS: Record<string, number> = { FREE: 100, PRO: 10_000, BUSINESS: 100_000 };
+    const INTEGRATION_EUR = 7;
+    const windowStart = new Date(Date.now() - windowMs);
+
+    const [allTenants, intRows, usageInWindow] = await Promise.all([
+      db.select().from(tenants),
+      db.select({
+        tenantId: tenantIntegrations.tenantId,
+        connCount: sql<number>`count(*)::int`,
+      })
+        .from(tenantIntegrations)
+        .where(eq(tenantIntegrations.connected, true))
+        .groupBy(tenantIntegrations.tenantId),
+      db.select({
+        purpose: usageLogs.purpose,
+        callCount: sql<number>`count(*)::int`,
+        totalTokens: sql<number>`sum(total_tokens)::int`,
+      })
+        .from(usageLogs)
+        .where(gte(usageLogs.createdAt, windowStart))
+        .groupBy(usageLogs.purpose),
+    ]);
+
+    const intMap = new Map(intRows.map((r) => [r.tenantId, r.connCount]));
+
+    const tenantRows = allTenants.map((t) => {
+      const planLimit = BILLING_PLAN_LIMITS[t.plan ?? "PRO"] ?? BILLING_PLAN_LIMITS.PRO;
+      const topup     = t.tokenTopupTotal ?? 0;
+      const used      = t.tokensUsed ?? 0;
+      const remaining = Math.max(0, planLimit + topup - used);
+      const total     = planLimit + topup;
+      const pct       = total > 0 ? (used / total) : 0;
+      const intCnt    = intMap.get(t.id) ?? 0;
+      return {
+        tenantId:         t.id,
+        name:             t.name ?? "",
+        email:            t.email ?? "",
+        plan:             t.plan ?? "FREE",
+        tokensUsed:       used,
+        tokenTopupTotal:  topup,
+        planLimit,
+        remaining,
+        integrationCount: intCnt,
+        isLowBalance:     remaining <= 100 || pct >= 0.85,
+      };
+    });
+
+    const lowBalanceCount        = tenantRows.filter((t) => t.isLowBalance).length;
+    const activeIntegrationCount = intRows.reduce((s, r) => s + r.connCount, 0);
+
+    const tokensInWindow = usageInWindow.reduce((s, r) => s + (r.totalTokens ?? 0), 0);
+    const purposeBreakdown = usageInWindow.map((r) => ({
+      purpose:     r.purpose ?? "unknown",
+      callCount:   r.callCount,
+      totalTokens: r.totalTokens ?? 0,
+    })).sort((a, b) => b.totalTokens - a.totalTokens);
+
+    return {
+      tenants: tenantRows.sort((a, b) => b.tokensUsed - a.tokensUsed),
+      purposeBreakdown,
+      totals: {
+        tokensInWindow,
+        lowBalanceCount,
+        activeIntegrationCount,
+        integrationMonthlyEur: activeIntegrationCount * INTEGRATION_EUR,
+      },
     };
   }
 

@@ -40,6 +40,7 @@ import AdminSettingsPage from "@/pages/admin/admin-settings";
 import AiUsagePage from "@/pages/admin/ai-usage";
 import AdminAiAgent from "@/pages/admin/admin-ai-agent";
 import CreditsPage from "@/pages/admin/credits";
+import BillingMonitor from "@/pages/admin/billing-monitor";
 import EmailMarketing from "@/pages/tenant/email-marketing";
 import DevisAI from "@/pages/tenant/devis";
 import DevisBuilder from "@/pages/tenant/devis-builder";
@@ -160,9 +161,10 @@ export default function App() {
               <Route path="campaigns"  element={<AdminRoute><GlobalCampaigns /></AdminRoute>} />
               <Route path="audit-logs" element={<AdminRoute><AuditLogs /></AdminRoute>} />
               <Route path="ai-agent"   element={<AdminRoute><AdminAiAgent /></AdminRoute>} />
-              <Route path="ai-usage"   element={<AdminRoute><AiUsagePage /></AdminRoute>} />
-              <Route path="credits"    element={<AdminRoute><CreditsPage /></AdminRoute>} />
-              <Route path="settings"   element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
+              <Route path="ai-usage"        element={<AdminRoute><AiUsagePage /></AdminRoute>} />
+              <Route path="credits"         element={<AdminRoute><CreditsPage /></AdminRoute>} />
+              <Route path="billing-monitor" element={<AdminRoute><BillingMonitor /></AdminRoute>} />
+              <Route path="settings"        element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
               <Route path="*"          element={<NotFound />} />
             </Route>
             <Route path="/q/:publicId" element={<QuotePublic />} />
