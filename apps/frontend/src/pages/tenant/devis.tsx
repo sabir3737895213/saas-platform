@@ -71,6 +71,7 @@ export default function DevisAI() {
   const [selectedDevis, setSelectedDevis] = useState<Devis | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [downloadingPdf, setDownloadingPdf] = useState<string | null>(null);
+  const [selectedForFacture, setSelectedForFacture] = useState<string | null>(null);
 
   const { data: countries = [], isLoading: countriesLoading } = useQuery<CountryOption[]>({
     queryKey: ["/api/tenant/devis/countries"],
@@ -121,6 +122,24 @@ export default function DevisAI() {
       apiRequest("PUT", `/api/tenant/devis/${id}`, { workflowStage: stage }).then((r) => r.json()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/tenant/devis"] }),
     onError: (e: any) => toast({ variant: "destructive", title: "Update failed", description: e.message }),
+  });
+
+  const generateFactureMutation = useMutation({
+    mutationFn: (devisId: string) =>
+      apiRequest("POST", `/api/tenant/devis/${devisId}/facture`).then((r) => r.json()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/tenant/factures"] });
+      setSelectedForFacture(null);
+      toast({ title: "Facture créée", description: "La facture a été générée avec succès." });
+    },
+    onError: (e: any) => {
+      if (e.message?.includes("409") || e.message?.includes("already exists")) {
+        toast({ variant: "destructive", title: "Facture déjà existante", description: "Une facture a déjà été générée pour ce devis." });
+      } else {
+        toast({ variant: "destructive", title: "Erreur", description: e.message ?? "Impossible de créer la facture." });
+      }
+      setSelectedForFacture(null);
+    },
   });
 
   const onGenerate = (values: GenerateFormValues) => generateMutation.mutate(values);
@@ -182,10 +201,26 @@ export default function DevisAI() {
             Generate professional construction estimates powered by AI — adapted to local country pricing
           </p>
         </div>
-        <Button onClick={() => setShowGenerate(true)} data-testid="button-new-devis" className="shrink-0">
-          <Plus className="w-4 h-4 mr-2" />
-          New Estimate
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          {selectedForFacture && (
+            <Button
+              variant="default"
+              className="gap-2 bg-teal-600 hover:bg-teal-700 text-white"
+              data-testid="button-generate-facture"
+              disabled={generateFactureMutation.isPending}
+              onClick={() => generateFactureMutation.mutate(selectedForFacture)}
+            >
+              {generateFactureMutation.isPending
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Receipt className="w-4 h-4" />}
+              Generate Facture
+            </Button>
+          )}
+          <Button onClick={() => setShowGenerate(true)} data-testid="button-new-devis" variant={selectedForFacture ? "outline" : "default"}>
+            <Plus className="w-4 h-4 mr-2" />
+            New Estimate
+          </Button>
+        </div>
       </div>
 
       {missingCompany && (
@@ -239,13 +274,22 @@ export default function DevisAI() {
           {list.map((d) => (
             <div
               key={d.id}
-              onClick={() => setSelectedDevis(d)}
-              className="border border-border rounded-xl p-4 bg-card hover:border-primary/30 hover:bg-primary/5 cursor-pointer transition-all"
+              className={`border rounded-xl p-4 bg-card transition-all ${selectedForFacture === d.id ? "border-teal-500/60 bg-teal-500/5" : "border-border hover:border-primary/30 hover:bg-primary/5"}`}
               data-testid={`card-devis-${d.id}`}
             >
               <div className="flex items-center gap-4">
-                {/* Left: title + meta + customer */}
-                <div className="flex-1 min-w-0">
+                {/* Radio selector for facture generation */}
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setSelectedForFacture(selectedForFacture === d.id ? null : d.id); }}
+                  className={`w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-all hover:scale-110 ${selectedForFacture === d.id ? "border-teal-500 bg-teal-500" : "border-muted-foreground/30 hover:border-teal-500/50"}`}
+                  data-testid={`select-devis-${d.id}`}
+                  title="Select for facture generation"
+                >
+                  {selectedForFacture === d.id && <div className="w-2 h-2 rounded-full bg-white" />}
+                </button>
+                {/* Left: title + meta + customer (opens detail) */}
+                <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setSelectedDevis(d)}>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-sm truncate">{d.title}</span>
                     <Badge variant="outline" className="text-xs">{d.countryCode} · {d.language}</Badge>

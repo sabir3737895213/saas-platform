@@ -336,6 +336,20 @@ export type InsertDevisSettings = z.infer<typeof insertDevisSettingsSchema>;
 export type Devis = typeof devis.$inferSelect;
 export type InsertDevis = z.infer<typeof insertDevisSchema>;
 
+export const factures = pgTable("factures", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  devisId: varchar("devis_id").notNull().references(() => devis.id, { onDelete: "cascade" }),
+  factureNumber: text("facture_number"),
+  status: text("status").notNull().default("DRAFT"),
+  issuedAt: timestamp("issued_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertFactureSchema = createInsertSchema(factures).omit({ id: true, createdAt: true });
+export type Facture = typeof factures.$inferSelect;
+export type InsertFacture = z.infer<typeof insertFactureSchema>;
+
 // Legacy compat
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

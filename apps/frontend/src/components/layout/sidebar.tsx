@@ -37,7 +37,7 @@ const NAV_GROUPS = [
     items: [
       { key: "devis-builder",        url: "/devis-builder",    icon: Hammer,       labelKey: "nav.devisBuilder",       badge: "New" },
       { key: "devis",                url: "/devis",            icon: HardHat,      labelKey: "nav.estimates" },
-      { key: "estimate-downloads",   url: "/devis/downloads",  icon: Download,     labelKey: "nav.estimate_downloads" },
+      { key: "estimate-downloads",   url: "/devis/downloads",  icon: Download,     labelKey: "nav.estimate_downloads", label: "Devis & Factures" },
       { key: "ai-agent",             url: "/ai-agent",         icon: Bot,          labelKey: "nav.aiAgent" },
       { key: "flow-builder",         url: "/flow-builder",     icon: GitBranch,    labelKey: "nav.flowBuilder",        label: "Flow Builder" },
     ],

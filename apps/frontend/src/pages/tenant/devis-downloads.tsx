@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import {
   Download, FileText, Loader2, AlertCircle,
   Bot, Send, X, ChevronRight, Search, Plus,
-  RefreshCw,
+  RefreshCw, Receipt,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +27,15 @@ interface DevisRow {
   currency: string;
   countryCode: string;
   vatRate: number | null;
+  createdAt: string;
+}
+
+interface FactureRow {
+  id: string;
+  devisId: string;
+  factureNumber: string | null;
+  status: string;
+  issuedAt: string;
   createdAt: string;
 }
 
@@ -66,6 +75,15 @@ export default function DevisDownloads() {
   const { data: estimates = [], isLoading, isError } = useQuery<DevisRow[]>({
     queryKey: ["/api/tenant/devis"],
   });
+
+  const { data: factures = [] } = useQuery<FactureRow[]>({
+    queryKey: ["/api/tenant/factures"],
+  });
+
+  const facturesByDevisId = factures.reduce<Record<string, FactureRow>>((acc, f) => {
+    acc[f.devisId] = f;
+    return acc;
+  }, {});
 
   const filteredEstimates = estimates
     .filter((est) => {
@@ -110,6 +128,28 @@ export default function DevisDownloads() {
       const a = document.createElement("a");
       a.href = url;
       a.download = `devis-${estimateNumber ?? id.slice(0, 8)}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  async function downloadFacturePdf(devisId: string, factureId: string, factureNumber: string | null) {
+    setDownloading(factureId);
+    try {
+      const resp = await fetch(`/api/tenant/devis/${devisId}/pdf?type=facture&factureId=${factureId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok) throw new Error("Download failed");
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `facture-${factureNumber ?? factureId.slice(0, 8)}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -251,96 +291,108 @@ export default function DevisDownloads() {
               </div>
             )}
 
-            {/* Estimate rows */}
+            {/* Estimate rows + linked factures */}
             {!isLoading && filteredEstimates.length > 0 && (
               <div
                 className="rounded-lg border border-border overflow-hidden"
                 data-testid="list-estimates"
               >
-                {filteredEstimates.map((est, idx) => (
-                  <div
-                    key={est.id}
-                    data-testid={`row-estimate-${est.id}`}
-                    className={`flex items-center gap-3 px-4 py-3 transition-colors ${
-                      idx !== filteredEstimates.length - 1 ? "border-b border-border" : ""
-                    } ${selectedId === est.id ? "bg-primary/5" : "hover:bg-muted/30"}`}
-                  >
-                    <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-
-                    {/* Info */}
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className="text-sm font-medium text-foreground truncate"
-                        data-testid={`text-title-${est.id}`}
+                {filteredEstimates.map((est, idx) => {
+                  const facture = facturesByDevisId[est.id] ?? null;
+                  const isLast = idx === filteredEstimates.length - 1 && !facture;
+                  return (
+                    <div key={est.id}>
+                      {/* ── Devis row ────────────────────────────────────── */}
+                      <div
+                        data-testid={`row-estimate-${est.id}`}
+                        className={`flex items-center gap-3 px-4 py-3 transition-colors ${
+                          !isLast ? "border-b border-border" : ""
+                        } ${selectedId === est.id ? "bg-primary/5" : "hover:bg-muted/30"}`}
                       >
-                        {est.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        #{est.estimateNumber ?? "—"} · {est.countryCode} ·{" "}
-                        {new Date(est.createdAt).toLocaleDateString()}
-                      </p>
+                        <FileText className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate" data-testid={`text-title-${est.id}`}>
+                            {est.title}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            #{est.estimateNumber ?? "—"} · {est.countryCode} ·{" "}
+                            {new Date(est.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+
+                        {est.total != null && (
+                          <span className="text-sm font-mono text-foreground hidden lg:block flex-shrink-0" data-testid={`text-total-${est.id}`}>
+                            {fmtMoney(est.total, est.currency)}
+                          </span>
+                        )}
+
+                        <Badge variant={STATUS_VARIANT[est.status] ?? "secondary"} data-testid={`status-${est.id}`} className="flex-shrink-0">
+                          {est.status}
+                        </Badge>
+
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button size="icon" variant={selectedId === est.id ? "default" : "ghost"} className="h-8 w-8" data-testid={`button-assistant-${est.id}`} onClick={() => openAssistant(est.id)}>
+                                <Bot className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">{t("devis.assistant.title")}</TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button size="icon" variant="ghost" className="h-8 w-8" data-testid={`button-download-${est.id}`} disabled={downloading === est.id} onClick={() => downloadPdf(est.id, est.estimateNumber)}>
+                                {downloading === est.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">{t("devis.assistant.download_pdf")}</TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </div>
+
+                      {/* ── Facture row (if exists) ───────────────────────── */}
+                      {facture && (
+                        <div
+                          data-testid={`row-facture-${facture.id}`}
+                          className={`flex items-center gap-3 pl-10 pr-4 py-2.5 bg-teal-500/5 border-t border-teal-500/15 ${!isLast || idx !== filteredEstimates.length - 1 ? "border-b border-border" : ""}`}
+                        >
+                          <Receipt className="h-3.5 w-3.5 text-teal-500 flex-shrink-0" />
+
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-teal-500">
+                              {facture.factureNumber ?? "—"}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">
+                              Facture · {new Date(facture.issuedAt).toLocaleDateString()}
+                            </p>
+                          </div>
+
+                          <Badge variant="outline" className="text-[10px] flex-shrink-0 border-teal-500/30 text-teal-500">
+                            {facture.status}
+                          </Badge>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7 hover:text-teal-500"
+                                data-testid={`button-download-facture-${facture.id}`}
+                                disabled={downloading === facture.id}
+                                onClick={() => downloadFacturePdf(est.id, facture.id, facture.factureNumber)}
+                              >
+                                {downloading === facture.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">Download Facture PDF</TooltipContent>
+                          </Tooltip>
+                        </div>
+                      )}
                     </div>
-
-                    {/* Total */}
-                    {est.total != null && (
-                      <span
-                        className="text-sm font-mono text-foreground hidden lg:block flex-shrink-0"
-                        data-testid={`text-total-${est.id}`}
-                      >
-                        {fmtMoney(est.total, est.currency)}
-                      </span>
-                    )}
-
-                    {/* Status */}
-                    <Badge
-                      variant={STATUS_VARIANT[est.status] ?? "secondary"}
-                      data-testid={`status-${est.id}`}
-                      className="flex-shrink-0"
-                    >
-                      {est.status}
-                    </Badge>
-
-                    {/* Action buttons */}
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant={selectedId === est.id ? "default" : "ghost"}
-                            className="h-8 w-8"
-                            data-testid={`button-assistant-${est.id}`}
-                            onClick={() => openAssistant(est.id)}
-                          >
-                            <Bot className="h-4 w-4" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top">
-                          {t("devis.assistant.title")}
-                        </TooltipContent>
-                      </Tooltip>
-
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8"
-                            data-testid={`button-download-${est.id}`}
-                            disabled={downloading === est.id}
-                            onClick={() => downloadPdf(est.id, est.estimateNumber)}
-                          >
-                            {downloading === est.id
-                              ? <Loader2 className="h-4 w-4 animate-spin" />
-                              : <Download className="h-4 w-4" />}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top">
-                          {t("devis.assistant.download_pdf")}
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

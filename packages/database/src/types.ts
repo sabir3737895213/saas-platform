@@ -228,3 +228,15 @@ export type InsertConversation = Omit<Conversation, "id" | "createdAt">;
 export type InsertMessage = Omit<Message, "id" | "createdAt">;
 export type InsertCampaign = Omit<Campaign, "id">;
 export type InsertAdmin = Omit<Admin, "id">;
+
+// ── Factures ───────────────────────────────────────────────────────────────
+export interface Facture {
+  id: string;
+  tenantId: string;
+  devisId: string;
+  factureNumber: string | null;
+  status: string;
+  issuedAt: Date;
+  createdAt: Date;
+}
+export type InsertFacture = Omit<Facture, "id" | "createdAt">;

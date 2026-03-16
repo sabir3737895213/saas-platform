@@ -608,29 +608,49 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       return res.status(422).json({ error: "Company profile incomplete: add a company name before generating a PDF." });
     }
 
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="devis-${d.estimateNumber ?? d.id.slice(0, 8)}.pdf"`);
+    // ── Optional facture mode ──────────────────────────────────────────────────
+    const isFactureMode = req.query.type === "facture";
+    let facture: Awaited<ReturnType<typeof storage.getFacture>> = undefined;
+    if (isFactureMode) {
+      const fid = String(req.query.factureId ?? "");
+      if (!fid) return res.status(400).json({ error: "factureId query param required" });
+      facture = await storage.getFacture(fid);
+      if (!facture || facture.devisId !== d.id || facture.tenantId !== req.tenant!.id) {
+        return res.status(404).json({ error: "Facture not found" });
+      }
+    }
 
-    const doc = new PDFDocument({ margin: 50, size: "A4", bufferPages: true });
-    doc.pipe(res);
-
-    const refStr = d.estimateNumber ?? d.id.slice(0, 8).toUpperCase();
-    const dateStr = new Date(d.createdAt).toLocaleDateString("fr-FR");
-
-    // Normalize city: title-case the stored raw value (e.g. "loussane" → "Loussane")
     const normalizeCity = (c: string | null): string | null => {
       if (!c || c.trim() === "" || c.toLowerCase() === "not specified") return null;
       return c.trim().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
     };
 
+    const filePrefix = isFactureMode ? "facture" : "devis";
+    const fileRef = isFactureMode
+      ? (facture!.factureNumber ?? facture!.id.slice(0, 8))
+      : (d.estimateNumber ?? d.id.slice(0, 8));
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filePrefix}-${fileRef}.pdf"`);
+
+    const doc = new PDFDocument({ margin: 50, size: "A4", bufferPages: true });
+    doc.pipe(res);
+
+    const refStr = isFactureMode
+      ? (facture!.factureNumber ?? facture!.id.slice(0, 8).toUpperCase())
+      : (d.estimateNumber ?? d.id.slice(0, 8).toUpperCase());
+    const dateStr = isFactureMode
+      ? new Date(facture!.issuedAt).toLocaleDateString("fr-FR")
+      : new Date(d.createdAt).toLocaleDateString("fr-FR");
+
     drawPdfHeader(doc, company, {
-      refLabel: "Réf",
+      refLabel: isFactureMode ? "Facture N°" : "Réf",
       refValue: refStr,
       date: dateStr,
       country: `${countryProfile.name} (${d.countryCode})`,
       city: normalizeCity(d.city),
-      status: d.status,
-    }, "DEVIS / ESTIMATE");
+      status: isFactureMode ? facture!.status : d.status,
+    }, isFactureMode ? "FACTURE" : "DEVIS / ESTIMATE");
 
     // ── Project title + description ───────────────────────────────────────────
     doc.fontSize(15).font("Helvetica-Bold").fillColor("#0f172a")
@@ -805,6 +825,35 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
   } catch (e: any) {
     console.error("[Devis PDF]", e.message);
     if (!res.headersSent) res.status(500).json({ error: e.message });
+  }
+});
+
+// POST /:id/facture — create a facture linked to this devis (deterministic)
+router.post("/:id/facture", async (req: AuthRequest, res: Response) => {
+  try {
+    const d = await storage.getDevis(req.params.id);
+    if (!d || d.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Not found" });
+
+    const existing = await storage.getFacturesForDevis(d.id);
+    if (existing.length > 0) {
+      return res.status(409).json({ error: "A facture already exists for this devis", facture: existing[0] });
+    }
+
+    const all = await storage.getFacturesByTenant(req.tenant!.id);
+    const year = new Date().getFullYear();
+    const seq = all.length + 1;
+    const factureNumber = `FAC-${year}-${String(seq).padStart(4, "0")}`;
+
+    const facture = await storage.createFacture({
+      tenantId: req.tenant!.id,
+      devisId: d.id,
+      factureNumber,
+      status: "DRAFT",
+      issuedAt: new Date(),
+    });
+    res.status(201).json(facture);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
   }
 });
 

@@ -939,4 +939,14 @@ router.post("/support-chat", async (req: AuthRequest, res: Response) => {
   }
 });
 
+// GET /factures — list all factures for the authenticated tenant
+router.get("/factures", async (req: AuthRequest, res: Response) => {
+  try {
+    const factures = await storage.getFacturesByTenant(req.tenant!.id);
+    res.json(factures);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 export default router;

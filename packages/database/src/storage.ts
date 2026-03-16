@@ -12,6 +12,7 @@ import {
   providerSecrets,
   mediaItems,
   tenantIntegrations,
+  factures as facturesTable,
 } from "@shared/schema";
 import type { ProviderSecret, TenantIntegration } from "@shared/schema";
 import type {
@@ -30,6 +31,7 @@ import type {
   Devis, InsertDevis,
   DevisSettings, InsertDevisSettings,
   MediaItem, InsertMediaItem,
+  Facture, InsertFacture,
 } from "./types.js";
 
 export interface IStorage {
@@ -195,6 +197,12 @@ export interface IStorage {
   createDevis(data: InsertDevis): Promise<Devis>;
   updateDevis(id: string, data: Partial<InsertDevis>): Promise<Devis>;
   deleteDevis(id: string): Promise<void>;
+
+  // ── Factures ──────────────────────────────────────────────────────────────
+  createFacture(data: InsertFacture): Promise<Facture>;
+  getFacture(id: string): Promise<Facture | undefined>;
+  getFacturesForDevis(devisId: string): Promise<Facture[]>;
+  getFacturesByTenant(tenantId: string): Promise<Facture[]>;
 
   // ── Media Library ─────────────────────────────────────────────────────────
   getMediaItems(tenantId: string): Promise<MediaItem[]>;
@@ -1043,6 +1051,25 @@ export class DrizzleStorage implements IStorage {
 
   async deleteDevis(id: string) {
     await db.delete(devisTable).where(eq(devisTable.id, id));
+  }
+
+  // ── Factures ──────────────────────────────────────────────────────────────
+  async createFacture(data: InsertFacture) {
+    const rows = await db.insert(facturesTable).values(data as any).returning();
+    return rows[0] as Facture;
+  }
+
+  async getFacture(id: string) {
+    const rows = await db.select().from(facturesTable).where(eq(facturesTable.id, id));
+    return rows[0] as Facture | undefined;
+  }
+
+  async getFacturesForDevis(devisId: string) {
+    return db.select().from(facturesTable).where(eq(facturesTable.devisId, devisId)) as Promise<Facture[]>;
+  }
+
+  async getFacturesByTenant(tenantId: string) {
+    return db.select().from(facturesTable).where(eq(facturesTable.tenantId, tenantId)).orderBy(desc(facturesTable.createdAt)) as Promise<Facture[]>;
   }
 
   // ── Media Library ──────────────────────────────────────────────────────────

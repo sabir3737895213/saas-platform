@@ -1,0 +1,104 @@
+Now do a safe additive micro-fix to introduce facture generation from devis.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break Devis Builder
+- Do NOT break devis generation
+- Do NOT break existing devis PDFs
+- Do NOT break customers
+- Do NOT break orders
+- Do NOT break billing, AI, or admin flows
+- Extend the devis/facture workflow safely
+
+TARGET AREAS:
+- /devis
+- /devis/downloads
+- sidebar label for devis downloads if needed
+
+CURRENT GOAL:
+We want to add professional facture/invoice generation based on an existing devis.
+
+PRODUCT REQUIREMENTS:
+
+1) GENERATE FACTURE FROM ONE SELECTED DEVIS
+On /devis:
+- add a small selection checkbox per devis row
+- allow selecting only one devis at a time
+- do NOT allow multiple devis selection
+- when one devis is selected, enable a "Generate Facture" action
+
+2) GENERATE FACTURE AUTOMATICALLY
+The facture should be generated automatically from the selected devis using the existing available data:
+- devis data
+- customer data if linked
+- company profile
+- totals / currency / VAT / line items
+- any safe AI/document generation logic already available
+
+IMPORTANT:
+Audit first whether facture should really use AI generation or whether it should be derived deterministically from the devis data.
+Prefer the safest and most reliable implementation.
+
+3) KEEP NEW ESTIMATE SAFE
+Do NOT blindly remove the ability to create a new estimate.
+Audit the current /devis page actions and preserve safe access to existing estimate creation.
+If the current "New Estimate" button should become secondary instead of primary, do it safely.
+
+4) STORE FACTURE AS A DOCUMENT LINKED TO ITS DEVIS
+A facture must be linked to exactly one devis.
+Use a clean persisted relationship.
+Do NOT create a loose unlinked file.
+
+5) /devis/downloads PAGE GROUPING
+On the downloads page, organize documents professionally:
+- each devis stays visible
+- if that devis has a facture, show the facture directly underneath it
+- do NOT mix devis and factures in unrelated order
+- grouping must be clear and readable
+
+6) SIDEBAR LABEL
+Audit whether "Téléchargements Devis" should be renamed to reflect the new reality.
+If yes, apply the smallest safe label update.
+
+7) SAFE SELECTION UX
+After facture generation:
+- clear the selected checkbox automatically
+- keep the page usable
+- do not leave stale selection state
+
+8) FUTURE-READY
+Build this so later we can extend it into:
+- facture status
+- payment tracking
+- invoice numbering
+- order/payment integration
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current /devis and /devis/downloads data flow
+3) whether facture should be AI-generated or deterministic from devis data
+4) exact smallest safe persisted facture model
+5) exact smallest safe UI plan for single devis selection
+6) exact smallest safe grouping plan for /devis/downloads
+7) whether the sidebar label should change
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how single devis selection now works
+3) how facture generation now works
+4) how facture is linked to its devis
+5) how /devis/downloads now groups devis and factures together
+6) how the button/action layout on /devis was updated safely
+7) confirmation that WhatsApp, conversations, devis generation, customers, orders, and existing PDFs remained untouched
