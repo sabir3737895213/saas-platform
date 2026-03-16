@@ -546,7 +546,7 @@ export class DrizzleStorage implements IStorage {
         planLimit,
         remaining,
         integrationCount: intCnt,
-        isLowBalance:     remaining <= 100 || pct >= 0.85,
+        isLowBalance:     remaining <= 100 || pct >= 0.95,
       };
     });
 

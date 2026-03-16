@@ -111,7 +111,7 @@ export default function BillingMonitor() {
           <CardContent className="p-4 flex items-start gap-3">
             <AlertTriangle className={`w-5 h-5 mt-0.5 shrink-0 ${!isLoading && (totals?.lowBalanceCount ?? 0) > 0 ? "text-red-500" : "text-muted-foreground"}`} />
             <div>
-              <p className="text-xs text-muted-foreground">Low-balance tenants</p>
+              <p className="text-xs text-muted-foreground">Critical balance tenants</p>
               {isLoading ? <Skeleton className="h-7 w-12 mt-1" /> : (
                 <p className={`text-2xl font-bold tabular-nums mt-0.5 ${(totals?.lowBalanceCount ?? 0) > 0 ? "text-red-500" : ""}`} data-testid="text-low-balance-count">
                   {totals?.lowBalanceCount ?? 0}

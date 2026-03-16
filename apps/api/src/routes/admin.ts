@@ -298,7 +298,7 @@ router.post("/ai-chat", adminMiddleware(), async (req: AdminRequest, res: Respon
       "",
       `=== BILLING & BALANCE (7-day window) ===`,
       `Tokens consumed in window: ${billing.totals.tokensInWindow.toLocaleString()}`,
-      `Low-balance tenants: ${billing.totals.lowBalanceCount} (≤100 tokens remaining OR ≥85% used)`,
+      `Low-balance tenants: ${billing.totals.lowBalanceCount} (≤100 tokens remaining OR ≥95% used — matches tenant Critical threshold)`,
       `Active integrations across platform: ${billing.totals.activeIntegrationCount}`,
       `Integration monthly revenue: €${billing.totals.integrationMonthlyEur.toFixed(2)}`,
       "",

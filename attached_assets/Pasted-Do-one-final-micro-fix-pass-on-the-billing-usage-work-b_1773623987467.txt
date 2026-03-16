@@ -1,0 +1,73 @@
+Do one final micro-fix pass on the billing/usage work before we move on.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Very small cleanup only
+- Do NOT touch token deduction logic
+- Do NOT redesign admin pages
+- Do NOT change integration billing behavior
+- Just close the 2 remaining inconsistencies cleanly
+
+MICRO-FIX 1 — LOW-BALANCE LOGIC ALIGNMENT
+
+Current issue:
+Tenant-side warning logic and admin-side low-balance logic are not fully aligned.
+
+Tenant side:
+- urgent if remaining <= 100
+- warning by ratio
+
+Admin side:
+- low balance if remaining <= 100 OR >= 85% consumed
+
+This may be acceptable internally, but it creates inconsistency and potential confusion.
+
+TASK:
+Audit both sides and make the logic clean and explicit.
+
+Preferred outcome:
+- either unify the thresholds
+- or keep both but make the labels/status meanings explicit and consistent
+
+For example:
+- Critical = <= 100 remaining
+- Low = below warning ratio
+- High Usage = >= 85% consumed
+
+Do the smallest safe cleanup so the system is internally coherent.
+
+MICRO-FIX 2 — VERIFY BILLING MONITOR PAGE FILE
+
+Current issue:
+The previous summary said a new page file billing-monitor.tsx was created,
+but it did not appear clearly in the git diff summary.
+
+TASK:
+Verify that:
+- the billing monitor page file really exists
+- it is the file actually used by the route
+- it is tracked properly
+- there is no untracked/local-only page confusion
+
+If anything is missing or inconsistent, fix it cleanly.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact current tenant/admin low-balance logic
+3) whether billing-monitor.tsx truly exists and is wired correctly
+4) exact smallest safe cleanup plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how low-balance logic is now aligned or clarified
+3) confirmation that billing-monitor.tsx exists and is correctly wired
+4) confirmation that token logic remained untouched
