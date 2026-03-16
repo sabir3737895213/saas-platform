@@ -255,17 +255,30 @@ export default function DevisAI() {
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {d.estimateNumber ? `${d.estimateNumber} · ` : ""}{d.items.length} items · {new Date(d.createdAt).toLocaleDateString("fr-FR")}
-                  </p>
-                  {(d.customerName || d.customerCompanyName) && (
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <User className="h-3 w-3 text-muted-foreground/60 flex-shrink-0" />
-                      <span className="text-xs text-muted-foreground truncate">
-                        {[d.customerName, d.customerCompanyName].filter(Boolean).join(" — ")}
-                      </span>
-                    </div>
-                  )}
+                  <div className="flex items-center flex-wrap gap-x-1 text-xs text-muted-foreground mt-0.5">
+                    {d.estimateNumber && <span>{d.estimateNumber}</span>}
+                    {d.estimateNumber && <span>·</span>}
+                    <span>{d.items.length} items</span>
+                    <span>·</span>
+                    <span>{new Date(d.createdAt).toLocaleDateString("fr-FR")}</span>
+                    {(d.customerName || d.customerCompanyName) && (
+                      <>
+                        <span>·</span>
+                        <User className="h-3 w-3 text-muted-foreground/60 flex-shrink-0" />
+                        <span className="truncate max-w-[160px]">
+                          {d.customerCompanyName
+                            ? d.customerCompanyName
+                            : d.customerName}
+                        </span>
+                        {d.customerCompanyName && (
+                          <span className="text-[10px] bg-muted/60 text-muted-foreground/70 rounded px-1 leading-4">Company</span>
+                        )}
+                        {!d.customerCompanyName && d.customerName && (
+                          <span className="text-[10px] bg-muted/60 text-muted-foreground/70 rounded px-1 leading-4">Individual</span>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {/* Center: workflow toggles */}
