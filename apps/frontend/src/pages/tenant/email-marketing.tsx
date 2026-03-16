@@ -16,7 +16,7 @@ import {
   PieChart, Pie, Cell,
 } from "recharts";
 import {
-  Mail, Upload, Plus, Send, Trash2, BarChart2, Users, FileText,
+  Mail, Upload, Plus, Send, Trash2, BarChart2, Users, FileText, Link as LinkIcon,
   Calendar, CheckCircle, XCircle, Clock, AlertTriangle, FlaskConical,
   TrendingUp, Inbox,
 } from "lucide-react";
@@ -26,6 +26,7 @@ import type { Tenant } from "@shared/schema";
 
 interface EmailHealth { resendConfigured: boolean; fromEmailMasked: string | null; redisConfigured: boolean; tenantConfigured?: boolean }
 interface EmailConfig { configured: boolean; resendFromEmail: string | null }
+interface EmailTemplate { id: string; name: string; heading: string | null; subtext: string | null; imageUrl: string | null; ctaText: string | null; ctaUrl: string | null; createdAt: string; updatedAt: string }
 interface Contact { id: string; email: string; firstName: string | null; lastName: string | null; unsubscribedAt: string | null; createdAt: string | null }
 interface Campaign { id: string; name: string; subject: string; content: string; status: string; scheduledAt: string | null; sentCount: number | null; failedCount: number | null; createdAt: string | null }
 interface EmailLog { id: string; email: string; status: string; resendId: string | null; error: string | null; createdAt: string | null }
@@ -88,6 +89,14 @@ export default function EmailMarketing() {
   const [showConfigForm, setShowConfigForm] = useState(false);
   const [cfgApiKey, setCfgApiKey] = useState("");
   const [cfgFromEmail, setCfgFromEmail] = useState("");
+  const [showTemplateDialog, setShowTemplateDialog] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
+  const [tplName, setTplName] = useState("");
+  const [tplHeading, setTplHeading] = useState("");
+  const [tplSubtext, setTplSubtext] = useState("");
+  const [tplImageUrl, setTplImageUrl] = useState("");
+  const [tplCtaText, setTplCtaText] = useState("");
+  const [tplCtaUrl, setTplCtaUrl] = useState("");
 
   const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
   const paymentVerified = tenant?.paymentVerified;
@@ -135,6 +144,70 @@ export default function EmailMarketing() {
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/email-config"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/health"] });
       toast({ title: "Email configuration removed" });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  // ── Template helpers ────────────────────────────────────────────────────────
+  const openNewTemplate = () => {
+    setEditingTemplate(null);
+    setTplName(""); setTplHeading(""); setTplSubtext(""); setTplImageUrl(""); setTplCtaText(""); setTplCtaUrl("");
+    setShowTemplateDialog(true);
+  };
+
+  const openEditTemplate = (t: EmailTemplate) => {
+    setEditingTemplate(t);
+    setTplName(t.name); setTplHeading(t.heading ?? ""); setTplSubtext(t.subtext ?? "");
+    setTplImageUrl(t.imageUrl ?? ""); setTplCtaText(t.ctaText ?? ""); setTplCtaUrl(t.ctaUrl ?? "");
+    setShowTemplateDialog(true);
+  };
+
+  const { data: emailTemplates = [] } = useQuery<EmailTemplate[]>({
+    queryKey: ["/api/tenant/email/templates"],
+    enabled: !!paymentVerified,
+  });
+
+  const createTemplateMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/tenant/email/templates", {
+        name: tplName, heading: tplHeading, subtext: tplSubtext,
+        imageUrl: tplImageUrl, ctaText: tplCtaText, ctaUrl: tplCtaUrl,
+      });
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error ?? "Failed"); }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/templates"] });
+      setShowTemplateDialog(false);
+      toast({ title: "Template saved" });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const updateTemplateMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("PATCH", `/api/tenant/email/templates/${editingTemplate!.id}`, {
+        name: tplName, heading: tplHeading, subtext: tplSubtext,
+        imageUrl: tplImageUrl, ctaText: tplCtaText, ctaUrl: tplCtaUrl,
+      });
+      if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error ?? "Failed"); }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/templates"] });
+      setShowTemplateDialog(false);
+      toast({ title: "Template updated" });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const deleteTemplateMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/tenant/email/templates/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/templates"] });
+      toast({ title: "Template deleted" });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -677,6 +750,9 @@ export default function EmailMarketing() {
             Campaigns {campaigns?.length ? <span className="ml-1.5 text-xs text-muted-foreground">({campaigns.length})</span> : null}
           </TabsTrigger>
           <TabsTrigger value="analytics" data-testid="tab-analytics">Analytics</TabsTrigger>
+          <TabsTrigger value="templates" data-testid="tab-templates">
+            Templates {emailTemplates.length ? <span className="ml-1.5 text-xs text-muted-foreground">({emailTemplates.length})</span> : null}
+          </TabsTrigger>
         </TabsList>
 
         {/* ── Contacts Tab ─────────────────────────────────────────────────── */}
@@ -916,6 +992,78 @@ export default function EmailMarketing() {
             </Card>
           )}
         </TabsContent>
+
+        {/* ── Templates Tab ──────────────────────────────────────────────────── */}
+        <TabsContent value="templates" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-medium text-muted-foreground">
+              {emailTemplates.length} saved template{emailTemplates.length !== 1 ? "s" : ""}
+            </h2>
+            <Button size="sm" onClick={openNewTemplate} data-testid="button-new-template">
+              <Plus className="w-4 h-4 mr-2" /> New Template
+            </Button>
+          </div>
+
+          {emailTemplates.length === 0 ? (
+            <Card className="rounded-xl border-border/60">
+              <CardContent className="flex flex-col items-center justify-center py-16 text-center gap-3">
+                <Mail className="w-10 h-10 text-muted-foreground/40" />
+                <p className="text-sm text-muted-foreground">No templates yet.</p>
+                <p className="text-xs text-muted-foreground max-w-xs">
+                  Create reusable email blocks with heading, image, and a CTA button to speed up your campaigns.
+                </p>
+                <Button size="sm" variant="outline" onClick={openNewTemplate} data-testid="button-new-template-empty">
+                  Create your first template
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {emailTemplates.map((tpl) => (
+                <Card key={tpl.id} className="rounded-xl border-border/60 flex flex-col" data-testid={`card-template-${tpl.id}`}>
+                  {tpl.imageUrl && (
+                    <div className="h-36 rounded-t-xl overflow-hidden bg-muted">
+                      <img src={tpl.imageUrl} alt={tpl.heading ?? tpl.name} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                  <CardContent className="flex-1 p-4 space-y-2">
+                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide truncate">{tpl.name}</p>
+                    {tpl.heading && <p className="font-semibold text-sm leading-snug line-clamp-2">{tpl.heading}</p>}
+                    {tpl.subtext && <p className="text-xs text-muted-foreground line-clamp-2">{tpl.subtext}</p>}
+                    {tpl.ctaUrl && (
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1 truncate">
+                        <LinkIcon className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{tpl.ctaUrl}</span>
+                      </div>
+                    )}
+                    {tpl.ctaText && (
+                      <div className="pt-1">
+                        <span className="inline-block px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+                          {tpl.ctaText}
+                        </span>
+                      </div>
+                    )}
+                  </CardContent>
+                  <div className="flex items-center gap-1 px-4 pb-3">
+                    <Button size="sm" variant="outline" className="flex-1 h-7 text-xs" onClick={() => openEditTemplate(tpl)} data-testid={`button-edit-template-${tpl.id}`}>
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-destructive hover:text-destructive"
+                      onClick={() => deleteTemplateMutation.mutate(tpl.id)}
+                      disabled={deleteTemplateMutation.isPending}
+                      data-testid={`button-delete-template-${tpl.id}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
       </Tabs>
 
       {/* ── New Campaign Dialog ───────────────────────────────────────────── */}
@@ -930,6 +1078,75 @@ export default function EmailMarketing() {
               queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/campaigns"] });
             }}
           />
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Template Create / Edit Dialog ─────────────────────────────────── */}
+      <Dialog open={showTemplateDialog} onOpenChange={setShowTemplateDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingTemplate ? "Edit Template" : "New Email Template"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="tpl-name" className="text-xs font-medium">Template Name <span className="text-destructive">*</span></Label>
+              <Input id="tpl-name" placeholder="e.g. Summer Sale Banner" value={tplName} onChange={e => setTplName(e.target.value)} data-testid="input-tpl-name" />
+              <p className="text-xs text-muted-foreground">Internal reference only — customers won't see this.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tpl-heading" className="text-xs font-medium">Email Heading / Title</Label>
+              <Input id="tpl-heading" placeholder="e.g. 🎉 Big Summer Sale — up to 50% off" value={tplHeading} onChange={e => setTplHeading(e.target.value)} data-testid="input-tpl-heading" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tpl-subtext" className="text-xs font-medium">Subtitle / Short Description</Label>
+              <textarea
+                id="tpl-subtext"
+                className="w-full min-h-[64px] rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
+                placeholder="A short line describing the promotion or campaign..."
+                value={tplSubtext}
+                onChange={e => setTplSubtext(e.target.value)}
+                data-testid="input-tpl-subtext"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tpl-image" className="text-xs font-medium">Banner / Image URL</Label>
+              <Input id="tpl-image" type="url" placeholder="https://cdn.example.com/banner.jpg" value={tplImageUrl} onChange={e => setTplImageUrl(e.target.value)} data-testid="input-tpl-image-url" />
+              <p className="text-xs text-muted-foreground">Paste any public image link (e.g. from your Media Library or Canva export).</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="tpl-cta-text" className="text-xs font-medium">CTA Button Text</Label>
+                <Input id="tpl-cta-text" placeholder="e.g. Shop Now" value={tplCtaText} onChange={e => setTplCtaText(e.target.value)} data-testid="input-tpl-cta-text" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="tpl-cta-url" className="text-xs font-medium">CTA Target URL</Label>
+                <Input id="tpl-cta-url" type="url" placeholder="https://yourstore.com/sale" value={tplCtaUrl} onChange={e => setTplCtaUrl(e.target.value)} data-testid="input-tpl-cta-url" />
+              </div>
+            </div>
+            {tplCtaUrl && (
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50 border border-border/50">
+                <LinkIcon className="w-3.5 h-3.5 mt-0.5 text-muted-foreground shrink-0" />
+                <div className="text-xs text-muted-foreground min-w-0">
+                  <p className="font-medium text-foreground mb-0.5">Traffic destination</p>
+                  <p className="truncate">{tplCtaUrl}</p>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button variant="ghost" size="sm" onClick={() => setShowTemplateDialog(false)} data-testid="button-tpl-cancel">Cancel</Button>
+            <Button
+              size="sm"
+              onClick={() => editingTemplate ? updateTemplateMutation.mutate() : createTemplateMutation.mutate()}
+              disabled={!tplName.trim() || createTemplateMutation.isPending || updateTemplateMutation.isPending}
+              data-testid="button-tpl-save"
+            >
+              {(createTemplateMutation.isPending || updateTemplateMutation.isPending)
+                ? <><Clock className="w-3.5 h-3.5 mr-2 animate-spin" /> Saving…</>
+                : <><CheckCircle className="w-3.5 h-3.5 mr-2" /> {editingTemplate ? "Update Template" : "Save Template"}</>
+              }
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

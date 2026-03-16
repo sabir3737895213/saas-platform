@@ -14,6 +14,7 @@ import {
   tenantIntegrations,
   factures as facturesTable,
   tenantEmailConfig as tenantEmailConfigTable,
+  emailTemplates,
 } from "@shared/schema";
 import type { ProviderSecret, TenantIntegration } from "@shared/schema";
 import type {
@@ -33,6 +34,7 @@ import type {
   DevisSettings, InsertDevisSettings,
   MediaItem, InsertMediaItem,
   Facture, InsertFacture,
+  EmailTemplate, InsertEmailTemplate,
 } from "./types.js";
 
 export interface IStorage {
@@ -1205,6 +1207,43 @@ export class DrizzleStorage implements IStorage {
 
   async getAllProviderSecrets(provider: string): Promise<ProviderSecret[]> {
     return db.select().from(providerSecrets).where(eq(providerSecrets.provider, provider));
+  }
+
+  // ── Email Templates ────────────────────────────────────────────────────────
+  async getEmailTemplates(tenantId: string): Promise<EmailTemplate[]> {
+    return db
+      .select()
+      .from(emailTemplates)
+      .where(eq(emailTemplates.tenantId, tenantId))
+      .orderBy(desc(emailTemplates.createdAt));
+  }
+
+  async getEmailTemplate(id: string, tenantId: string): Promise<EmailTemplate | undefined> {
+    const rows = await db
+      .select()
+      .from(emailTemplates)
+      .where(and(eq(emailTemplates.id, id), eq(emailTemplates.tenantId, tenantId)));
+    return rows[0];
+  }
+
+  async createEmailTemplate(data: InsertEmailTemplate): Promise<EmailTemplate> {
+    const rows = await db.insert(emailTemplates).values(data).returning();
+    return rows[0];
+  }
+
+  async updateEmailTemplate(id: string, tenantId: string, data: Partial<InsertEmailTemplate>): Promise<EmailTemplate | undefined> {
+    const rows = await db
+      .update(emailTemplates)
+      .set({ ...data, updatedAt: new Date() })
+      .where(and(eq(emailTemplates.id, id), eq(emailTemplates.tenantId, tenantId)))
+      .returning();
+    return rows[0];
+  }
+
+  async deleteEmailTemplate(id: string, tenantId: string): Promise<void> {
+    await db
+      .delete(emailTemplates)
+      .where(and(eq(emailTemplates.id, id), eq(emailTemplates.tenantId, tenantId)));
   }
 
   async upsertProviderSecret(provider: string, key: string, encryptedValue: string, hint: string): Promise<ProviderSecret> {

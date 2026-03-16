@@ -248,3 +248,18 @@ export interface Facture {
   createdAt: Date;
 }
 export type InsertFacture = Omit<Facture, "id" | "createdAt">;
+
+// ── Email Templates ────────────────────────────────────────────────────────────
+export interface EmailTemplate {
+  id: string;
+  tenantId: string;
+  name: string;
+  heading: string | null;
+  subtext: string | null;
+  imageUrl: string | null;
+  ctaText: string | null;
+  ctaUrl: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export type InsertEmailTemplate = Omit<EmailTemplate, "id" | "createdAt" | "updatedAt">;

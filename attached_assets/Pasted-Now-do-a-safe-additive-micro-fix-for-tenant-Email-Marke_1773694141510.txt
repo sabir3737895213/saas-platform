@@ -1,0 +1,92 @@
+Now do a safe additive micro-fix for tenant Email Marketing templates/forms.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing, AI, or admin flows
+- Do NOT redesign the whole Email Marketing system
+- Only extend Email Marketing with reusable marketing form/template support
+
+TARGET:
+- tenant sidebar page: /email-marketing
+
+CURRENT GOAL:
+We want tenants to be able to create and save reusable email marketing forms/templates inside the SaaS.
+
+PRODUCT INTENT:
+Many tenants prepare marketing visuals externally (for example in Canva) and need reusable campaign blocks/forms inside the SaaS.
+They should be able to build, save, and reuse multiple email marketing templates.
+
+REQUIREMENTS:
+
+1) TEMPLATE / FORM CATALOG
+Add a tenant-level catalog for saved email marketing templates/forms.
+A tenant should be able to save many of them (20, 50, more if needed) and reuse them later.
+
+2) SIMPLE TEMPLATE BUILDER
+Add the smallest safe builder/form so a tenant can create a reusable marketing template.
+
+At minimum support:
+- template name
+- title / heading
+- optional subtitle / short text
+- image or banner
+- CTA button text
+- CTA target URL
+
+If safe and easy, also support a simple product/card section, but do NOT overbuild a full email designer in this phase.
+
+3) TRAFFIC / CTA URL
+The tenant must be able to enter the URL where traffic should go when the customer clicks:
+- product page
+- category page
+- landing page
+- checkout page
+- other target URL
+
+4) SAVED TEMPLATE MANAGEMENT
+The tenant should be able to:
+- create template
+- edit template
+- delete template
+- view saved templates
+- select one later for campaign usage
+
+5) KEEP IT SAFE AND SMALL
+This is not a full Canva clone.
+Do the smallest safe reusable template/catalog layer inside Email Marketing.
+
+6) FUTURE-READY
+Build this so later it can support:
+- richer layout blocks
+- product sections
+- template duplication
+- campaign template selection
+- preview/send flow
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current email marketing page flow
+3) exact smallest safe data model for saved templates/forms
+4) exact smallest safe UI plan
+5) how this stays additive without breaking existing email configuration
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how tenants can now create and save marketing templates/forms
+3) how CTA URL targeting now works
+4) how saved templates are listed/reused
+5) confirmation that WhatsApp, conversations, devis, orders, and existing email config remained untouched

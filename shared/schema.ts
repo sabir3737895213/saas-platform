@@ -418,3 +418,21 @@ export const tenantIntegrations = pgTable("tenant_integrations", {
 ]);
 
 export type TenantIntegration = typeof tenantIntegrations.$inferSelect;
+
+// ── Email Templates ───────────────────────────────────────────────────────────
+export const emailTemplates = pgTable("email_templates", {
+  id:        varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId:  varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  name:      text("name").notNull(),
+  heading:   text("heading"),
+  subtext:   text("subtext"),
+  imageUrl:  text("image_url"),
+  ctaText:   text("cta_text"),
+  ctaUrl:    text("cta_url"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertEmailTemplateSchema = createInsertSchema(emailTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export type EmailTemplate       = typeof emailTemplates.$inferSelect;
+export type InsertEmailTemplate = z.infer<typeof insertEmailTemplateSchema>;

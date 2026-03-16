@@ -369,6 +369,51 @@ router.post("/test-send", async (req: Request, res: Response) => {
   }
 });
 
+// ── Email Templates ───────────────────────────────────────────────────────────
+
+router.get("/templates", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant.id;
+  const templates = await storage.getEmailTemplates(tenantId);
+  res.json(templates);
+});
+
+router.post("/templates", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant.id;
+  const { name, heading, subtext, imageUrl, ctaText, ctaUrl } = req.body;
+  if (!name?.trim()) return res.status(400).json({ error: "Template name is required" });
+  const template = await storage.createEmailTemplate({
+    tenantId, name: name.trim(),
+    heading: heading?.trim() || null,
+    subtext: subtext?.trim() || null,
+    imageUrl: imageUrl?.trim() || null,
+    ctaText: ctaText?.trim() || null,
+    ctaUrl: ctaUrl?.trim() || null,
+  });
+  res.status(201).json(template);
+});
+
+router.patch("/templates/:id", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant.id;
+  const { id } = req.params;
+  const { name, heading, subtext, imageUrl, ctaText, ctaUrl } = req.body;
+  const update: Record<string, string | null> = {};
+  if (name !== undefined)     update.name     = name?.trim() || null;
+  if (heading !== undefined)  update.heading  = heading?.trim()  || null;
+  if (subtext !== undefined)  update.subtext  = subtext?.trim()  || null;
+  if (imageUrl !== undefined) update.imageUrl = imageUrl?.trim() || null;
+  if (ctaText !== undefined)  update.ctaText  = ctaText?.trim()  || null;
+  if (ctaUrl !== undefined)   update.ctaUrl   = ctaUrl?.trim()   || null;
+  const template = await storage.updateEmailTemplate(id, tenantId, update as any);
+  if (!template) return res.status(404).json({ error: "Template not found" });
+  res.json(template);
+});
+
+router.delete("/templates/:id", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant.id;
+  await storage.deleteEmailTemplate(req.params.id, tenantId);
+  res.json({ ok: true });
+});
+
 // ── Stats ─────────────────────────────────────────────────────────────────────
 
 router.get("/stats", async (req: Request, res: Response) => {
