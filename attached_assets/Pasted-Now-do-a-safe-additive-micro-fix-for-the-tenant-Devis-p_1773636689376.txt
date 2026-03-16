@@ -1,0 +1,127 @@
+Now do a safe additive micro-fix for the tenant Devis page.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break Devis Builder
+- Do NOT break devis generation
+- Do NOT break PDF output
+- Do NOT break customers
+- Do NOT break orders
+- Do NOT break billing, AI, or admin flows
+- Only extend the saved devis model and the /devis page UI safely
+
+TARGET:
+- tenant sidebar item: /devis
+- Devis AI list page
+
+CURRENT GOAL:
+The Devis page should become more professional and useful by:
+1) showing which client each devis belongs to
+2) showing simple workflow stages for each devis
+3) showing global stats for those workflow stages
+
+REQUIREMENTS:
+
+1) SHOW CUSTOMER NAME ON EACH DEVIS
+Each devis row/card on /devis should show the linked client name/company if the devis is linked to a selected customer.
+Use the customer data already linked through customerId.
+If no customer is linked, keep a safe fallback such as no label or "No client".
+
+2) ADD SIMPLE DEVIS WORKFLOW STAGES
+Each devis should have a clear business stage.
+Use 4 stages:
+- estimate
+- in_progress
+- invoiced
+- paid
+
+Business meaning:
+- estimate = devis created
+- in_progress = work started
+- invoiced = invoice issued
+- paid = customer paid
+
+3) USE ONE CANONICAL STATUS FIELD
+Implement the smallest safe persisted status model for devis.
+Do NOT create a fragile four-boolean system.
+Use one canonical field for the current stage.
+
+4) IMPORTANT UI REQUIREMENT FOR WORKFLOW
+On the /devis list page, each devis row should display 4 horizontal workflow toggles/check steps styled like compact switches, similar to the provided reference.
+
+Each one must have its label shown above it:
+
+- Devis
+- Travaux
+- Facture
+- Payé
+
+Important:
+- keep one canonical persisted status field in the backend
+- do NOT store four independent booleans unless absolutely necessary
+- the UI should visually render the 4 stages as progressive toggles/check steps
+- if the devis is at a later stage, previous stages should appear completed
+
+Example:
+- status = estimate     → only Devis is active
+- status = in_progress  → Devis + Travaux active
+- status = invoiced     → Devis + Travaux + Facture active
+- status = paid         → all 4 active
+
+The row must stay clean and readable:
+- title and meta on the left
+- workflow toggles centered or inline
+- amount on the right
+
+5) GLOBAL STATS ON /devis
+Keep the existing useful stats like:
+- Total Estimates
+- Combined Value
+
+Then add workflow-related stats based on the new stages, such as:
+- In Progress
+- Invoiced
+- Paid
+
+Audit whether "Pending Prices" should remain or be replaced.
+Do the smallest safe product decision.
+
+6) KEEP IT ADDITIVE
+This must not change estimate generation behavior.
+It must only extend the saved devis model and the /devis page presentation.
+
+7) FUTURE-READY
+Build this so later we can connect:
+- customer detail pages
+- invoice flows
+- order/payment flows
+without reworking the devis list again
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current /devis list data flow
+3) how customerId is currently stored and available
+4) exact smallest safe status model for devis
+5) exact smallest safe UI/statistics plan
+6) whether Pending Prices should stay or be replaced
+7) how you will keep this fully additive without breaking existing services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how customer names now appear on /devis
+3) how the 4 devis workflow stages now work
+4) how the workflow toggles are rendered in the row UI
+5) how the global statistics were updated
+6) confirmation that Devis Builder, PDF generation, customers, orders, WhatsApp, and conversations remained untouched

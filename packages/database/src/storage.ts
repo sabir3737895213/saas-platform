@@ -190,7 +190,7 @@ export interface IStorage {
   allocateEstimateNumber(tenantId: string): Promise<string>;
   getDevisSettings(tenantId: string): Promise<DevisSettings | undefined>;
   upsertDevisSettings(data: InsertDevisSettings): Promise<DevisSettings>;
-  getDevisList(tenantId: string): Promise<Devis[]>;
+  getDevisList(tenantId: string): Promise<Array<Devis & { customerName?: string | null; customerCompanyName?: string | null }>>;
   getDevis(id: string): Promise<Devis | undefined>;
   createDevis(data: InsertDevis): Promise<Devis>;
   updateDevis(id: string, data: Partial<InsertDevis>): Promise<Devis>;
@@ -965,11 +965,41 @@ export class DrizzleStorage implements IStorage {
 
   async getDevisList(tenantId: string) {
     const rows = await db
-      .select()
+      .select({
+        id: devisTable.id,
+        tenantId: devisTable.tenantId,
+        title: devisTable.title,
+        countryCode: devisTable.countryCode,
+        currency: devisTable.currency,
+        language: devisTable.language,
+        vatRate: devisTable.vatRate,
+        items: devisTable.items,
+        globalAssumptions: devisTable.globalAssumptions,
+        clientQuestions: devisTable.clientQuestions,
+        exclusions: devisTable.exclusions,
+        pricingNotes: devisTable.pricingNotes,
+        subtotal: devisTable.subtotal,
+        vatAmount: devisTable.vatAmount,
+        total: devisTable.total,
+        userRequest: devisTable.userRequest,
+        status: devisTable.status,
+        city: devisTable.city,
+        marginPct: devisTable.marginPct,
+        tradeTypes: devisTable.tradeTypes,
+        estimateNumber: devisTable.estimateNumber,
+        description: devisTable.description,
+        customerId: devisTable.customerId,
+        workflowStage: devisTable.workflowStage,
+        createdAt: devisTable.createdAt,
+        updatedAt: devisTable.updatedAt,
+        customerName: customers.name,
+        customerCompanyName: customers.companyName,
+      })
       .from(devisTable)
+      .leftJoin(customers, eq(devisTable.customerId, customers.id))
       .where(eq(devisTable.tenantId, tenantId))
       .orderBy(desc(devisTable.createdAt));
-    return rows as Devis[];
+    return rows as Array<Devis & { customerName?: string | null; customerCompanyName?: string | null }>;
   }
 
   async getDevis(id: string) {

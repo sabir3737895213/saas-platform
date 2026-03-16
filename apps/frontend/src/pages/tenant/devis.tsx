@@ -18,7 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
   HardHat, Plus, Trash2, Download, ChevronDown, ChevronUp,
-  Globe, Loader2, AlertTriangle, CheckCircle, FileText,
+  Globe, Loader2, AlertTriangle, CheckCircle, FileText, Check, User,
+  TrendingUp, Receipt, BadgeCheck,
 } from "lucide-react";
 
 interface CountryOption { code: string; name: string; currency: string; vatRate: number; languages: string[] }
@@ -28,7 +29,13 @@ interface Devis {
   items: DevisItem[]; globalAssumptions: string[]; clientQuestions: string[]; exclusions: string[];
   pricingNotes: string | null; subtotal: number | null; vatAmount: number | null; total: number | null;
   status: string; createdAt: string; userRequest: any;
+  workflowStage: string; customerId: string | null;
+  customerName: string | null; customerCompanyName: string | null;
 }
+
+const WORKFLOW_STAGES = ["estimate", "in_progress", "invoiced", "paid"] as const;
+type WorkflowStage = typeof WORKFLOW_STAGES[number];
+const STAGE_LABELS: Record<WorkflowStage, string> = { estimate: "Devis", in_progress: "Travaux", invoiced: "Facture", paid: "Payé" };
 
 const generateSchema = z.object({
   countryCode: z.string().min(2, "Select a country"),
@@ -109,6 +116,13 @@ export default function DevisAI() {
     },
   });
 
+  const stageMutation = useMutation({
+    mutationFn: ({ id, stage }: { id: string; stage: string }) =>
+      apiRequest("PUT", `/api/tenant/devis/${id}`, { workflowStage: stage }).then((r) => r.json()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["/api/tenant/devis"] }),
+    onError: (e: any) => toast({ variant: "destructive", title: "Update failed", description: e.message }),
+  });
+
   const onGenerate = (values: GenerateFormValues) => generateMutation.mutate(values);
 
   async function downloadPdf(id: string, estimateNumber: number | string | null) {
@@ -148,8 +162,12 @@ export default function DevisAI() {
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const totalValue = list.reduce((s, d) => s + (d.total ?? 0), 0);
-  const hasTBDCount = list.filter((d) => hasTBD(d.items)).length;
   const countryLabel = (code: string) => countries.find((c) => c.code === code)?.name ?? code;
+  const stageCount = (s: WorkflowStage) => list.filter((d) => d.workflowStage === s).length;
+  const inProgressCount = stageCount("in_progress");
+  const invoicedCount = stageCount("invoiced");
+  const paidCount = stageCount("paid");
+  const paidValue = list.filter((d) => d.workflowStage === "paid").reduce((s, d) => s + (d.total ?? 0), 0);
 
   return (
     <div className="p-6 space-y-6">
@@ -187,16 +205,18 @@ export default function DevisAI() {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
-          { label: "Total Estimates", value: String(list.length), icon: FileText },
-          { label: "Combined Value", value: list.length > 0 ? `${list[0]?.currency ?? "EUR"} ${totalValue.toLocaleString("fr-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—", icon: Globe },
-          { label: "Pending Prices", value: String(hasTBDCount), icon: AlertTriangle },
-        ].map(({ label, value, icon: Icon }) => (
+          { label: "Total Estimates", value: String(list.length), icon: FileText, color: "text-muted-foreground" },
+          { label: "Combined Value", value: list.length > 0 ? `${list[0]?.currency ?? "EUR"} ${totalValue.toLocaleString("fr-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—", icon: Globe, color: "text-muted-foreground" },
+          { label: "In Progress", value: String(inProgressCount), icon: TrendingUp, color: "text-blue-400" },
+          { label: "Invoiced", value: String(invoicedCount), icon: Receipt, color: "text-amber-400" },
+          { label: "Paid", value: String(paidCount), icon: BadgeCheck, color: "text-teal-400" },
+        ].map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="border border-border rounded-xl p-4 bg-card">
-            <div className="flex items-center gap-2 text-muted-foreground mb-1">
+            <div className={`flex items-center gap-2 mb-1 ${color}`}>
               <Icon className="w-4 h-4" />
-              <span className="text-xs">{label}</span>
+              <span className="text-xs text-muted-foreground">{label}</span>
             </div>
             <p className="text-xl font-semibold" data-testid={`stat-${label.replace(/\s+/g, "-").toLowerCase()}`}>{value}</p>
           </div>
@@ -223,23 +243,66 @@ export default function DevisAI() {
               className="border border-border rounded-xl p-4 bg-card hover:border-primary/30 hover:bg-primary/5 cursor-pointer transition-all"
               data-testid={`card-devis-${d.id}`}
             >
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-4">
+                {/* Left: title + meta + customer */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-sm truncate">{d.title}</span>
                     <Badge variant="outline" className="text-xs">{d.countryCode} · {d.language}</Badge>
                     {hasTBD(d.items) && (
                       <Badge className="text-xs bg-amber-500/10 text-amber-400 border-amber-500/20">
-                        <AlertTriangle className="w-3 h-3 mr-1" />TBD prices
+                        <AlertTriangle className="w-3 h-3 mr-1" />TBD
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {d.items.length} items · VAT {d.vatRate}% ·{" "}
-                    {new Date(d.createdAt).toLocaleDateString("fr-FR")}
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {d.estimateNumber ? `${d.estimateNumber} · ` : ""}{d.items.length} items · {new Date(d.createdAt).toLocaleDateString("fr-FR")}
                   </p>
+                  {(d.customerName || d.customerCompanyName) && (
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <User className="h-3 w-3 text-muted-foreground/60 flex-shrink-0" />
+                      <span className="text-xs text-muted-foreground truncate">
+                        {[d.customerName, d.customerCompanyName].filter(Boolean).join(" — ")}
+                      </span>
+                    </div>
+                  )}
                 </div>
-                <div className="text-right shrink-0">
+
+                {/* Center: workflow toggles */}
+                <div
+                  className="flex items-end gap-0 flex-shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {WORKFLOW_STAGES.flatMap((s, i) => {
+                    const stageIdx = WORKFLOW_STAGES.indexOf((d.workflowStage || "estimate") as WorkflowStage);
+                    const isDone = i <= stageIdx;
+                    const els = [];
+                    if (i > 0) els.push(
+                      <div key={`line-${d.id}-${s}`} className={`w-5 h-px flex-shrink-0 mb-2.5 ${i <= stageIdx ? "bg-teal-500" : "bg-muted-foreground/20"}`} />
+                    );
+                    els.push(
+                      <button
+                        key={`${d.id}-${s}`}
+                        type="button"
+                        onClick={() => stageMutation.mutate({ id: d.id, stage: s })}
+                        className="flex flex-col items-center gap-0.5 px-0.5"
+                        title={STAGE_LABELS[s as WorkflowStage]}
+                        data-testid={`toggle-${s}-${d.id}`}
+                      >
+                        <span className={`text-[9px] font-medium whitespace-nowrap ${isDone ? "text-teal-400" : "text-muted-foreground/40"}`}>
+                          {STAGE_LABELS[s as WorkflowStage]}
+                        </span>
+                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all hover:scale-110 ${isDone ? "bg-teal-500 border-teal-500" : "border-muted-foreground/30 hover:border-teal-500/50"}`}>
+                          {isDone && <Check className="w-2.5 h-2.5 text-white" />}
+                        </div>
+                      </button>
+                    );
+                    return els;
+                  })}
+                </div>
+
+                {/* Right: amount */}
+                <div className="text-right shrink-0 w-28">
                   <p className="font-bold text-sm">{fmt(d.total, d.currency)}</p>
                   <p className="text-xs text-muted-foreground">incl. VAT</p>
                 </div>

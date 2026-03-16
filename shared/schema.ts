@@ -324,6 +324,7 @@ export const devis = pgTable("devis", {
   estimateNumber: text("estimate_number"),
   description: text("description"),
   customerId: varchar("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  workflowStage: text("workflow_stage").notNull().default("estimate"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

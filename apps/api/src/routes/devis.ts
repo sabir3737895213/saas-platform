@@ -498,10 +498,14 @@ router.put("/:id", async (req: AuthRequest, res: Response) => {
     const d = await storage.getDevis(req.params.id);
     if (!d || d.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Not found" });
 
-    const { items, status, title, marginPct } = req.body;
+    const { items, status, title, marginPct, workflowStage } = req.body;
     const VALID_STATUSES = ["DRAFT", "CONFIRMED", "SENT", "ARCHIVED"] as const;
+    const VALID_WORKFLOW_STAGES = ["estimate", "in_progress", "invoiced", "paid"] as const;
     if (status && !(VALID_STATUSES as readonly string[]).includes(status)) {
       return res.status(400).json({ error: `Invalid status. Must be one of: ${VALID_STATUSES.join(", ")}` });
+    }
+    if (workflowStage && !(VALID_WORKFLOW_STAGES as readonly string[]).includes(workflowStage)) {
+      return res.status(400).json({ error: `Invalid workflowStage. Must be one of: ${VALID_WORKFLOW_STAGES.join(", ")}` });
     }
     const updatedItems: DevisItem[] = items ?? d.items;
     const updatedMarginPct = marginPct !== undefined ? Number(marginPct) : (d.marginPct ?? 0);
@@ -512,6 +516,7 @@ router.put("/:id", async (req: AuthRequest, res: Response) => {
       ...(status ? { status } : {}),
       ...(title ? { title } : {}),
       ...(marginPct !== undefined ? { marginPct: updatedMarginPct } : {}),
+      ...(workflowStage ? { workflowStage } : {}),
       subtotal,
       vatAmount,
       total,
