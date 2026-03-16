@@ -323,7 +323,7 @@ export default function Customers() {
 
       {/* Profile Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl p-0 gap-0">
+        <DialogContent className="max-w-3xl p-0 gap-0 flex flex-col max-h-[90vh]">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle data-testid="text-dialog-title">
               {editCustomer ? "Edit Customer Profile" : "New Customer Profile"}
@@ -334,8 +334,8 @@ export default function Customers() {
           </DialogHeader>
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
-              <ScrollArea className="max-h-[65vh]">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col flex-1 min-h-0">
+              <ScrollArea className="flex-1 overflow-y-auto">
                 <div className="px-6 py-4 space-y-4">
 
                   {/* ── Identity ─────────────────────────────────────── */}
