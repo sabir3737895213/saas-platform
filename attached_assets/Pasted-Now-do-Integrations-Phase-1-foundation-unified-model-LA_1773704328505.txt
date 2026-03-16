@@ -1,0 +1,111 @@
+Now do Integrations Phase 1 — foundation + unified model.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT build real provider integrations yet
+- Do NOT implement Google Calendar, Google Sheets, Slack, Stripe, Shopify, WooCommerce, Zapier, or Infomaniak yet
+- This phase is only the integration platform foundation
+
+TARGET:
+- /integrations
+- backend integration data model
+- safe tenant-level integration state foundation
+
+CURRENT GOAL:
+We want to build the professional foundation that all future integrations will use.
+
+IMPORTANT PRODUCT DIRECTION:
+Do NOT build integrations one by one in an ad hoc way.
+First build a unified integration system that future providers can plug into cleanly.
+
+PHASE 1 REQUIREMENTS:
+
+1) UNIFIED INTEGRATION MODEL
+Create a tenant-level integration foundation model that can support future providers consistently.
+
+At minimum, support concepts like:
+- provider key
+- connection status
+- billing enabled / monthly price
+- connected at
+- last sync at
+- last error
+- config/settings payload
+
+2) SAFE SECRET / CONNECTION FOUNDATION
+Prepare the structure for provider credentials/secrets/configuration in a safe way.
+Do NOT expose secrets to the frontend.
+Do NOT build real provider auth yet.
+Just create the safe storage/foundation needed for later phases.
+
+3) GENERIC LOG / RUN FOUNDATION
+Prepare a normalized way to track future integration activity, such as:
+- connection test runs
+- sync runs
+- webhook runs
+- manual actions
+- errors
+
+Keep this very small and safe, but future-ready.
+
+4) /INTEGRATIONS PAGE: REAL STATE CLEANUP
+The current Integrations page is mostly placeholder UI.
+Upgrade it so it reflects a real unified state model instead of static fake placeholders.
+
+At minimum:
+- each integration card should come from unified backend data
+- status should be real (even if still disconnected / coming soon)
+- billing visibility should be aligned with the real model
+- the page should feel like a real control surface, not static mock data
+
+5) DO NOT IMPLEMENT REAL CONNECTION FLOWS YET
+No OAuth yet
+No real API-key connect forms yet
+No real sync jobs yet
+
+This phase is only the foundation that will allow those future phases to be built cleanly.
+
+6) FUTURE-READY
+This foundation must be ready to support later phases:
+- Google Calendar
+- Google Sheets
+- Slack
+- Stripe
+- Shopify
+- WooCommerce / WordPress
+- Zapier
+- Infomaniak
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current /integrations data flow
+3) exact smallest safe unified integration model
+4) exact smallest safe secret/config foundation
+5) exact smallest safe logs/runs foundation
+6) exact smallest safe /integrations UI cleanup plan
+7) how this phase stays additive without implementing real providers yet
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what unified integration model now exists
+3) how /integrations now reflects real backend state
+4) what secret/config foundation now exists for future providers
+5) what logs/runs foundation now exists
+6) confirmation that no real provider integration was prematurely implemented
+7) confirmation that WhatsApp, conversations, devis, orders, billing, and AI remained untouched

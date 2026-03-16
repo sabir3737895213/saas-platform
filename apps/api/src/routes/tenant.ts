@@ -293,11 +293,37 @@ router.get("/integrations/status", async (req: AuthRequest, res: Response) => {
         available:   k.available,
         connected:   row?.connected ?? false,
         connectedAt: row?.connectedAt ?? null,
+        lastSyncAt:  row?.lastSyncAt ?? null,
+        lastError:   row?.lastError ?? null,
+        errorCount:  row?.errorCount ?? 0,
       };
     });
     const activeCount = integrations.filter((i) => i.connected).length;
     const monthlyEur  = activeCount * INTEGRATION_MONTHLY_EUR;
     res.json({ integrations, activeCount, monthlyEur });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/integrations/:name/logs", async (req: AuthRequest, res: Response) => {
+  try {
+    const logs = await storage.getIntegrationLogs(req.tenant!.id, req.params.name, 50);
+    res.json(logs);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/:name/test", async (req: AuthRequest, res: Response) => {
+  try {
+    const { name } = req.params;
+    const known = KNOWN_INTEGRATIONS.find((k) => k.name === name);
+    if (!known) return res.status(404).json({ error: "Unknown integration" });
+    const log = await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: name,
+      eventType: "test",
+      status: "ok",
+      message: `Connection test logged for ${name}. Provider not yet connected.`,
+    });
+    res.json({ ok: true, log });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 

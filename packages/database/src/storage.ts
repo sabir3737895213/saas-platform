@@ -15,8 +15,9 @@ import {
   factures as facturesTable,
   tenantEmailConfig as tenantEmailConfigTable,
   emailTemplates,
+  integrationLogs,
 } from "@shared/schema";
-import type { ProviderSecret, TenantIntegration } from "@shared/schema";
+import type { ProviderSecret, TenantIntegration, IntegrationLog } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
   Tenant, InsertTenant,
@@ -1133,6 +1134,58 @@ export class DrizzleStorage implements IStorage {
       })
       .returning();
     return rows[0];
+  }
+
+  async updateTenantIntegration(
+    tenantId: string,
+    integrationName: string,
+    data: { config?: Record<string, unknown>; lastSyncAt?: Date | null; lastError?: string | null; errorCount?: number },
+  ): Promise<void> {
+    await db
+      .update(tenantIntegrations)
+      .set({ ...data, updatedAt: new Date() })
+      .where(
+        and(
+          eq(tenantIntegrations.tenantId, tenantId),
+          eq(tenantIntegrations.integrationName, integrationName),
+        ),
+      );
+  }
+
+  // ── Integration Logs ────────────────────────────────────────────────────────
+  async addIntegrationLog(data: {
+    tenantId: string;
+    integrationName: string;
+    eventType: string;
+    status: string;
+    message?: string;
+    durationMs?: number;
+  }): Promise<IntegrationLog> {
+    const rows = await db.insert(integrationLogs).values(data).returning();
+    return rows[0];
+  }
+
+  async getIntegrationLogs(tenantId: string, integrationName: string, limit = 50): Promise<IntegrationLog[]> {
+    return db
+      .select()
+      .from(integrationLogs)
+      .where(
+        and(
+          eq(integrationLogs.tenantId, tenantId),
+          eq(integrationLogs.integrationName, integrationName),
+        ),
+      )
+      .orderBy(desc(integrationLogs.createdAt))
+      .limit(limit);
+  }
+
+  async getRecentIntegrationLogs(tenantId: string, limit = 20): Promise<IntegrationLog[]> {
+    return db
+      .select()
+      .from(integrationLogs)
+      .where(eq(integrationLogs.tenantId, tenantId))
+      .orderBy(desc(integrationLogs.createdAt))
+      .limit(limit);
   }
 
   async deleteMediaItem(id: string): Promise<void> {

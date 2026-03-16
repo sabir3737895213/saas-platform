@@ -413,11 +413,29 @@ export const tenantIntegrations = pgTable("tenant_integrations", {
   connected:       boolean("connected").notNull().default(false),
   connectedAt:     timestamp("connected_at"),
   updatedAt:       timestamp("updated_at").default(sql`now()`),
+  config:          jsonb("config"),
+  lastSyncAt:      timestamp("last_sync_at"),
+  lastError:       text("last_error"),
+  errorCount:      integer("error_count").notNull().default(0),
 }, (t) => [
   unique("tenant_integration_unique").on(t.tenantId, t.integrationName),
 ]);
 
 export type TenantIntegration = typeof tenantIntegrations.$inferSelect;
+
+// ── Integration Logs ──────────────────────────────────────────────────────────
+export const integrationLogs = pgTable("integration_logs", {
+  id:              varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId:        varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  integrationName: text("integration_name").notNull(),
+  eventType:       text("event_type").notNull(),
+  status:          text("status").notNull().default("ok"),
+  message:         text("message"),
+  durationMs:      integer("duration_ms"),
+  createdAt:       timestamp("created_at").defaultNow().notNull(),
+});
+
+export type IntegrationLog = typeof integrationLogs.$inferSelect;
 
 // ── Email Templates ───────────────────────────────────────────────────────────
 export const emailTemplates = pgTable("email_templates", {
