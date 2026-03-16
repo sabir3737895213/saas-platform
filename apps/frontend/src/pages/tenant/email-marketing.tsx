@@ -18,7 +18,7 @@ import {
 import {
   Mail, Upload, Plus, Send, Trash2, BarChart2, Users, FileText, Link as LinkIcon,
   Calendar, CheckCircle, XCircle, Clock, AlertTriangle, FlaskConical,
-  TrendingUp, Inbox,
+  TrendingUp, Inbox, Image as ImageIcon,
 } from "lucide-react";
 import type { Tenant } from "@shared/schema";
 
@@ -27,6 +27,7 @@ import type { Tenant } from "@shared/schema";
 interface EmailHealth { resendConfigured: boolean; fromEmailMasked: string | null; redisConfigured: boolean; tenantConfigured?: boolean }
 interface EmailConfig { configured: boolean; resendFromEmail: string | null }
 interface EmailTemplate { id: string; name: string; heading: string | null; subtext: string | null; imageUrl: string | null; ctaText: string | null; ctaUrl: string | null; createdAt: string; updatedAt: string }
+interface MediaItem { id: string; mimeType: string; url: string; alt: string | null; title: string | null; filename: string }
 interface Contact { id: string; email: string; firstName: string | null; lastName: string | null; unsubscribedAt: string | null; createdAt: string | null }
 interface Campaign { id: string; name: string; subject: string; content: string; status: string; scheduledAt: string | null; sentCount: number | null; failedCount: number | null; createdAt: string | null }
 interface EmailLog { id: string; email: string; status: string; resendId: string | null; error: string | null; createdAt: string | null }
@@ -97,6 +98,7 @@ export default function EmailMarketing() {
   const [tplImageUrl, setTplImageUrl] = useState("");
   const [tplCtaText, setTplCtaText] = useState("");
   const [tplCtaUrl, setTplCtaUrl] = useState("");
+  const [showMediaPicker, setShowMediaPicker] = useState(false);
 
   const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
   const paymentVerified = tenant?.paymentVerified;
@@ -152,6 +154,7 @@ export default function EmailMarketing() {
   const openNewTemplate = () => {
     setEditingTemplate(null);
     setTplName(""); setTplHeading(""); setTplSubtext(""); setTplImageUrl(""); setTplCtaText(""); setTplCtaUrl("");
+    setShowMediaPicker(false);
     setShowTemplateDialog(true);
   };
 
@@ -159,6 +162,7 @@ export default function EmailMarketing() {
     setEditingTemplate(t);
     setTplName(t.name); setTplHeading(t.heading ?? ""); setTplSubtext(t.subtext ?? "");
     setTplImageUrl(t.imageUrl ?? ""); setTplCtaText(t.ctaText ?? ""); setTplCtaUrl(t.ctaUrl ?? "");
+    setShowMediaPicker(false);
     setShowTemplateDialog(true);
   };
 
@@ -166,6 +170,13 @@ export default function EmailMarketing() {
     queryKey: ["/api/tenant/email/templates"],
     enabled: !!paymentVerified,
   });
+
+  const { data: mediaItems = [], isLoading: mediaLoading } = useQuery<MediaItem[]>({
+    queryKey: ["/api/tenant/media"],
+    enabled: showMediaPicker,
+    staleTime: 60_000,
+  });
+  const mediaImages = mediaItems.filter(m => m.mimeType.startsWith("image/"));
 
   const createTemplateMutation = useMutation({
     mutationFn: async () => {
@@ -1110,8 +1121,74 @@ export default function EmailMarketing() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="tpl-image" className="text-xs font-medium">Banner / Image URL</Label>
-              <Input id="tpl-image" type="url" placeholder="https://cdn.example.com/banner.jpg" value={tplImageUrl} onChange={e => setTplImageUrl(e.target.value)} data-testid="input-tpl-image-url" />
-              <p className="text-xs text-muted-foreground">Paste any public image link (e.g. from your Media Library or Canva export).</p>
+              <div className="flex gap-2">
+                <Input
+                  id="tpl-image"
+                  type="url"
+                  placeholder="https://cdn.example.com/banner.jpg"
+                  value={tplImageUrl}
+                  onChange={e => { setTplImageUrl(e.target.value); setShowMediaPicker(false); }}
+                  className="flex-1"
+                  data-testid="input-tpl-image-url"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 text-xs"
+                  onClick={() => setShowMediaPicker(v => !v)}
+                  data-testid="button-open-media-picker"
+                >
+                  <ImageIcon className="w-3.5 h-3.5 mr-1.5" />
+                  {showMediaPicker ? "Hide Library" : "Media Library"}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">Paste a URL above or pick an image from your Media Library.</p>
+
+              {/* ── Inline Media Picker ────────────────────────────────────────── */}
+              {showMediaPicker && (
+                <div className="mt-2 rounded-lg border border-border/60 bg-muted/30 p-3 space-y-2" data-testid="panel-media-picker">
+                  {mediaLoading ? (
+                    <div className="flex items-center gap-2 py-4 justify-center text-xs text-muted-foreground">
+                      <Clock className="w-4 h-4 animate-spin" /> Loading media…
+                    </div>
+                  ) : mediaImages.length === 0 ? (
+                    <div className="flex flex-col items-center gap-1 py-6 text-center">
+                      <p className="text-xs text-muted-foreground">No images found in your Media Library.</p>
+                      <p className="text-xs text-muted-foreground/70">Upload images in the Media Library first.</p>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-xs text-muted-foreground">{mediaImages.length} image{mediaImages.length !== 1 ? "s" : ""} — click one to use it</p>
+                      <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto pr-0.5">
+                        {mediaImages.map(img => (
+                          <button
+                            key={img.id}
+                            type="button"
+                            onClick={() => { setTplImageUrl(img.url); setShowMediaPicker(false); }}
+                            className={`relative rounded-md overflow-hidden border-2 transition-all hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-ring ${
+                              tplImageUrl === img.url ? "border-primary" : "border-transparent"
+                            }`}
+                            title={img.alt ?? img.title ?? img.filename}
+                            data-testid={`picker-img-${img.id}`}
+                          >
+                            <img
+                              src={img.url}
+                              alt={img.alt ?? img.filename}
+                              className="w-full aspect-square object-cover bg-muted"
+                            />
+                            {tplImageUrl === img.url && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-primary/20">
+                                <CheckCircle className="w-5 h-5 text-primary" />
+                              </div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">

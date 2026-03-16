@@ -1,0 +1,70 @@
+Now do one small safe micro-fix for Email Marketing Templates before Phase 2.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break existing email config
+- Do NOT break the new templates catalog
+- Do NOT break WhatsApp, conversations, devis, orders, billing, AI, or admin flows
+- Do NOT build a new complex upload system
+- Only improve how template images are selected
+
+TARGET:
+- /email-marketing
+- Templates tab
+- template create/edit dialog
+
+CURRENT ISSUE:
+Templates currently support only image_url as a pasted URL.
+This is acceptable, but we want a better tenant UX before Phase 2.
+
+GOAL:
+Allow tenants to choose a template image from their existing Media Library, while keeping manual image URL input supported.
+
+REQUIREMENTS:
+
+1) KEEP EXISTING IMAGE URL SUPPORT
+Do not remove the current image URL field.
+Manual URL entry must continue working.
+
+2) ADD MEDIA LIBRARY IMAGE PICKER
+Add the smallest safe way for the tenant to select an image from their existing Media Library.
+Only image media items are relevant.
+
+3) SAFE UX
+The tenant should be able to:
+- open image selection
+- choose one media image
+- apply it to the template
+- still edit/paste a manual URL if they want
+
+4) NO NEW COMPLEX UPLOAD SYSTEM
+Do not build a separate uploader here.
+Reuse the existing Media Library data and image URLs.
+
+5) FUTURE-READY
+Build this so later we can support:
+- richer template previews
+- campaign template selection
+- product/promo blocks
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current template image flow
+3) exact smallest safe media-library picker plan
+4) how backward compatibility with manual image_url will be preserved
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how tenants can now choose an image from Media Library
+3) how manual image URL still works
+4) confirmation that templates catalog and other services remained untouched
