@@ -1,0 +1,70 @@
+Do one preventive micro-fix for campaign/customer scalability before we continue Customers Phase B.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small safe hardening only
+- Do NOT break campaigns
+- Do NOT break the new scalable /customers list
+- Do NOT redesign campaign UX
+- Do NOT touch billing, AI, devis, orders, or admin
+- This is only a scalability/future-readiness micro-fix
+
+CURRENT NOTE:
+getCustomers is still used by campaign mass-send / campaign-related flows.
+That is not a blocker right now, but with tenants who may store up to 10,000 customers, this can become a scalability problem later.
+
+GOAL:
+Harden campaign customer loading so the system is safer for large customer datasets.
+
+REQUIREMENTS:
+
+1) AUDIT CAMPAIGN CUSTOMER USAGE
+Find exactly where campaigns currently load customers.
+Show whether they:
+- load all customers at once
+- assume small lists
+- do in-memory filtering
+- would become risky at 10,000 records
+
+2) IMPLEMENT THE SMALLEST SAFE HARDENING
+Do not overbuild a full bulk messaging system.
+But improve the customer retrieval path so it is safer for large datasets.
+
+Examples of acceptable hardening:
+- batched/chunked retrieval
+- a dedicated campaign-safe customer fetch method
+- limit/stream-friendly iteration preparation
+- separation between UI list loading and campaign bulk loading
+
+3) FUTURE-READY
+Make the implementation easy to extend later for:
+- batching
+- streaming
+- bulk targeting logic
+- campaign segmentation
+
+4) DO NOT CHANGE CURRENT CAMPAIGN PRODUCT BEHAVIOR UNLESS NEEDED
+Keep the current campaign feature working as it does now.
+This phase is about scalability safety, not feature redesign.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exactly where campaigns use getCustomers today
+3) why that could become risky with 10,000 customers
+4) exact smallest safe hardening plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how campaign customer retrieval is now safer
+3) how this is now more future-ready for batching/streaming/bulk targeting
+4) confirmation that current campaign UX/behavior remained intact
+5) confirmation that /customers scalability and detail pages remained untouched

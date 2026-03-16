@@ -543,16 +543,16 @@ router.post("/campaigns/:id/run", async (req: AuthRequest, res: Response) => {
     if (!camp || camp.tenantId !== tenantId) return res.status(404).json({ error: "Campaign not found" });
     if (!camp.message) return res.status(400).json({ error: "Campaign has no message to send" });
 
-    const customers = await storage.getCustomers(tenantId);
-    if (customers.length === 0) return res.status(400).json({ error: "No customers to send to" });
+    const customerIds = await storage.getCustomerIdsForCampaign(tenantId);
+    if (customerIds.length === 0) return res.status(400).json({ error: "No customers to send to" });
 
-    const updated = await storage.updateCampaign(req.params.id, { status: "RUNNING", tasks: customers.length, completed: 0 });
+    const updated = await storage.updateCampaign(req.params.id, { status: "RUNNING", tasks: customerIds.length, completed: 0 });
 
     await enqueueCampaign({
       campaignId: camp.id,
       tenantId,
       message: camp.message,
-      customerIds: customers.map((c) => c.id),
+      customerIds,
     });
 
     res.json(updated);

@@ -55,6 +55,7 @@ export interface IStorage {
 
   getCustomers(tenantId: string): Promise<Customer[]>;
   searchCustomers(tenantId: string, opts: { search?: string; page?: number; limit?: number }): Promise<{ data: Customer[]; total: number; pages: number }>;
+  getCustomerIdsForCampaign(tenantId: string, opts?: { limit?: number }): Promise<string[]>;
   getCustomer(id: string): Promise<Customer | undefined>;
   getCustomerByPhone(tenantId: string, phone: string): Promise<Customer | undefined>;
   createCustomer(data: InsertCustomer): Promise<Customer>;
@@ -310,6 +311,17 @@ export class DrizzleStorage implements IStorage {
   // ── Customers ──────────────────────────────────────────────────────────────
   async getCustomers(tenantId: string) {
     return db.select().from(customers).where(eq(customers.tenantId, tenantId)).orderBy(desc(customers.createdAt)) as Promise<Customer[]>;
+  }
+
+  async getCustomerIdsForCampaign(tenantId: string, opts: { limit?: number } = {}) {
+    const safeLimit = opts.limit ? Math.min(opts.limit, 50_000) : undefined;
+    const query = db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.tenantId, tenantId))
+      .orderBy(customers.id);
+    const rows = safeLimit ? await query.limit(safeLimit) : await query;
+    return rows.map(r => r.id);
   }
 
   async searchCustomers(tenantId: string, opts: { search?: string; page?: number; limit?: number } = {}) {
