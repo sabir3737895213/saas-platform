@@ -1,0 +1,101 @@
+Now do a structured micro-fix for the tenant Customers feature.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small but real upgrade only
+- Do NOT break WhatsApp, conversations, devis, orders, or tenant AI
+- Do NOT redesign unrelated tenant pages
+- Upgrade Customers into a professional customer profile feature
+- Keep the implementation safe and additive
+
+TARGET AREA:
+- tenant sidebar item: /customers
+
+CURRENT PROBLEM:
+The current Customers feature is too minimal and not professional enough.
+Right now it is basically just:
+- phone number
+- optional name
+This is not enough for a real SaaS CRM/customer profile system.
+
+PRODUCT GOAL:
+Customers should become a real customer profile management feature.
+Later, tenant AI should be able to use this customer information as business context.
+
+DESIRED MODEL:
+Build a richer customer profile structure inspired by a professional CRM/contact form.
+
+At minimum include sections like:
+
+1) Identity
+- individual or company
+- full name
+- company name
+- optional contact person / additional name
+
+2) Contact
+- phone number
+- email
+- optional secondary email
+- optional mobile
+- optional website
+
+3) Address
+- street
+- building number
+- address line 2
+- postal code
+- city
+- country
+
+4) Business / classification
+- language
+- category
+- sector
+- vat number
+- registration number
+
+5) Internal CRM fields
+- notes / remarks
+- salutation (vous / tu or equivalent)
+- source if useful
+
+IMPORTANT:
+Do NOT overbuild.
+This is still a micro-fix.
+But it must become a real professional customer profile feature, not a tiny popup.
+
+UI REQUIREMENTS:
+- improve the Customers page itself
+- allow creating and editing a fuller customer profile
+- structure the form into clean sections
+- keep the current design language of the SaaS
+- do the smallest safe professional layout
+
+AI / FUTURE REQUIREMENT:
+Design the customer data model so it can later be used by tenant AI.
+Do not fully wire AI usage in this pass unless very small and safe.
+But make the customer profile data useful and future-ready.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current customer model and current /customers flow
+3) exact smallest safe data model expansion
+4) exact smallest safe UI upgrade plan
+5) which future AI use cases this unlocks
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what fields the customer profile now supports
+3) how the /customers page is now more professional
+4) how customer profiles are now future-ready for tenant AI
+5) confirmation that WhatsApp, conversations, devis, and orders were untouched

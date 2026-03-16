@@ -71,6 +71,33 @@ export const customers = pgTable("customers", {
   tenantId: varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
   phone: text("phone").notNull(),
   name: text("name"),
+  createdAt: timestamp("created_at").defaultNow(),
+  // Identity
+  customerType: text("customer_type"),
+  companyName: text("company_name"),
+  contactPerson: text("contact_person"),
+  salutation: text("salutation"),
+  // Contact
+  email: text("email"),
+  emailSecondary: text("email_secondary"),
+  mobile: text("mobile"),
+  website: text("website"),
+  // Address
+  street: text("street"),
+  building: text("building"),
+  addressLine2: text("address_line_2"),
+  postalCode: text("postal_code"),
+  city: text("city"),
+  country: text("country"),
+  // Business
+  language: text("language"),
+  category: text("category"),
+  sector: text("sector"),
+  vatNumber: text("vat_number"),
+  registrationNumber: text("registration_number"),
+  // CRM
+  notes: text("notes"),
+  source: text("source"),
 }, (t) => [unique().on(t.tenantId, t.phone)]);
 
 export const orders = pgTable("orders", {
