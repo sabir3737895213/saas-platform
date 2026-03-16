@@ -1,0 +1,95 @@
+This is not the requested task.
+
+You repeated the already completed facture-generation work:
+- factures table
+- generate facture action
+- facture grouping in downloads
+- sidebar label update
+
+Those were already done.
+
+DO NOT repeat facture generation implementation again.
+
+The actual requested task is different:
+
+1) improve the facture PDF visual/professional layout
+2) add a company-profile upload option for a bank QR PDF / payment PDF
+3) make that uploaded QR/bank PDF appear only in factures, never in devis
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Do NOT re-implement factures table
+- Do NOT re-implement facture generation button
+- Do NOT re-implement devis/download grouping
+- Only work on the missing QR/facture PDF task
+
+ACTUAL GOAL:
+We already have facture generation.
+Now we need:
+- a more professional facture PDF
+- a company-level QR/bank PDF upload
+- facture-only usage of that uploaded asset
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT FACTURE PDF RENDERING
+Show exactly how facture PDF is currently generated from the existing devis PDF flow.
+
+2) IMPROVE FACTURE PDF PRESENTATION
+Do a safe additive visual upgrade so facture looks more like a real professional invoice.
+Focus on:
+- facture identity/header
+- payment/bank section layout
+- totals/final amount clarity
+- overall invoice presentation quality
+
+Do NOT over-rebuild the whole PDF engine.
+
+3) COMPANY PROFILE: ADD BANK / QR PDF UPLOAD
+In /company-profile, add a new upload option for:
+- bank QR PDF
+- payment PDF
+- invoice payment slip asset
+
+It must be:
+- company-level
+- persistent
+- manageable like the company logo
+- clearly labeled for facture/invoice use
+
+4) FACTURE-ONLY RENDERING
+The uploaded bank/QR PDF asset must appear only in factures.
+It must never appear in devis PDFs.
+
+5) CHOOSE THE SAFEST IMPLEMENTATION
+Before coding, decide the safest approach:
+- append the uploaded PDF as extra page(s)
+- embed/render from the asset
+- or another deterministic method
+
+Prefer the safest deterministic implementation.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current facture PDF rendering flow
+3) exact smallest safe facture PDF improvement plan
+4) exact smallest safe company-profile QR upload plan
+5) how the QR/bank asset will be rendered only in factures
+6) confirmation that you are NOT redoing facture generation
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how facture PDFs now look more professional
+3) how company-profile now supports bank/QR PDF upload
+4) how the uploaded QR/bank asset is used only in factures
+5) confirmation that devis PDFs remain untouched
+6) confirmation that facture generation logic was not reworked again

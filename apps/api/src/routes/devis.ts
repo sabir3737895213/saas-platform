@@ -603,6 +603,8 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       companyEmail:   tenantSettings?.companyEmail   ?? null,
       companyTaxId:   tenantSettings?.companyTaxId   ?? null,
       companyLogoUrl: tenantSettings?.companyLogoUrl ?? null,
+      paymentQrUrl:   (tenantSettings as any)?.paymentQrUrl ?? null,
+      paymentTermsText: tenantSettings?.paymentTermsText ?? null,
     };
     if (!company.companyName) {
       return res.status(422).json({ error: "Company profile incomplete: add a company name before generating a PDF." });
@@ -755,23 +757,70 @@ router.get("/:id/pdf", async (req: AuthRequest, res: Response) => {
       rowY += 6;
     };
 
-    if (d.marginPct && d.marginPct > 0) {
+    if (!isFactureMode && d.marginPct && d.marginPct > 0) {
       doc.y = rowY; ensureSpace(doc, 20); rowY = doc.y;
       doc.fontSize(8).font("Helvetica").fillColor("#64748b")
         .text(`Margin applied: ${d.marginPct}% (included in subtotal)`, 50, rowY);
       rowY += 14;
     }
 
-    section("Global Assumptions", d.globalAssumptions as string[]);
-    section("Client Questions", d.clientQuestions as string[]);
-    section("Exclusions", d.exclusions as string[]);
+    if (!isFactureMode) {
+      section("Global Assumptions", d.globalAssumptions as string[]);
+      section("Client Questions", d.clientQuestions as string[]);
+      section("Exclusions", d.exclusions as string[]);
+    }
 
-    // ── Appendix — Work Stages ─────────────────────────────────────────────────
+    // ── Payment Information (facture mode only) ───────────────────────────────
+    if (isFactureMode) {
+      const dueDate = new Date(facture!.issuedAt);
+      dueDate.setDate(dueDate.getDate() + 30);
+      const dueDateStr = dueDate.toLocaleDateString("fr-FR");
+
+      doc.y = rowY; ensureSpace(doc, 80); rowY = doc.y;
+
+      // Section header
+      doc.fontSize(10).font("Helvetica-Bold").fillColor("#0f172a").text("Informations de paiement", 50, rowY);
+      rowY += 16;
+
+      // Teal info box
+      const boxH = 44;
+      doc.rect(50, rowY, 495, boxH).fill("#f0fdfa").stroke();
+      doc.rect(50, rowY, 495, boxH).strokeColor("#99f6e4").lineWidth(0.75).stroke();
+
+      const bY = rowY + 8;
+      doc.fontSize(8).font("Helvetica").fillColor("#475569");
+      doc.text(`Date d'émission :  ${new Date(facture!.issuedAt).toLocaleDateString("fr-FR")}`, 60, bY);
+      doc.text(`Date d'échéance :  ${dueDateStr}  (30 jours nets)`, 60, bY + 14);
+
+      const termsText = (company as any).paymentTermsText;
+      if (termsText) {
+        doc.text(`Conditions :  ${termsText}`, 60, bY + 28);
+      }
+      rowY += boxH + 12;
+
+      // Payment QR image if uploaded
+      const qrUrl = (company as any).paymentQrUrl as string | null;
+      if (qrUrl) {
+        const qrRel = qrUrl.replace(/^\/api\/uploads\//, "");
+        const qrPath = require("path").join(process.cwd(), "uploads", qrRel);
+        if (require("fs").existsSync(qrPath)) {
+          doc.y = rowY; ensureSpace(doc, 160); rowY = doc.y;
+          doc.fontSize(8).font("Helvetica-Bold").fillColor("#0f172a").text("Bulletin de versement / QR de paiement", 50, rowY);
+          rowY += 10;
+          try {
+            doc.image(qrPath, 50, rowY, { fit: [200, 140], align: "left" });
+            rowY += 150;
+          } catch { /* ignore unreadable image */ }
+        }
+      }
+    }
+
+    // ── Appendix — Work Stages (devis only) ────────────────────────────────────
     // Build deduplicated list of parent trades (tradeTypes may include sub-trades)
     const tradeTypesArr: string[] = Array.isArray(d.tradeTypes) ? (d.tradeTypes as string[]) : [];
     const seenStageKeys = new Set<string>();
     const appendixTrades: { name: string; stages: any[] }[] = [];
-    for (const tradeKey of tradeTypesArr) {
+    if (!isFactureMode) for (const tradeKey of tradeTypesArr) {
       const stageKey = (TRADE_BASE_RATES as any)[tradeKey]?.parentKey ?? tradeKey;
       if (seenStageKeys.has(stageKey)) continue;
       const stages = WORK_STAGES[stageKey] ?? [];

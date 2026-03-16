@@ -10,7 +10,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useEffect, useRef, useState } from "react";
 import { getToken } from "@/lib/auth";
-import { Building2, MapPin, Phone, Mail, FileText, Save, Loader2, CheckCircle, ImagePlus, Trash2, Image } from "lucide-react";
+import { Building2, MapPin, Phone, Mail, FileText, Save, Loader2, CheckCircle, ImagePlus, Trash2, Image, QrCode } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const companySchema = z.object({
@@ -24,12 +24,15 @@ type CompanyForm = z.infer<typeof companySchema>;
 
 interface CompanyData extends CompanyForm {
   companyLogoUrl?: string | null;
+  paymentQrUrl?: string | null;
 }
 
 export default function CompanyProfile() {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const qrFileInputRef = useRef<HTMLInputElement>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [qrPreview, setQrPreview] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery<CompanyData>({
     queryKey: ["/api/tenant/devis-settings/company-profile"],
@@ -57,6 +60,7 @@ export default function CompanyProfile() {
         companyTaxId:   data.companyTaxId   ?? "",
       });
       setLogoPreview(data.companyLogoUrl ?? null);
+      setQrPreview(data.paymentQrUrl ?? null);
     }
   }, [data]);
 
@@ -108,10 +112,53 @@ export default function CompanyProfile() {
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
+  const qrUploadMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append("qr", file);
+      const res = await fetch("/api/tenant/devis-settings/payment-qr", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Upload failed" }));
+        throw new Error(err.error ?? "Upload failed");
+      }
+      return res.json() as Promise<{ paymentQrUrl: string }>;
+    },
+    onSuccess: (data) => {
+      setQrPreview(data.paymentQrUrl);
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/devis-settings/company-profile"] });
+      toast({ title: "Payment QR uploaded", description: "It will appear on all generated invoice PDFs." });
+    },
+    onError: (e: any) => toast({ title: "Upload failed", description: e.message, variant: "destructive" }),
+  });
+
+  const qrRemoveMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/tenant/devis-settings/payment-qr");
+      return res.json();
+    },
+    onSuccess: () => {
+      setQrPreview(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/devis-settings/company-profile"] });
+      toast({ title: "Payment QR removed" });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     logoUploadMutation.mutate(file);
+    e.target.value = "";
+  }
+
+  function handleQrFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    qrUploadMutation.mutate(file);
     e.target.value = "";
   }
 
@@ -203,6 +250,89 @@ export default function CompanyProfile() {
                   Accepted: PNG, JPG, WebP — max 5 MB.<br />
                   Your file is stored as-is — no compression, no quality loss.<br />
                   Best results: transparent PNG, landscape orientation.
+                </p>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ── Payment QR / Bank Slip Card ───────────────────────────────────── */}
+      <Card className="rounded-xl border-border/60">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-sm font-semibold flex items-center gap-2">
+            <QrCode className="w-4 h-4 text-teal-600" /> Payment QR / Bank Slip
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Upload a payment QR code or Swiss bank slip image (PNG, JPG, or WebP — max 8 MB). It will appear at the bottom of every generated invoice (facture) PDF.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : (
+            <div className="flex items-start gap-4">
+              <div
+                className="flex-shrink-0 w-32 h-20 rounded-lg border border-dashed border-border flex items-center justify-center bg-muted/30 overflow-hidden"
+                data-testid="qr-preview-area"
+              >
+                {qrPreview ? (
+                  <img
+                    src={qrPreview}
+                    alt="Payment QR preview"
+                    className="max-w-full max-h-full object-contain"
+                    data-testid="img-payment-qr"
+                  />
+                ) : (
+                  <QrCode className="w-6 h-6 text-muted-foreground/50" />
+                )}
+              </div>
+              <div className="flex flex-col gap-2">
+                <input
+                  ref={qrFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={handleQrFileChange}
+                  data-testid="input-qr-file"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => qrFileInputRef.current?.click()}
+                  disabled={qrUploadMutation.isPending}
+                  data-testid="button-upload-qr"
+                >
+                  {qrUploadMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <QrCode className="w-4 h-4 mr-2" />
+                  )}
+                  {qrPreview ? "Replace QR Image" : "Upload QR Image"}
+                </Button>
+                {qrPreview && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => qrRemoveMutation.mutate()}
+                    disabled={qrRemoveMutation.isPending}
+                    className="text-destructive hover:text-destructive"
+                    data-testid="button-remove-qr"
+                  >
+                    {qrRemoveMutation.isPending ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-4 h-4 mr-2" />
+                    )}
+                    Remove QR Image
+                  </Button>
+                )}
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Accepted: PNG, JPG, WebP — max 8 MB.<br />
+                  Only appears on facture PDFs, not on devis estimates.<br />
+                  Square format recommended for QR codes.
                 </p>
               </div>
             </div>

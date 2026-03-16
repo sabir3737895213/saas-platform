@@ -64,6 +64,11 @@ export default function Orders() {
   });
   const { data: customers = [] } = useQuery<Customer[]>({
     queryKey: ["/api/tenant/customers"],
+    queryFn: async () => {
+      const res = await fetch("/api/tenant/customers?limit=500", { headers: { Authorization: `Bearer ${localStorage.getItem("token") ?? ""}` } });
+      const json = await res.json();
+      return Array.isArray(json) ? json : (json?.data ?? []);
+    },
   });
   const { data: products = [] } = useQuery<Product[]>({
     queryKey: ["/api/tenant/products"],

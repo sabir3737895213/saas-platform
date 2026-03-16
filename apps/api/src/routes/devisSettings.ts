@@ -192,6 +192,7 @@ router.get("/company-profile", async (req: AuthRequest, res: Response) => {
       companyEmail:   settings?.companyEmail   ?? null,
       companyTaxId:   settings?.companyTaxId   ?? null,
       companyLogoUrl: settings?.companyLogoUrl ?? null,
+      paymentQrUrl:   settings?.paymentQrUrl   ?? null,
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -225,7 +226,8 @@ router.put("/company-profile", async (req: AuthRequest, res: Response) => {
       companyEmail:   companyEmail   ? String(companyEmail).trim()   : null,
       companyTaxId:   companyTaxId   ? String(companyTaxId).trim()   : null,
       companyLogoUrl: existing?.companyLogoUrl ?? null,  // preserved — managed via POST/DELETE /company-logo
-    });
+      paymentQrUrl:   existing?.paymentQrUrl   ?? null,  // preserved — managed via POST/DELETE /payment-qr
+    } as any);
     res.json({
       companyName:    saved.companyName,
       companyAddress: saved.companyAddress,
@@ -233,6 +235,7 @@ router.put("/company-profile", async (req: AuthRequest, res: Response) => {
       companyEmail:   saved.companyEmail,
       companyTaxId:   saved.companyTaxId,
       companyLogoUrl: saved.companyLogoUrl,
+      paymentQrUrl:   (saved as any).paymentQrUrl ?? null,
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -279,6 +282,7 @@ router.post("/company-logo", (req: AuthRequest, res: Response) => {
         companyEmail:          existing?.companyEmail          ?? null,
         companyTaxId:          existing?.companyTaxId          ?? null,
         companyLogoUrl:        logoUrl,
+        paymentQrUrl:          existing?.paymentQrUrl ?? null,
       } as any);
       res.json({ companyLogoUrl: logoUrl });
     } catch (e: any) {
@@ -317,8 +321,114 @@ router.delete("/company-logo", async (req: AuthRequest, res: Response) => {
       companyEmail:          existing?.companyEmail          ?? null,
       companyTaxId:          existing?.companyTaxId          ?? null,
       companyLogoUrl:        null,
+      paymentQrUrl:          existing?.paymentQrUrl          ?? null,
     } as any);
     res.json({ companyLogoUrl: null });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── Payment QR / Bank Slip ────────────────────────────────────────────────────
+
+const QR_DIR = path.resolve(process.cwd(), "uploads", "payment-qrs");
+fs.mkdirSync(QR_DIR, { recursive: true });
+
+const qrStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, QR_DIR),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, "");
+    cb(null, `${crypto.randomBytes(12).toString("hex")}${ext}`);
+  },
+});
+const qrUpload = multer({
+  storage: qrStorage,
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_LOGO_TYPES.has(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Payment QR must be a PNG, JPG, or WebP image."));
+    }
+  },
+});
+
+// POST /payment-qr — upload a payment QR / bank slip image
+router.post("/payment-qr", (req: AuthRequest, res: Response) => {
+  qrUpload.single("qr")(req as any, res, async (err: any) => {
+    if (err) return res.status(400).json({ error: err.message ?? "File upload error" });
+    try {
+      if (!req.file) return res.status(400).json({ error: "No image uploaded. Use form field name 'qr'." });
+      const tenantId = req.tenant!.id;
+      const qrUrl = `/api/uploads/payment-qrs/${req.file.filename}`;
+      const existing = await storage.getDevisSettings(tenantId);
+      if (existing?.paymentQrUrl) {
+        try {
+          const oldRel = existing.paymentQrUrl.replace(/^\/api\/uploads\//, "");
+          const oldPath = path.join(process.cwd(), "uploads", oldRel);
+          if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+        } catch { /* ignore */ }
+      }
+      await storage.upsertDevisSettings({
+        tenantId,
+        country:               existing?.country               ?? "FR",
+        currency:              existing?.currency              ?? "EUR",
+        locale:                existing?.locale                ?? "fr-FR",
+        vatRateDefault:        existing?.vatRateDefault        ?? 20,
+        defaultMarginPct:      existing?.defaultMarginPct      ?? 10,
+        laborIndexOverride:    existing?.laborIndexOverride    ?? null,
+        materialIndexOverride: existing?.materialIndexOverride ?? null,
+        region:                existing?.region                ?? null,
+        city:                  existing?.city                  ?? null,
+        paymentTermsText:      existing?.paymentTermsText      ?? null,
+        companyName:           existing?.companyName           ?? null,
+        companyAddress:        existing?.companyAddress        ?? null,
+        companyPhone:          existing?.companyPhone          ?? null,
+        companyEmail:          existing?.companyEmail          ?? null,
+        companyTaxId:          existing?.companyTaxId          ?? null,
+        companyLogoUrl:        existing?.companyLogoUrl        ?? null,
+        paymentQrUrl:          qrUrl,
+      } as any);
+      res.json({ paymentQrUrl: qrUrl });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+});
+
+// DELETE /payment-qr — remove the payment QR
+router.delete("/payment-qr", async (req: AuthRequest, res: Response) => {
+  try {
+    const tenantId = req.tenant!.id;
+    const existing = await storage.getDevisSettings(tenantId);
+    if (existing?.paymentQrUrl) {
+      try {
+        const oldRel = existing.paymentQrUrl.replace(/^\/api\/uploads\//, "");
+        const oldPath = path.join(process.cwd(), "uploads", oldRel);
+        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      } catch { /* ignore */ }
+    }
+    await storage.upsertDevisSettings({
+      tenantId,
+      country:               existing?.country               ?? "FR",
+      currency:              existing?.currency              ?? "EUR",
+      locale:                existing?.locale                ?? "fr-FR",
+      vatRateDefault:        existing?.vatRateDefault        ?? 20,
+      defaultMarginPct:      existing?.defaultMarginPct      ?? 10,
+      laborIndexOverride:    existing?.laborIndexOverride    ?? null,
+      materialIndexOverride: existing?.materialIndexOverride ?? null,
+      region:                existing?.region                ?? null,
+      city:                  existing?.city                  ?? null,
+      paymentTermsText:      existing?.paymentTermsText      ?? null,
+      companyName:           existing?.companyName           ?? null,
+      companyAddress:        existing?.companyAddress        ?? null,
+      companyPhone:          existing?.companyPhone          ?? null,
+      companyEmail:          existing?.companyEmail          ?? null,
+      companyTaxId:          existing?.companyTaxId          ?? null,
+      companyLogoUrl:        existing?.companyLogoUrl        ?? null,
+      paymentQrUrl:          null,
+    } as any);
+    res.json({ paymentQrUrl: null });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }

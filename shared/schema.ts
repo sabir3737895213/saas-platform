@@ -293,6 +293,7 @@ export const devisSettings = pgTable("devis_settings", {
   companyEmail: text("company_email"),
   companyTaxId: text("company_tax_id"),
   companyLogoUrl: text("company_logo_url"),
+  paymentQrUrl: text("payment_qr_url"),
   enabledTrades: jsonb("enabled_trades"),
   priceBook: jsonb("price_book"),
   customTrades: jsonb("custom_trades"),
