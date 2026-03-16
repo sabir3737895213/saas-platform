@@ -37,8 +37,8 @@ function displayName(c: Customer): string {
   return c.phone;
 }
 function getInitials(c: Customer): string {
-  const n = c.name || c.companyName || c.phone;
-  return n.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const n = c.name || c.companyName || c.phone || "?";
+  return n.split(" ").map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 }
 
 // ── Read-only field ───────────────────────────────────────────────────────────

@@ -1,4 +1,5 @@
 import { db, eq, desc, sql, and, gte, isNull, or, isNotNull } from "./client.js";
+import { ilike } from "drizzle-orm";
 import {
   admins, tenants, businessProfiles, products, customers,
   orders,
@@ -53,6 +54,7 @@ export interface IStorage {
   deleteProduct(id: string): Promise<void>;
 
   getCustomers(tenantId: string): Promise<Customer[]>;
+  searchCustomers(tenantId: string, opts: { search?: string; page?: number; limit?: number }): Promise<{ data: Customer[]; total: number; pages: number }>;
   getCustomer(id: string): Promise<Customer | undefined>;
   getCustomerByPhone(tenantId: string, phone: string): Promise<Customer | undefined>;
   createCustomer(data: InsertCustomer): Promise<Customer>;
@@ -308,6 +310,29 @@ export class DrizzleStorage implements IStorage {
   // ── Customers ──────────────────────────────────────────────────────────────
   async getCustomers(tenantId: string) {
     return db.select().from(customers).where(eq(customers.tenantId, tenantId)).orderBy(desc(customers.createdAt)) as Promise<Customer[]>;
+  }
+
+  async searchCustomers(tenantId: string, opts: { search?: string; page?: number; limit?: number } = {}) {
+    const { search = "", page = 1, limit = 25 } = opts;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(100, Math.max(1, limit));
+    const offset = (safePage - 1) * safeLimit;
+    const baseWhere = eq(customers.tenantId, tenantId);
+    const where = search
+      ? and(baseWhere, or(
+          ilike(customers.name, `%${search}%`),
+          ilike(customers.phone, `%${search}%`),
+          ilike(customers.email, `%${search}%`),
+          ilike(customers.companyName, `%${search}%`),
+          ilike(customers.city, `%${search}%`),
+        ))
+      : baseWhere;
+    const [data, countRows] = await Promise.all([
+      db.select().from(customers).where(where).orderBy(desc(customers.createdAt)).limit(safeLimit).offset(offset),
+      db.select({ total: sql<number>`count(*)::int` }).from(customers).where(where),
+    ]);
+    const total = countRows[0]?.total ?? 0;
+    return { data: data as Customer[], total, pages: Math.max(1, Math.ceil(total / safeLimit)) };
   }
 
   async getCustomer(id: string) {

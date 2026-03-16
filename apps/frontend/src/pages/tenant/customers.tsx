@@ -1,6 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { useState } from "react";
+import { getToken } from "@/lib/auth";
+import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,8 +23,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { insertCustomerSchema, type Customer } from "@shared/schema";
 import { z } from "zod";
 import {
-  Plus, Users, Search, Trash2, Pencil, Phone, MessageSquare,
-  Mail, MapPin, Building2, User2, Globe, FileText, ChevronDown, ChevronUp, ContactRound,
+  Plus, Users, Search, Trash2, Pencil, Phone,
+  Mail, MapPin, Building2, User2, Globe, ChevronDown, ChevronUp, ContactRound,
+  ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "react-router-dom";
@@ -86,16 +88,42 @@ function FullField({ children }: { children: React.ReactNode }) {
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
+type CustomerPage = { data: Customer[]; total: number; pages: number };
+
 export default function Customers() {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const limit = 25;
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editCustomer, setEditCustomer] = useState<Customer | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const { data: customers, isLoading } = useQuery<Customer[]>({
-    queryKey: ["/api/tenant/customers"],
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const { data: result, isLoading } = useQuery<CustomerPage>({
+    queryKey: ["/api/tenant/customers", { search: debouncedSearch, page, limit }],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (debouncedSearch) params.set("search", debouncedSearch);
+      params.set("page", String(page));
+      params.set("limit", String(limit));
+      const token = getToken();
+      const res = await fetch(`/api/tenant/customers?${params}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error("Failed to fetch customers");
+      return res.json();
+    },
   });
+
+  const customers = result?.data ?? [];
+  const total = result?.total ?? 0;
+  const pages = result?.pages ?? 1;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -170,16 +198,6 @@ export default function Customers() {
     else createMutation.mutate(data);
   };
 
-  const q = search.toLowerCase();
-  const filtered = (customers ?? []).filter(c =>
-    !q ||
-    (c.name ?? "").toLowerCase().includes(q) ||
-    c.phone.includes(q) ||
-    (c.email ?? "").toLowerCase().includes(q) ||
-    (c.companyName ?? "").toLowerCase().includes(q) ||
-    (c.city ?? "").toLowerCase().includes(q)
-  );
-
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
@@ -189,7 +207,7 @@ export default function Customers() {
         <div>
           <h1 className="text-2xl font-bold">Customers</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            {customers?.length ?? 0} contact{customers?.length !== 1 ? "s" : ""} in your CRM
+            {total} contact{total !== 1 ? "s" : ""} in your CRM
           </p>
         </div>
         <Button onClick={openCreate} data-testid="button-add-customer">
@@ -214,20 +232,21 @@ export default function Customers() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3, 4, 5, 6].map(i => <Skeleton key={i} className="h-48" />)}
         </div>
-      ) : !filtered.length ? (
+      ) : !customers.length ? (
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
           <Users className="w-12 h-12 mb-4 opacity-30" />
-          <p className="text-lg font-medium mb-1">{search ? "No results" : "No customers yet"}</p>
-          <p className="text-sm mb-6">{search ? "Try a different search" : "Add your first customer"}</p>
-          {!search && (
+          <p className="text-lg font-medium mb-1">{debouncedSearch ? "No results" : "No customers yet"}</p>
+          <p className="text-sm mb-6">{debouncedSearch ? "Try a different search" : "Add your first customer"}</p>
+          {!debouncedSearch && (
             <Button onClick={openCreate} data-testid="button-add-customer-empty">
               <Plus className="w-4 h-4 mr-2" /> Add Customer
             </Button>
           )}
         </div>
       ) : (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map(c => (
+          {customers.map(c => (
             <Card
               key={c.id}
               className="hover-elevate border-border/60"
@@ -318,6 +337,37 @@ export default function Customers() {
             </Card>
           ))}
         </div>
+
+        {/* Pagination */}
+        {total > 0 && (
+          <div className="flex items-center justify-between gap-4 pt-2 flex-wrap">
+            <p className="text-sm text-muted-foreground" data-testid="text-pagination-info">
+              Showing {Math.min((page - 1) * limit + 1, total)}–{Math.min(page * limit, total)} of {total}
+            </p>
+            {pages > 1 && (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline" size="sm"
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                  data-testid="button-prev-page"
+                >
+                  <ChevronLeft className="w-4 h-4 mr-1" /> Prev
+                </Button>
+                <span className="text-sm text-muted-foreground px-1">{page} / {pages}</span>
+                <Button
+                  variant="outline" size="sm"
+                  onClick={() => setPage(p => Math.min(pages, p + 1))}
+                  disabled={page >= pages}
+                  data-testid="button-next-page"
+                >
+                  Next <ChevronRight className="w-4 h-4 ml-1" />
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        </>
       )}
 
       {/* Profile Dialog */}

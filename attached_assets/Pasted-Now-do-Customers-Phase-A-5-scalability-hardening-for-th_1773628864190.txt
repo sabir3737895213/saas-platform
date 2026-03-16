@@ -1,0 +1,98 @@
+Now do Customers Phase A.5 — scalability hardening for the /customers page.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small safe scalability phase only
+- Do NOT break the new customer detail page
+- Do NOT break WhatsApp, conversations, devis, orders, billing, AI, or admin
+- Do NOT redesign unrelated pages
+- Focus only on making /customers scalable for large tenant datasets
+
+IMPORTANT PRODUCT RULE:
+A tenant may eventually store up to 10,000 clients.
+So /customers must not load and render everything at once.
+
+CURRENT PROBLEM:
+The current /customers list still loads all customer records for the tenant.
+That is not scalable.
+
+GOAL:
+Make /customers scalable with:
+- server-side pagination
+- server-side search
+- total count
+- page-based fetching
+- no full rendering of 10,000 rows/cards at once
+
+REQUIREMENTS:
+
+1) BACKEND PAGINATION
+Upgrade the customers list API so it supports:
+- search query
+- page
+- limit
+- total count
+- total pages if useful
+
+Suggested limits:
+- 25
+- 50
+- 100
+
+Use safe defaults.
+
+2) SERVER-SIDE SEARCH
+Search must happen in the backend, not by loading all records first.
+Search across the most useful fields, such as:
+- full name
+- phone
+- email
+- company name
+- city
+
+3) FRONTEND PAGE FETCHING
+/customers must fetch only the current page.
+Do not load all customer records into memory.
+
+4) KEEP UX CLEAN
+Add the smallest safe UI needed:
+- search input
+- page size selector if useful
+- pagination controls
+- total results count
+
+Do not overbuild.
+Keep the current design language.
+
+5) KEEP DETAIL PAGE SAFE
+The existing /customers/:id page must continue working unchanged.
+
+6) FUTURE-READY
+Implement this in a way that supports later additions like:
+- linked conversations
+- linked devis
+- linked orders
+without reworking the customer list again
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current /customers list flow
+3) exact smallest safe backend pagination plan
+4) exact smallest safe frontend pagination/search plan
+5) how this will stay efficient for 10,000 customers
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how /customers now uses server-side pagination
+3) how server-side search now works
+4) how total count / paging now works
+5) confirmation that detail page and other SaaS services remained untouched

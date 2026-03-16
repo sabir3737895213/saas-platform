@@ -303,8 +303,12 @@ router.get("/integrations/status", async (req: AuthRequest, res: Response) => {
 
 // ── Customers ──────────────────────────────────────────────────────────────────
 router.get("/customers", async (req: AuthRequest, res: Response) => {
-  try { res.json(await storage.getCustomers(req.tenant!.id)); }
-  catch (e: any) { res.status(500).json({ error: e.message }); }
+  try {
+    const search = String(req.query.search ?? "").trim();
+    const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "25"), 10) || 25));
+    res.json(await storage.searchCustomers(req.tenant!.id, { search, page, limit }));
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 router.get("/customers/:id", async (req: AuthRequest, res: Response) => {
   try {
