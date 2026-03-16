@@ -53,7 +53,14 @@ export default function Conversations() {
     queryKey: ["/api/tenant/conversations"],
     refetchInterval: 3000,
   });
-  const { data: customers } = useQuery<Customer[]>({ queryKey: ["/api/tenant/customers"] });
+  const { data: customers } = useQuery<Customer[]>({
+    queryKey: ["/api/tenant/customers"],
+    queryFn: async () => {
+      const res = await fetch("/api/tenant/customers?limit=500", { headers: { Authorization: `Bearer ${localStorage.getItem("token") ?? ""}` } });
+      const json = await res.json();
+      return Array.isArray(json) ? json : (json?.data ?? []);
+    },
+  });
   const { data: messages, isLoading: msgsLoading } = useQuery<Message[]>({
     queryKey: ["/api/tenant/conversations", selectedId, "messages"],
     queryFn: async () => {
