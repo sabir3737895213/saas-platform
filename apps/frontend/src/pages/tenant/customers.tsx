@@ -10,13 +10,12 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+  Dialog, DialogContent, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -24,7 +23,7 @@ import { insertCustomerSchema, type Customer } from "@shared/schema";
 import { z } from "zod";
 import {
   Plus, Users, Search, Trash2, Pencil, Phone, MessageSquare,
-  Mail, MapPin, Building2, User2, Globe, FileText, ChevronDown, ChevronUp,
+  Mail, MapPin, Building2, User2, Globe, FileText, ChevronDown, ChevronUp, ContactRound,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "react-router-dom";
@@ -67,16 +66,16 @@ function FormSection({ title, children, defaultOpen = true }: {
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="border border-border/60 rounded-lg overflow-hidden">
+    <div className="rounded-lg border border-border/60 overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-4 py-2.5 bg-muted/40 hover:bg-muted/60 transition-colors text-sm font-semibold text-left"
+        className="w-full flex items-center justify-between px-4 py-3 bg-muted/50 hover:bg-muted/70 transition-colors text-left"
       >
-        {title}
-        {open ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</span>
+        {open ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground/60" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/60" />}
       </button>
-      {open && <div className="p-4 grid grid-cols-2 gap-3">{children}</div>}
+      {open && <div className="p-5 grid grid-cols-2 gap-4">{children}</div>}
     </div>
   );
 }
@@ -324,19 +323,24 @@ export default function Customers() {
       {/* Profile Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-3xl p-0 gap-0 flex flex-col max-h-[90vh]">
-          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
-            <DialogTitle data-testid="text-dialog-title">
-              {editCustomer ? "Edit Customer Profile" : "New Customer Profile"}
-            </DialogTitle>
-            <DialogDescription>
-              Fill in as much or as little as you know. Only phone number is required.
-            </DialogDescription>
-          </DialogHeader>
+          <div className="flex items-start gap-4 px-6 pt-6 pb-5 border-b border-border bg-muted/20">
+            <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+              <ContactRound className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <DialogTitle data-testid="text-dialog-title" className="text-lg font-semibold leading-tight">
+                {editCustomer ? "Edit Customer Profile" : "New Customer Profile"}
+              </DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground mt-0.5">
+                Fill in as much or as little as you know. Only phone number is required.
+              </DialogDescription>
+            </div>
+          </div>
 
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col flex-1 min-h-0">
-              <ScrollArea className="flex-1 overflow-y-auto">
-                <div className="px-6 py-4 space-y-4">
+              <div className="flex-1 min-h-0 overflow-y-auto">
+                <div className="px-6 py-5 space-y-5">
 
                   {/* ── Identity ─────────────────────────────────────── */}
                   <FormSection title="Identity">
@@ -596,9 +600,9 @@ export default function Customers() {
                   </FormSection>
 
                 </div>
-              </ScrollArea>
+              </div>
 
-              <DialogFooter className="px-6 py-4 border-t border-border">
+              <DialogFooter className="px-6 py-5 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                   Cancel
                 </Button>
