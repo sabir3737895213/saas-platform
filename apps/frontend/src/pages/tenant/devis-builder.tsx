@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/table";
 import {
   Hammer, ChevronRight, ChevronLeft, Check, Loader2,
-  MapPin, FileText, Sparkles, ArrowRight, Settings, Upload, X,
+  MapPin, FileText, Sparkles, ArrowRight, Settings, Upload, X, User,
 } from "lucide-react";
 
 interface Country { code: string; name: string; currency: string; vatRate: number; languages: string[] }
@@ -75,11 +75,47 @@ export default function DevisBuilderPage() {
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [selectedCustomTradeKeys, setSelectedCustomTradeKeys] = useState<string[]>([]);
 
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [selectedCustomerLabel, setSelectedCustomerLabel] = useState<string | null>(null);
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [debouncedCustomerSearch, setDebouncedCustomerSearch] = useState("");
+  const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
+  const customerDropdownRef = useRef<HTMLDivElement>(null);
+
   const { data: countries = [], isLoading: countriesLoading } = useQuery<Country[]>({ queryKey: ["/api/tenant/devis/countries"] });
   const { data: settings, isLoading: settingsLoading } = useQuery<DevisSettings | null>({ queryKey: ["/api/tenant/devis-settings"] });
   const { data: companyProfile } = useQuery<{ companyName?: string | null }>({ queryKey: ["/api/tenant/devis-settings/company-profile"] });
   const { data: companyPricing } = useQuery<CompanyPricing>({ queryKey: ["/api/tenant/devis-settings/company-pricing"] });
   const allCustomTrades = companyPricing?.customTrades ?? [];
+
+  // Customer search debounce
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedCustomerSearch(customerSearch), 300);
+    return () => clearTimeout(t);
+  }, [customerSearch]);
+
+  // Outside-click to close customer dropdown
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (customerDropdownRef.current && !customerDropdownRef.current.contains(e.target as Node)) {
+        setCustomerDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  interface CustomerOption { id: string; name: string | null; companyName: string | null; phone: string; city: string | null }
+  const { data: customerPage } = useQuery<{ data: CustomerOption[]; total: number; pages: number }>({
+    queryKey: ["/api/tenant/customers/combobox", debouncedCustomerSearch],
+    queryFn: async () => {
+      const params = new URLSearchParams({ search: debouncedCustomerSearch, limit: "15" });
+      const res = await apiRequest("GET", `/api/tenant/customers?${params}`);
+      return res.json();
+    },
+    enabled: customerDropdownOpen,
+  });
+  const customerOptions = customerPage?.data ?? [];
 
   useEffect(() => {
     if (settings) {
@@ -179,6 +215,7 @@ export default function DevisBuilderPage() {
         tradeTypes: selectedTrades,
         vatRateOverride: vatOverride ? Number(vatOverride) : undefined,
         selectedCustomTradeKeys,
+        customerId: selectedCustomerId ?? undefined,
       }),
     onSuccess: async (res) => {
       const data = await res.json();
@@ -212,6 +249,7 @@ export default function DevisBuilderPage() {
   }, [canNext3, canSelectTrades, generateMutation]);
 
   const stepDetails = [
+    ...(selectedCustomerLabel ? [{ label: "Customer", value: selectedCustomerLabel }] : []),
     { label: "Country", value: selectedCountryProfile?.name ?? country },
     { label: "City", value: city || "Not specified" },
     { label: "Language", value: LANGUAGE_LABELS[language] ?? language },
@@ -311,6 +349,72 @@ export default function DevisBuilderPage() {
             <CardDescription>Set the country and city to calibrate pricing</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            {/* Customer Selector */}
+            <div className="space-y-2">
+              <Label>
+                Customer <span className="text-muted-foreground text-xs font-normal">(optional — links estimate to a contact)</span>
+              </Label>
+              {selectedCustomerId && selectedCustomerLabel ? (
+                <div className="flex items-center gap-2.5 px-3 py-2 rounded-md border border-teal-500/40 bg-teal-500/5">
+                  <User className="h-4 w-4 text-teal-400 flex-shrink-0" />
+                  <span className="text-sm flex-1 truncate" data-testid="text-selected-customer">{selectedCustomerLabel}</span>
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedCustomerId(null); setSelectedCustomerLabel(null); setCustomerSearch(""); }}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                    data-testid="button-clear-customer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="relative" ref={customerDropdownRef}>
+                  <Input
+                    value={customerSearch}
+                    onChange={(e) => { setCustomerSearch(e.target.value); setCustomerDropdownOpen(true); }}
+                    onFocus={() => setCustomerDropdownOpen(true)}
+                    placeholder="Search by name, company or phone…"
+                    data-testid="input-customer-search"
+                  />
+                  {customerDropdownOpen && customerOptions.length > 0 && (
+                    <div className="absolute top-full left-0 right-0 z-50 mt-1 rounded-md border border-border bg-popover shadow-lg max-h-52 overflow-y-auto">
+                      {customerOptions.map((c) => {
+                        const label = [c.name, c.companyName].filter(Boolean).join(" — ") || c.phone;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            className="w-full px-3 py-2 text-left hover:bg-accent text-sm flex items-center gap-2"
+                            data-testid={`customer-option-${c.id}`}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setSelectedCustomerId(c.id);
+                              setSelectedCustomerLabel(label);
+                              setCustomerDropdownOpen(false);
+                              setCustomerSearch("");
+                            }}
+                          >
+                            <User className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                            <span className="flex-1 truncate">{label}</span>
+                            {c.city && <span className="text-muted-foreground text-xs ml-2 flex-shrink-0">{c.city}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {customerDropdownOpen && debouncedCustomerSearch.length > 0 && customerOptions.length === 0 && (
+                    <div className="absolute top-full left-0 right-0 z-50 mt-1 rounded-md border border-border bg-popover shadow-sm px-3 py-2 text-sm text-muted-foreground">
+                      No customers found
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-border/40 pt-1">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-4">Pricing & Location</p>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Country *</Label>

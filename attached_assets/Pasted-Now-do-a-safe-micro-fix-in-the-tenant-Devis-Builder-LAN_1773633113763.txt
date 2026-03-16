@@ -1,0 +1,83 @@
+Now do a safe micro-fix in the tenant Devis Builder.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small safe phase only
+- Do NOT break existing devis generation
+- Do NOT break pricing logic
+- Do NOT break custom trades, catalog services, PDF generation, customer detail pages, or AI logic
+- Focus only on adding customer selection to Devis Builder Step 1 in a clean way
+
+TARGET:
+- /devis-builder
+- Step 1: Location
+
+CURRENT GOAL:
+The Devis Builder should allow the tenant to select one of their existing customers before generating the estimate.
+
+CURRENT UI:
+There is currently a "Quality Level *" field in Step 1.
+We want this area to become a customer selector, using the tenant's real customer records.
+
+IMPORTANT:
+Do NOT blindly remove any pricing/quality logic without auditing where it is still used.
+If the existing quality field still affects pricing or estimate generation, move it safely to the appropriate place instead of breaking it.
+
+REQUIREMENTS:
+
+1) CUSTOMER SELECTOR IN STEP 1
+Replace or repurpose the current "Quality Level *" slot with a searchable customer selector.
+The tenant should be able to:
+- type the customer name/company/phone
+- search existing customers
+- select one customer
+
+2) USE REAL CUSTOMER DATA
+The selector must use the tenant's actual customer records from the Customers feature.
+
+3) LINK THE ESTIMATE TO THE SELECTED CUSTOMER
+When a customer is selected:
+- store the customerId in the devis flow
+- use the selected customer's data in the estimate/devis context
+
+4) CUSTOMER CONTEXT FOR DEVIS
+The selected customer should make customer information available to the devis generation flow, such as:
+- full name
+- company name
+- language
+- city / country
+- useful notes if relevant
+
+Do this safely and only where it helps the estimate context.
+
+5) KEEP PRICING SAFE
+Audit the current "Quality Level" field first.
+If it is still required for pricing or AI generation:
+- move it safely to another appropriate step/field
+- do NOT break pricing behavior
+
+6) FUTURE-READY
+This should prepare Devis Builder to generate estimates for a real selected client, not just an anonymous request.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) where the current Quality Level field is used in UI and generation logic
+3) exact smallest safe plan to add customer selection
+4) whether Quality Level can be moved safely or must remain somewhere else
+5) how the selected customer will be injected into the devis flow
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how customer selection now works in /devis-builder
+3) how the selected customer is now linked to the estimate
+4) how pricing/quality logic was preserved safely
+5) confirmation that customers, devis generation, and PDF output remained intact

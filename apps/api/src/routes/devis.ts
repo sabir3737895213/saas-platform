@@ -168,6 +168,7 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       tradeTypes,
       vatRateOverride,
       selectedCustomTradeKeys: rawSelectedCustomTradeKeys,
+      customerId,
     } = req.body;
 
     const projectDesc = projectDescription ?? description;
@@ -184,9 +185,10 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
     }
 
     const tenant = req.tenant!;
-    const [ctx, settings] = await Promise.all([
+    const [ctx, settings, selectedCustomer] = await Promise.all([
       storage.getTenantContext(tenant.id),
       storage.getDevisSettings(tenant.id),
+      customerId ? storage.getCustomer(customerId) : Promise.resolve(undefined),
     ]);
 
     const VALID_LANG_CODES = new Set(["FR", "DE", "IT", "NL", "ES", "PT", "AR", "PL", "EN"]);
@@ -326,6 +328,18 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       ? specialtyParts.join("\n\n")
       : "None configured — use any applicable base matrix rates.";
 
+    const clientContext = selectedCustomer ? {
+      customerId: selectedCustomer.id,
+      name: selectedCustomer.name ?? undefined,
+      companyName: selectedCustomer.companyName ?? undefined,
+      phone: selectedCustomer.phone,
+      email: selectedCustomer.email ?? undefined,
+      city: selectedCustomer.city ?? undefined,
+      country: selectedCustomer.country ?? undefined,
+      language: selectedCustomer.language ?? undefined,
+      notes: selectedCustomer.notes ?? undefined,
+    } : undefined;
+
     const userRequestJson = JSON.stringify({
       countryCode: countryCode.toUpperCase(),
       city: resolvedCity ?? "Not specified",
@@ -338,6 +352,7 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       measurements: measurements ?? "Not provided",
       timeline: timeline ?? "Not specified",
       marginPctApplied: marginPct,
+      ...(clientContext ? { clientContext } : {}),
     }, null, 2);
 
     const systemPrompt = buildSystemPrompt(
@@ -434,6 +449,7 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       city: resolvedCity ?? null,
       marginPct,
       tradeTypes: selectedTrades,
+      customerId: customerId ?? null,
     });
 
     // Populate normalized estimate_items (non-blocking — JSONB items remain authoritative)

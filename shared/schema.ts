@@ -323,6 +323,7 @@ export const devis = pgTable("devis", {
   tradeTypes: jsonb("trade_types").default([]),
   estimateNumber: text("estimate_number"),
   description: text("description"),
+  customerId: varchar("customer_id").references(() => customers.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
