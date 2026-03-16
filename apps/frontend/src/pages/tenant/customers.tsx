@@ -302,9 +302,9 @@ export default function Customers() {
 
                 {/* Actions */}
                 <div className="flex gap-2 pt-1">
-                  <Link to={`/conversations?customerId=${c.id}`} className="flex-1">
-                    <Button size="sm" variant="outline" className="w-full" data-testid={`button-message-${c.id}`}>
-                      <MessageSquare className="w-3 h-3 mr-1" /> Chat
+                  <Link to={`/customers/${c.id}`} className="flex-1">
+                    <Button size="sm" variant="outline" className="w-full" data-testid={`button-view-${c.id}`}>
+                      View Profile
                     </Button>
                   </Link>
                   <Button size="icon" variant="ghost" onClick={() => openEdit(c)} data-testid={`button-edit-customer-${c.id}`}>

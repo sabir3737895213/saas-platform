@@ -306,6 +306,13 @@ router.get("/customers", async (req: AuthRequest, res: Response) => {
   try { res.json(await storage.getCustomers(req.tenant!.id)); }
   catch (e: any) { res.status(500).json({ error: e.message }); }
 });
+router.get("/customers/:id", async (req: AuthRequest, res: Response) => {
+  try {
+    const customer = await storage.getCustomer(req.params.id);
+    if (!customer || customer.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Customer not found" });
+    res.json(customer);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
 router.post("/customers", async (req: AuthRequest, res: Response) => {
   try {
     const parsed = insertCustomerSchema.omit({ tenantId: true }).safeParse(req.body);

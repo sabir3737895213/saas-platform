@@ -1,0 +1,73 @@
+Now start Customers Phase A — Customer Detail Page.
+
+IMPORTANT PRODUCT RULE:
+This feature must be built as a real scalable Clients/CRM feature.
+Each tenant may eventually store up to 10,000 clients.
+So every implementation in this phase must stay efficient and future-safe.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Small safe phase only
+- Do NOT break WhatsApp, conversations, devis, orders, billing, or AI
+- Do NOT redesign unrelated pages
+- Build the first real customer detail experience
+- Keep scalability in mind for up to 10,000 customer records per tenant
+
+TARGET:
+- /customers
+
+CURRENT GOAL:
+The customer form is now much better.
+Next, we need a real customer detail page so customers feel like real CRM records, not just list items.
+
+REQUIREMENTS:
+
+1) CUSTOMER DETAIL PAGE
+Create a proper customer detail view/page.
+From the customers list, the user should be able to open one customer and see their full profile clearly.
+
+2) SHOW FULL CUSTOMER PROFILE
+The detail page should display the expanded customer profile in a structured way:
+- identity
+- contact
+- address
+- business/classification
+- internal notes
+
+3) KEEP IT SAFE AND SIMPLE
+Do not yet build the full linked-records system.
+This phase is only about the customer detail experience.
+
+4) SCALABILITY REQUIREMENT
+Do not build this in a way that assumes only a few customers.
+Keep list/detail behavior efficient for tenants with up to 10,000 clients.
+Avoid loading everything unnecessarily.
+
+5) FUTURE-READY
+Structure the detail page so later phases can add:
+- linked conversations
+- linked devis
+- linked orders
+- AI customer context
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current customer list/detail flow
+3) exact smallest safe implementation plan
+4) how scalability for 10,000 customers will be preserved
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how the customer detail page now works
+3) how the customer profile is displayed more professionally
+4) how this stays scalable for large customer counts
+5) confirmation that other SaaS services remained untouched

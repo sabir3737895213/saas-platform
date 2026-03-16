@@ -19,6 +19,7 @@ import CheckoutSuccess from "@/pages/auth/checkout-success";
 import Dashboard from "@/pages/tenant/dashboard";
 import Conversations from "@/pages/tenant/conversations";
 import Customers from "@/pages/tenant/customers";
+import CustomerDetail from "@/pages/tenant/customer-detail";
 import Catalog from "@/pages/tenant/catalog";
 import Campaigns from "@/pages/tenant/campaigns";
 import AiAgent from "@/pages/tenant/ai-agent";
@@ -92,6 +93,7 @@ function TenantLayout() {
               <Route path="/orders"       element={<ProtectedRoute><Orders /></ProtectedRoute>} />
               <Route path="/conversations" element={<ProtectedRoute><Conversations /></ProtectedRoute>} />
               <Route path="/customers"    element={<ProtectedRoute><Customers /></ProtectedRoute>} />
+              <Route path="/customers/:id" element={<ProtectedRoute><CustomerDetail /></ProtectedRoute>} />
               <Route path="/products"     element={<ProtectedRoute><Catalog /></ProtectedRoute>} />
               <Route path="/campaigns"    element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
               <Route path="/ai-agent"     element={<ProtectedRoute><AiAgent /></ProtectedRoute>} />
