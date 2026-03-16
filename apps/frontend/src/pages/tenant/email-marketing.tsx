@@ -1084,6 +1084,7 @@ export default function EmailMarketing() {
             <DialogTitle>Create Campaign</DialogTitle>
           </DialogHeader>
           <NewCampaignForm
+            templates={emailTemplates}
             onCreated={() => {
               setShowNewCampaign(false);
               queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/campaigns"] });
@@ -1233,12 +1234,38 @@ export default function EmailMarketing() {
 
 // ── New Campaign Form ─────────────────────────────────────────────────────────
 
-function NewCampaignForm({ onCreated }: { onCreated: () => void }) {
+function buildTemplateHtml(tpl: EmailTemplate): string {
+  const parts: string[] = [];
+  if (tpl.imageUrl) parts.push(`<img src="${tpl.imageUrl}" alt="" style="width:100%;border-radius:8px;margin-bottom:16px;display:block;">`);
+  if (tpl.heading)  parts.push(`<h1 style="font-family:sans-serif;font-size:24px;margin:0 0 8px;">${tpl.heading}</h1>`);
+  if (tpl.subtext)  parts.push(`<p style="font-family:sans-serif;color:#666;margin:0 0 24px;">${tpl.subtext}</p>`);
+  if (tpl.ctaText && tpl.ctaUrl) {
+    parts.push(`<a href="${tpl.ctaUrl}" style="font-family:sans-serif;background:#000;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;">${tpl.ctaText}</a>`);
+  }
+  return `<div style="max-width:600px;margin:0 auto;padding:16px;">\n  ${parts.join("\n  ")}\n</div>`;
+}
+
+function NewCampaignForm({ onCreated, templates = [] }: { onCreated: () => void; templates?: EmailTemplate[] }) {
   const { toast } = useToast();
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [content, setContent] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+
+  const applyTemplate = (tpl: EmailTemplate) => {
+    setSubject(tpl.heading ?? tpl.name);
+    setContent(buildTemplateHtml(tpl));
+    setSelectedTemplateId(tpl.id);
+    setShowTemplatePicker(false);
+  };
+
+  const clearTemplate = () => {
+    setSelectedTemplateId(null);
+  };
+
+  const selectedTpl = templates.find(t => t.id === selectedTemplateId) ?? null;
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -1257,6 +1284,98 @@ function NewCampaignForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <div className="space-y-4 mt-2">
+
+      {/* ── Template Selector ──────────────────────────────────────────────── */}
+      {templates.length > 0 && (
+        <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2" data-testid="section-template-picker">
+          {selectedTpl ? (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {selectedTpl.imageUrl && (
+                  <img src={selectedTpl.imageUrl} alt="" className="w-8 h-8 rounded object-cover shrink-0 border border-border/50" />
+                )}
+                <div>
+                  <p className="text-xs font-medium text-foreground leading-tight">Using: {selectedTpl.name}</p>
+                  {selectedTpl.heading && <p className="text-xs text-muted-foreground truncate max-w-56">{selectedTpl.heading}</p>}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs h-6 px-2"
+                  onClick={() => setShowTemplatePicker(v => !v)}
+                  data-testid="button-change-template"
+                >
+                  Change
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs h-6 px-2 text-muted-foreground"
+                  onClick={clearTemplate}
+                  data-testid="button-clear-template"
+                >
+                  Clear
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">Start from a saved template?</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="text-xs h-6 px-2"
+                onClick={() => setShowTemplatePicker(v => !v)}
+                data-testid="button-open-template-picker"
+              >
+                <FileText className="w-3.5 h-3.5 mr-1" />
+                {showTemplatePicker ? "Hide" : "Choose template"}
+              </Button>
+            </div>
+          )}
+
+          {showTemplatePicker && (
+            <div className="grid grid-cols-1 gap-1.5 max-h-52 overflow-y-auto pr-0.5 pt-1 border-t border-border/40 mt-1">
+              {templates.map(tpl => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => applyTemplate(tpl)}
+                  className={`flex items-center gap-3 w-full text-left px-3 py-2 rounded-md border transition-colors hover:bg-accent ${
+                    selectedTemplateId === tpl.id ? "border-primary bg-primary/5" : "border-transparent"
+                  }`}
+                  data-testid={`template-option-${tpl.id}`}
+                >
+                  {tpl.imageUrl ? (
+                    <img src={tpl.imageUrl} alt="" className="w-10 h-10 rounded object-cover shrink-0 border border-border/50" />
+                  ) : (
+                    <div className="w-10 h-10 rounded bg-muted flex items-center justify-center shrink-0 border border-border/50">
+                      <Mail className="w-4 h-4 text-muted-foreground/50" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium truncate">{tpl.name}</p>
+                    {tpl.heading && <p className="text-xs text-muted-foreground truncate">{tpl.heading}</p>}
+                    {tpl.ctaUrl && (
+                      <p className="text-xs text-muted-foreground/60 truncate flex items-center gap-1 mt-0.5">
+                        <LinkIcon className="w-2.5 h-2.5 shrink-0" />{tpl.ctaUrl}
+                      </p>
+                    )}
+                  </div>
+                  {selectedTemplateId === tpl.id && <CheckCircle className="w-4 h-4 text-primary shrink-0" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Campaign fields ───────────────────────────────────────────────── */}
       <div className="space-y-1.5">
         <Label htmlFor="camp-name">Campaign name</Label>
         <Input id="camp-name" placeholder="Black Friday Promo" value={name} onChange={(e) => setName(e.target.value)} data-testid="input-campaign-name" />
@@ -1266,7 +1385,10 @@ function NewCampaignForm({ onCreated }: { onCreated: () => void }) {
         <Input id="camp-subject" placeholder="Exclusive offer just for you!" value={subject} onChange={(e) => setSubject(e.target.value)} data-testid="input-campaign-subject" />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="camp-content">HTML content</Label>
+        <Label htmlFor="camp-content" className="flex items-center gap-2">
+          HTML content
+          {selectedTpl && <span className="text-xs text-muted-foreground font-normal">(prefilled from template — edit freely)</span>}
+        </Label>
         <Textarea
           id="camp-content"
           placeholder="<h1>Hello {{firstName}}</h1><p>Your offer awaits...</p>"

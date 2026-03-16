@@ -1,0 +1,79 @@
+Now do Email Marketing Templates Phase 2 — use saved templates in campaign creation.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break existing email config
+- Do NOT break the templates catalog
+- Do NOT break WhatsApp, conversations, devis, orders, billing, AI, or admin flows
+- Do NOT build a full email designer
+- Only connect saved templates to campaign creation safely
+
+TARGET:
+- /email-marketing
+- Campaign creation flow
+- Templates tab integration
+
+CURRENT GOAL:
+Tenants can now create and save reusable marketing templates.
+Next, we want tenants to be able to select one of those saved templates when creating an email campaign, instead of rebuilding campaign content from scratch.
+
+REQUIREMENTS:
+
+1) TEMPLATE SELECTION IN CAMPAIGN CREATION
+When a tenant creates a campaign, they should be able to:
+- choose a saved template from the catalog
+- use it as the campaign content base
+
+2) SAFE PREFILL BEHAVIOR
+Selecting a template should safely prefill the campaign content fields using the saved template data:
+- title / heading
+- subtitle / short text
+- image/banner
+- CTA button text
+- CTA URL
+
+3) KEEP MANUAL EDITING POSSIBLE
+After selecting a template, the tenant should still be able to manually edit the campaign content before saving/sending.
+
+4) DO NOT OVERBUILD
+Do NOT build a full visual campaign designer in this phase.
+Just connect saved templates to campaign creation in the smallest safe way.
+
+5) KEEP IT ADDITIVE
+Do not break:
+- template catalog CRUD
+- email config
+- contacts
+- analytics
+- existing campaign logic
+
+6) FUTURE-READY
+Build this so later we can add:
+- richer block previews
+- template duplication
+- product/promo sections
+- campaign preview/send workflow
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current campaign creation flow
+3) exact smallest safe template-selection plan
+4) how prefilling will work without breaking manual editing
+5) how this stays additive
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how tenants now select a saved template for a campaign
+3) how campaign fields are prefilled from the template
+4) how manual editing still works afterward
+5) confirmation that template catalog and other services remained untouched
