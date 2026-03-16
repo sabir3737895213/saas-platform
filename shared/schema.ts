@@ -160,6 +160,13 @@ export const adminSettings = pgTable("admin_settings", {
   tenantAiGlobalPrompt: text("tenant_ai_global_prompt"),
 });
 
+export const tenantEmailConfig = pgTable("tenant_email_config", {
+  tenantId: varchar("tenant_id").primaryKey().references(() => tenants.id, { onDelete: "cascade" }),
+  resendApiKeyEnc: text("resend_api_key_enc"),
+  resendFromEmail: text("resend_from_email"),
+  configuredAt: timestamp("configured_at").defaultNow(),
+});
+
 export const providerSecrets = pgTable("provider_secrets", {
   id: serial("id").primaryKey(),
   provider: text("provider").notNull(),

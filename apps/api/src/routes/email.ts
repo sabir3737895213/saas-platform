@@ -6,6 +6,7 @@ import { storage } from "@whatsdash/database";
 import { enqueueEmailCampaign } from "../lib/emailQueue.js";
 import { EMAIL_LIMITS } from "../config/limits.js";
 import { createResendClient, getResendApiKey, getResendFromEmail } from "../lib/resend-client.js";
+import { encryptTenantSecret, decryptTenantSecret } from "../lib/tenant-secrets.js";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -210,11 +211,85 @@ router.get("/campaigns/:id/logs", async (req: Request, res: Response) => {
   res.json(logs);
 });
 
+// ── Tenant Email Config ───────────────────────────────────────────────────────
+
+router.get("/email-config", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant?.id;
+  if (!tenantId) return res.status(401).json({ error: "Unauthorized" });
+  try {
+    const cfg = await storage.getTenantEmailConfig(tenantId);
+    res.json({
+      configured: !!(cfg?.resendApiKeyEnc && cfg?.resendFromEmail),
+      resendFromEmail: cfg?.resendFromEmail ?? null,
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.put("/email-config", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant?.id;
+  if (!tenantId) return res.status(401).json({ error: "Unauthorized" });
+  try {
+    const { resendApiKey, resendFromEmail } = req.body;
+    if (!resendApiKey || !String(resendApiKey).trim()) {
+      return res.status(400).json({ error: "resendApiKey is required" });
+    }
+    if (!resendFromEmail || !String(resendFromEmail).trim()) {
+      return res.status(400).json({ error: "resendFromEmail is required" });
+    }
+    const key = String(resendApiKey).trim();
+    let enc: string;
+    try {
+      enc = encryptTenantSecret(key);
+    } catch {
+      enc = "b64:" + Buffer.from(key).toString("base64");
+    }
+    await storage.upsertTenantEmailConfig(tenantId, {
+      resendApiKeyEnc: enc,
+      resendFromEmail: String(resendFromEmail).trim(),
+    });
+    res.json({ configured: true, resendFromEmail: String(resendFromEmail).trim() });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.delete("/email-config", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant?.id;
+  if (!tenantId) return res.status(401).json({ error: "Unauthorized" });
+  try {
+    await storage.upsertTenantEmailConfig(tenantId, { resendApiKeyEnc: null, resendFromEmail: null });
+    res.json({ configured: false, resendFromEmail: null });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Health Check ──────────────────────────────────────────────────────────────
 
-router.get("/health", async (_req: Request, res: Response) => {
-  const adminSettings = await storage.getAdminSettings().catch(() => null);
-  const fromEmailRaw = adminSettings?.resendFromEmail ?? process.env.RESEND_FROM_EMAIL ?? "";
+router.get("/health", async (req: Request, res: Response) => {
+  const tenantId = (req as any).tenant?.id;
+
+  // Check tenant-specific config first
+  let fromEmailRaw = "";
+  let tenantHasKey = false;
+  if (tenantId) {
+    try {
+      const cfg = await storage.getTenantEmailConfig(tenantId);
+      if (cfg?.resendApiKeyEnc && cfg.resendFromEmail) {
+        tenantHasKey = true;
+        fromEmailRaw = cfg.resendFromEmail;
+      }
+    } catch { /* fall through to platform config */ }
+  }
+
+  // Fall back to platform admin config
+  if (!tenantHasKey) {
+    const adminSettings = await storage.getAdminSettings().catch(() => null);
+    fromEmailRaw = adminSettings?.resendFromEmail ?? process.env.RESEND_FROM_EMAIL ?? "";
+  }
+
   const emailMatch = fromEmailRaw.match(/<([^>]+)>|([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/);
   const emailPart = emailMatch ? (emailMatch[1] ?? emailMatch[2]) : null;
 
@@ -229,15 +304,20 @@ router.get("/health", async (_req: Request, res: Response) => {
   }
 
   let apiKeyConfigured = false;
-  try {
-    await getResendApiKey();
+  if (tenantHasKey) {
     apiKeyConfigured = true;
-  } catch {}
+  } else {
+    try {
+      await getResendApiKey();
+      apiKeyConfigured = true;
+    } catch {}
+  }
 
   res.json({
     resendConfigured: apiKeyConfigured && !!fromEmailRaw,
     fromEmailMasked,
     redisConfigured: !!process.env.REDIS_URL,
+    tenantConfigured: tenantHasKey,
   });
 });
 
@@ -248,9 +328,27 @@ router.post("/test-send", async (req: Request, res: Response) => {
   const toEmail: string = tenant.email;
 
   try {
-    const adminSettings = await storage.getAdminSettings().catch(() => null);
-    const fromEmail = await getResendFromEmail(adminSettings?.resendFromEmail ?? null);
-    const resend = await createResendClient();
+    // Prefer tenant-specific config, fall back to admin/env
+    let resend: Awaited<ReturnType<typeof createResendClient>>;
+    let fromEmail: string;
+    const tenantCfg = await storage.getTenantEmailConfig(tenant.id).catch(() => null);
+    if (tenantCfg?.resendApiKeyEnc && tenantCfg.resendFromEmail) {
+      let rawKey: string;
+      try {
+        rawKey = decryptTenantSecret(tenantCfg.resendApiKeyEnc);
+      } catch {
+        rawKey = tenantCfg.resendApiKeyEnc.startsWith("b64:")
+          ? Buffer.from(tenantCfg.resendApiKeyEnc.slice(4), "base64").toString()
+          : tenantCfg.resendApiKeyEnc;
+      }
+      const { Resend } = await import("resend");
+      resend = new Resend(rawKey);
+      fromEmail = tenantCfg.resendFromEmail;
+    } else {
+      const adminSettings = await storage.getAdminSettings().catch(() => null);
+      fromEmail = await getResendFromEmail(adminSettings?.resendFromEmail ?? null);
+      resend = await createResendClient();
+    }
     const { data, error } = await resend.emails.send({
       from: fromEmail,
       to: toEmail,

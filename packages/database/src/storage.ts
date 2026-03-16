@@ -13,6 +13,7 @@ import {
   mediaItems,
   tenantIntegrations,
   factures as facturesTable,
+  tenantEmailConfig as tenantEmailConfigTable,
 } from "@shared/schema";
 import type { ProviderSecret, TenantIntegration } from "@shared/schema";
 import type {
@@ -218,6 +219,10 @@ export interface IStorage {
   getLatestValidResetCode(tenantId: string): Promise<{ id: string; codeHash: string; expiresAt: Date; createdAt: Date } | undefined>;
   invalidateResetCodesForTenant(tenantId: string): Promise<void>;
   markResetCodeUsed(id: string): Promise<void>;
+
+  // ── Tenant Email Config ───────────────────────────────────────────────────
+  getTenantEmailConfig(tenantId: string): Promise<import("./types.js").TenantEmailConfig | null>;
+  upsertTenantEmailConfig(tenantId: string, data: { resendApiKeyEnc: string | null; resendFromEmail: string | null }): Promise<import("./types.js").TenantEmailConfig>;
 
   // ── Provider Secrets ──────────────────────────────────────────────────────
   getProviderSecret(provider: string, key: string): Promise<ProviderSecret | undefined>;
@@ -1164,6 +1169,28 @@ export class DrizzleStorage implements IStorage {
       .update(passwordResetCodes)
       .set({ used: true })
       .where(eq(passwordResetCodes.id, id));
+  }
+
+  // ── Tenant Email Config ───────────────────────────────────────────────────
+  async getTenantEmailConfig(tenantId: string) {
+    const rows = await db
+      .select()
+      .from(tenantEmailConfigTable)
+      .where(eq(tenantEmailConfigTable.tenantId, tenantId))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async upsertTenantEmailConfig(tenantId: string, data: { resendApiKeyEnc: string | null; resendFromEmail: string | null }) {
+    const rows = await db
+      .insert(tenantEmailConfigTable)
+      .values({ tenantId, ...data, configuredAt: new Date() })
+      .onConflictDoUpdate({
+        target: tenantEmailConfigTable.tenantId,
+        set: { ...data, configuredAt: new Date() },
+      })
+      .returning();
+    return rows[0];
   }
 
   // ── Provider Secrets ──────────────────────────────────────────────────────

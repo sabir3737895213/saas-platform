@@ -161,6 +161,13 @@ export interface DevisSettings {
 
 export type InsertDevisSettings = Omit<DevisSettings, "updatedAt">;
 
+export interface TenantEmailConfig {
+  tenantId: string;
+  resendApiKeyEnc: string | null;
+  resendFromEmail: string | null;
+  configuredAt: Date | null;
+}
+
 export interface Devis {
   id: string;
   tenantId: string;

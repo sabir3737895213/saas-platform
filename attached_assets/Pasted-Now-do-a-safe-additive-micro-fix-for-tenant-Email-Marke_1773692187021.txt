@@ -1,0 +1,81 @@
+Now do a safe additive micro-fix for tenant Email Marketing configuration.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing, AI, or admin flows
+- Only improve tenant email marketing configuration inside the SaaS
+
+TARGET:
+- tenant sidebar page: /email-marketing
+
+CURRENT PROBLEM:
+The Email Marketing page currently only shows a warning like:
+- Email sending is not configured
+- Add RESEND_API_KEY and RESEND_FROM_EMAIL in your Secrets
+
+This is developer-oriented, not tenant-oriented.
+We want the tenant/euser to configure their email sending directly inside the SaaS UI.
+
+GOAL:
+Add a tenant-facing email sending configuration form so the tenant can provide:
+- RESEND_API_KEY
+- RESEND_FROM_EMAIL
+from inside the Email Marketing page.
+
+REQUIREMENTS:
+
+1) TENANT CONFIG FORM
+On /email-marketing, add a clear setup form with two large input fields:
+- RESEND_API_KEY
+- RESEND_FROM_EMAIL
+
+2) SAFE STORAGE
+Do NOT treat this like a frontend-only setting.
+Audit the safest additive way to store and use tenant-specific email configuration.
+
+Important:
+- do NOT expose secrets carelessly
+- do NOT echo raw secrets back unnecessarily
+- prefer masked/configured-state behavior after save
+
+3) CONFIGURED STATUS
+After setup, the page should clearly show whether email sending is configured for this tenant.
+
+4) KEEP CURRENT EMAIL MARKETING FLOW SAFE
+Do not redesign the whole Email Marketing feature.
+Do the smallest safe setup expansion so the tenant can configure sending and use campaigns more easily.
+
+5) FUTURE-READY
+Build this so later it can support:
+- test send
+- sender verification flow
+- domain-level email settings
+- per-tenant sending health
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current email marketing config flow
+3) exact smallest safe data model / storage plan
+4) exact smallest safe UI plan
+5) how tenant email config will be used safely without exposing secrets
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how the tenant can now configure RESEND_API_KEY and RESEND_FROM_EMAIL from the UI
+3) how the config is stored/used safely
+4) how the Email Marketing page now behaves when configured vs not configured
+5) confirmation that WhatsApp, conversations, devis, orders, and other services remained untouched

@@ -24,7 +24,8 @@ import type { Tenant } from "@shared/schema";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-interface EmailHealth { resendConfigured: boolean; fromEmailMasked: string | null; redisConfigured: boolean }
+interface EmailHealth { resendConfigured: boolean; fromEmailMasked: string | null; redisConfigured: boolean; tenantConfigured?: boolean }
+interface EmailConfig { configured: boolean; resendFromEmail: string | null }
 interface Contact { id: string; email: string; firstName: string | null; lastName: string | null; unsubscribedAt: string | null; createdAt: string | null }
 interface Campaign { id: string; name: string; subject: string; content: string; status: string; scheduledAt: string | null; sentCount: number | null; failedCount: number | null; createdAt: string | null }
 interface EmailLog { id: string; email: string; status: string; resendId: string | null; error: string | null; createdAt: string | null }
@@ -84,6 +85,9 @@ export default function EmailMarketing() {
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [showNewCampaign, setShowNewCampaign] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [showConfigForm, setShowConfigForm] = useState(false);
+  const [cfgApiKey, setCfgApiKey] = useState("");
+  const [cfgFromEmail, setCfgFromEmail] = useState("");
 
   const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
   const paymentVerified = tenant?.paymentVerified;
@@ -92,6 +96,47 @@ export default function EmailMarketing() {
     queryKey: ["/api/tenant/email/health"],
     enabled: !!paymentVerified,
     refetchInterval: 30_000,
+  });
+
+  const { data: emailConfig } = useQuery<EmailConfig>({
+    queryKey: ["/api/tenant/email/email-config"],
+    enabled: !!paymentVerified,
+  });
+
+  const saveConfigMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("PUT", "/api/tenant/email/email-config", {
+        resendApiKey: cfgApiKey.trim(),
+        resendFromEmail: cfgFromEmail.trim(),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? "Failed to save configuration");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      setCfgApiKey("");
+      setCfgFromEmail("");
+      setShowConfigForm(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/email-config"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/health"] });
+      toast({ title: "Email configuration saved", description: "Your Resend API key and sender address are now active." });
+    },
+    onError: (e: any) => toast({ title: "Save failed", description: e.message, variant: "destructive" }),
+  });
+
+  const deleteConfigMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/tenant/email/email-config");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/email-config"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/email/health"] });
+      toast({ title: "Email configuration removed" });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
   const { data: stats, isLoading: statsLoading } = useQuery<EmailStats>({
@@ -283,23 +328,141 @@ export default function EmailMarketing() {
         </div>
       </div>
 
-      {/* ── Config banners ─────────────────────────────────────────────────── */}
-      {health && !health.resendConfigured && (
-        <div className="flex items-start gap-3 p-4 border border-amber-500/20 bg-amber-500/10 rounded-lg" data-testid="banner-resend-unconfigured">
-          <AlertTriangle className="text-amber-400 h-5 w-5 mt-0.5 shrink-0" />
-          <div className="text-sm">
-            <p className="font-semibold text-amber-400">Email sending is not configured</p>
-            <p className="text-muted-foreground mt-0.5">
-              Add <code className="bg-amber-500/10 px-1 rounded text-amber-300">RESEND_API_KEY</code> and{" "}
-              <code className="bg-amber-500/10 px-1 rounded text-amber-300">RESEND_FROM_EMAIL</code> in your Secrets to enable email delivery.
-            </p>
-          </div>
-        </div>
+      {/* ── Email Sending Configuration ─────────────────────────────────────── */}
+      {paymentVerified && (
+        <Card className="rounded-xl border-border/60" data-testid="card-email-config">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <Mail className="w-4 h-4 text-teal-500" />
+                Email Sending Configuration
+              </CardTitle>
+              {emailConfig?.configured ? (
+                <div className="flex items-center gap-2">
+                  <span className="flex items-center gap-1.5 text-xs text-green-500 font-medium" data-testid="badge-email-configured">
+                    <CheckCircle className="w-3.5 h-3.5" /> Configured
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs h-7 px-2"
+                    onClick={() => { setShowConfigForm(v => !v); setCfgFromEmail(emailConfig.resendFromEmail ?? ""); }}
+                    data-testid="button-edit-email-config"
+                  >
+                    Update
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs h-7 px-2 text-destructive hover:text-destructive"
+                    onClick={() => deleteConfigMutation.mutate()}
+                    disabled={deleteConfigMutation.isPending}
+                    data-testid="button-remove-email-config"
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs h-7"
+                  onClick={() => setShowConfigForm(true)}
+                  data-testid="button-setup-email-config"
+                >
+                  Set up
+                </Button>
+              )}
+            </div>
+            {emailConfig?.configured && !showConfigForm && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Sending from <span className="font-mono text-foreground">{emailConfig.resendFromEmail}</span>
+                {health?.tenantConfigured && <span className="ml-2 text-teal-500">(using your Resend key)</span>}
+                {health?.redisConfigured && <span className="ml-2 text-muted-foreground">(BullMQ queue active)</span>}
+              </p>
+            )}
+            {!emailConfig?.configured && !showConfigForm && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Connect your <strong>Resend</strong> account to enable email delivery for campaigns and automations.
+              </p>
+            )}
+          </CardHeader>
+
+          {(showConfigForm || !emailConfig?.configured) && (
+            <CardContent className="pt-0 space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="cfg-api-key" className="text-xs font-medium">
+                  Resend API Key <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="cfg-api-key"
+                  type="password"
+                  placeholder={emailConfig?.configured ? "Enter new key to replace existing" : "re_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+                  value={cfgApiKey}
+                  onChange={e => setCfgApiKey(e.target.value)}
+                  className="font-mono text-sm"
+                  data-testid="input-resend-api-key"
+                  autoComplete="off"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Get your API key from{" "}
+                  <a href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer" className="text-teal-500 underline underline-offset-2">
+                    resend.com/api-keys
+                  </a>. It will be stored encrypted and never exposed.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cfg-from-email" className="text-xs font-medium">
+                  Sender Email Address <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="cfg-from-email"
+                  type="email"
+                  placeholder="noreply@yourdomain.com"
+                  value={cfgFromEmail}
+                  onChange={e => setCfgFromEmail(e.target.value)}
+                  className="font-mono text-sm"
+                  data-testid="input-resend-from-email"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Must be a verified sender address in your Resend account. You can also use a display name:
+                  <code className="ml-1 text-xs bg-muted px-1 rounded">Your Brand {"<"}noreply@domain.com{">"}</code>
+                </p>
+              </div>
+              <div className="flex items-center gap-2 pt-1">
+                <Button
+                  size="sm"
+                  onClick={() => saveConfigMutation.mutate()}
+                  disabled={saveConfigMutation.isPending || !cfgApiKey.trim() || !cfgFromEmail.trim()}
+                  data-testid="button-save-email-config"
+                >
+                  {saveConfigMutation.isPending ? (
+                    <><Clock className="w-3.5 h-3.5 mr-2 animate-spin" /> Saving…</>
+                  ) : (
+                    <><CheckCircle className="w-3.5 h-3.5 mr-2" /> Save Configuration</>
+                  )}
+                </Button>
+                {showConfigForm && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => { setShowConfigForm(false); setCfgApiKey(""); }}
+                    data-testid="button-cancel-email-config"
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          )}
+        </Card>
       )}
-      {health?.resendConfigured && health.fromEmailMasked && (
+
+      {/* ── Configured status banner (platform fallback) ──────────────────── */}
+      {health?.resendConfigured && health.fromEmailMasked && !emailConfig?.configured && (
         <div className="flex items-center gap-2 px-3 py-2 border border-green-500/20 bg-green-500/10 rounded-lg text-sm text-green-400" data-testid="banner-resend-configured">
           <CheckCircle className="w-4 h-4 shrink-0" />
-          Sending from <code className="ml-1 font-mono">{health.fromEmailMasked}</code>
+          Platform email active — sending from <code className="ml-1 font-mono">{health.fromEmailMasked}</code>
           {health.redisConfigured && <span className="ml-2 text-xs text-muted-foreground">(BullMQ queue enabled)</span>}
         </div>
       )}
