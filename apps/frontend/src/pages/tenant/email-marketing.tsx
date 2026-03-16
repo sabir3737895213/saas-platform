@@ -1079,7 +1079,7 @@ export default function EmailMarketing() {
 
       {/* ── New Campaign Dialog ───────────────────────────────────────────── */}
       <Dialog open={showNewCampaign} onOpenChange={setShowNewCampaign}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create Campaign</DialogTitle>
           </DialogHeader>
@@ -1235,14 +1235,61 @@ export default function EmailMarketing() {
 // ── New Campaign Form ─────────────────────────────────────────────────────────
 
 function buildTemplateHtml(tpl: EmailTemplate): string {
-  const parts: string[] = [];
-  if (tpl.imageUrl) parts.push(`<img src="${tpl.imageUrl}" alt="" style="width:100%;border-radius:8px;margin-bottom:16px;display:block;">`);
-  if (tpl.heading)  parts.push(`<h1 style="font-family:sans-serif;font-size:24px;margin:0 0 8px;">${tpl.heading}</h1>`);
-  if (tpl.subtext)  parts.push(`<p style="font-family:sans-serif;color:#666;margin:0 0 24px;">${tpl.subtext}</p>`);
-  if (tpl.ctaText && tpl.ctaUrl) {
-    parts.push(`<a href="${tpl.ctaUrl}" style="font-family:sans-serif;background:#000;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;display:inline-block;">${tpl.ctaText}</a>`);
-  }
-  return `<div style="max-width:600px;margin:0 auto;padding:16px;">\n  ${parts.join("\n  ")}\n</div>`;
+  const preheader = tpl.subtext ?? tpl.heading ?? tpl.name;
+  const imgBlock = tpl.imageUrl
+    ? `<img src="${tpl.imageUrl}" alt="${tpl.heading ?? ""}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;text-decoration:none;">`
+    : "";
+  const headingBlock = tpl.heading
+    ? `<h1 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.25;color:#111111;letter-spacing:-0.5px;">${tpl.heading}</h1>`
+    : "";
+  const subtextBlock = tpl.subtext
+    ? `<p style="margin:0 0 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#555555;">${tpl.subtext}</p>`
+    : "";
+  const ctaBlock = (tpl.ctaText && tpl.ctaUrl)
+    ? `<table border="0" cellpadding="0" cellspacing="0" role="presentation">
+        <tr>
+          <td align="center" style="border-radius:6px;background-color:#0d9488;">
+            <a href="${tpl.ctaUrl}" target="_blank" style="display:inline-block;padding:14px 32px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:6px;background-color:#0d9488;letter-spacing:0.2px;">${tpl.ctaText}</a>
+          </td>
+        </tr>
+      </table>`
+    : "";
+  const bodyPadding = (headingBlock || subtextBlock || ctaBlock)
+    ? `<div style="padding:32px 40px 40px;">${headingBlock}${subtextBlock}${ctaBlock}</div>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${tpl.heading ?? tpl.name}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;-webkit-font-smoothing:antialiased;">
+  <!-- preheader -->
+  <span style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${preheader}&nbsp;&#847;&nbsp;</span>
+
+  <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" role="presentation" style="background-color:#f4f4f5;padding:40px 16px;">
+    <tr>
+      <td align="center">
+        <!-- card -->
+        <table border="0" cellpadding="0" cellspacing="0" width="600" style="max-width:600px;background-color:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #e4e4e7;">
+          <tr><td>${imgBlock}</td></tr>
+          <tr><td>${bodyPadding}</td></tr>
+          <tr>
+            <td style="padding:20px 40px;border-top:1px solid #f0f0f0;background-color:#fafafa;">
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#999999;text-align:center;line-height:1.5;">
+                You received this email because you subscribed to our list.<br>
+                <a href="{{unsubscribe_url}}" style="color:#999999;text-decoration:underline;">Unsubscribe</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 function NewCampaignForm({ onCreated, templates = [] }: { onCreated: () => void; templates?: EmailTemplate[] }) {
@@ -1253,6 +1300,7 @@ function NewCampaignForm({ onCreated, templates = [] }: { onCreated: () => void;
   const [scheduledAt, setScheduledAt] = useState("");
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
 
   const applyTemplate = (tpl: EmailTemplate) => {
     setSubject(tpl.heading ?? tpl.name);
@@ -1385,19 +1433,49 @@ function NewCampaignForm({ onCreated, templates = [] }: { onCreated: () => void;
         <Input id="camp-subject" placeholder="Exclusive offer just for you!" value={subject} onChange={(e) => setSubject(e.target.value)} data-testid="input-campaign-subject" />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="camp-content" className="flex items-center gap-2">
-          HTML content
-          {selectedTpl && <span className="text-xs text-muted-foreground font-normal">(prefilled from template — edit freely)</span>}
-        </Label>
+        <div className="flex items-center justify-between">
+          <Label htmlFor="camp-content" className="flex items-center gap-2">
+            HTML content
+            {selectedTpl && <span className="text-xs text-muted-foreground font-normal">(prefilled — edit freely)</span>}
+          </Label>
+          {content && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-xs h-6 px-2"
+              onClick={() => setShowPreview(v => !v)}
+              data-testid="button-toggle-preview"
+            >
+              {showPreview ? "Hide preview" : "Preview"}
+            </Button>
+          )}
+        </div>
         <Textarea
           id="camp-content"
           placeholder="<h1>Hello {{firstName}}</h1><p>Your offer awaits...</p>"
           value={content}
-          onChange={(e) => setContent(e.target.value)}
-          rows={6}
+          onChange={(e) => { setContent(e.target.value); }}
+          rows={showPreview ? 3 : 6}
           className="font-mono text-xs"
           data-testid="input-campaign-content"
         />
+        {showPreview && content && (
+          <div className="rounded-lg border border-border/60 overflow-hidden bg-white" data-testid="panel-email-preview">
+            <div className="flex items-center justify-between px-3 py-1.5 bg-muted/50 border-b border-border/40">
+              <span className="text-xs text-muted-foreground font-medium">Rendered preview</span>
+              <span className="text-xs text-muted-foreground/60">Approx. how it looks in an email client</span>
+            </div>
+            <iframe
+              srcDoc={content}
+              sandbox="allow-same-origin"
+              title="Email preview"
+              className="w-full border-0"
+              style={{ height: "360px" }}
+              data-testid="iframe-email-preview"
+            />
+          </div>
+        )}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="camp-scheduled">Schedule (optional)</Label>

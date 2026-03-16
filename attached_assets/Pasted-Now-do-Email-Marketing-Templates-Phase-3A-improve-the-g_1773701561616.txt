@@ -1,0 +1,82 @@
+Now do Email Marketing Templates Phase 3A — improve the generated template HTML output.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing, AI, admin, or existing email configuration
+- Do NOT build a full email designer
+- Do NOT redesign the whole Email Marketing feature
+- Only improve the quality of the generated HTML used when applying a saved template to a campaign
+
+TARGET:
+- /email-marketing
+- campaign creation flow
+- buildTemplateHtml() or equivalent template-to-HTML helper
+
+CURRENT ISSUE:
+The current template-to-HTML generation works, but it is still too basic.
+We want a more professional default marketing email block output before moving on.
+
+GOAL:
+Improve the default generated HTML from saved templates so it looks cleaner, more professional, and more campaign-ready.
+
+REQUIREMENTS:
+
+1) IMPROVE GENERATED HTML STRUCTURE
+Upgrade the generated HTML block safely with better:
+- spacing
+- container layout
+- typography hierarchy
+- button styling
+- image/banner rendering
+- general email block presentation
+
+2) KEEP IT SIMPLE
+Do NOT build a full visual designer.
+Do NOT add drag-and-drop.
+This is only a safer, richer default HTML renderer.
+
+3) KEEP TEMPLATE MODEL UNCHANGED IF POSSIBLE
+Prefer improving rendering first.
+Do not expand the data model unless a very small additive field is clearly necessary.
+
+4) KEEP MANUAL EDITING SAFE
+After template prefill, tenants must still be able to manually edit the campaign content exactly as before.
+
+5) OPTIONAL SMALL IMPROVEMENT
+If small and safe, add a lightweight preview area so tenants can better understand the generated output before sending.
+Only do this if it stays very small and safe.
+
+6) FULLY ADDITIVE
+Do NOT break:
+- email config
+- template catalog CRUD
+- media-library picker
+- campaign creation flow
+- other SaaS services
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current buildTemplateHtml flow
+3) exact smallest safe rendering improvement plan
+4) whether any tiny preview improvement is worth doing now or should wait
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how generated template HTML is now more professional
+3) whether any preview improvement was added
+4) confirmation that manual campaign editing still works
+5) confirmation that existing email config, templates, and other services remained untouched
