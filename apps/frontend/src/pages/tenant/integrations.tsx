@@ -138,7 +138,8 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
     queryKey: ["/api/tenant/integrations", "Google Calendar", "logs"],
     queryFn: async () => {
       const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("Google Calendar")}/logs`, { credentials: "include" });
-      return r.json();
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
     },
     enabled: open,
   });
@@ -471,7 +472,8 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
     queryKey: ["/api/tenant/integrations", "Google Sheets", "logs"],
     queryFn: async () => {
       const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("Google Sheets")}/logs`, { credentials: "include" });
-      return r.json();
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
     },
     enabled: open,
   });
@@ -822,7 +824,8 @@ function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void 
     queryKey: ["/api/tenant/integrations", "Slack", "logs"],
     queryFn: async () => {
       const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("Slack")}/logs`, { credentials: "include" });
-      return r.json();
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
     },
     enabled: open,
   });
@@ -1123,7 +1126,8 @@ function ActivityLogDialog({
     queryKey: ["/api/tenant/integrations", integration.name, "logs"],
     queryFn: async () => {
       const res = await fetch(`/api/tenant/integrations/${encodeURIComponent(integration.name)}/logs`, { credentials: "include" });
-      return res.json();
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
     },
     enabled: open,
   });
