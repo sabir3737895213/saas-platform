@@ -1,0 +1,124 @@
+Now do Integrations Phase 4 — Slack end-to-end.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Build only Slack in this phase
+- Do NOT implement Stripe, Shopify, WooCommerce, Zapier, or Infomaniak yet
+- Reuse the integrations foundation from Phase 1
+- Reuse the tenant-facing UX principle used for Google Calendar and Google Sheets:
+  - tenants should never see platform app credentials/secrets
+  - only a normal connect/configure experience
+
+TARGET:
+- /integrations
+- Slack integration detail/control flow
+- tenant-level connection/config/logging
+- safe future-ready Slack notification/context foundation
+
+CURRENT GOAL:
+Implement the next real provider end-to-end using the unified integrations foundation:
+Slack.
+
+PRODUCT GOALS:
+A tenant should be able to:
+- connect Slack safely
+- see connection status
+- choose a workspace/channel if relevant
+- view recent activity/logs
+- make the integration useful for future notification and AI-context workflows
+
+PHASE 4 REQUIREMENTS:
+
+1) REAL SLACK CONNECTION FLOW
+Implement a real Slack integration flow using the shared integrations foundation.
+
+At minimum support:
+- connect
+- disconnect
+- connection status
+- reconnect when needed
+
+Audit first which auth method is the correct professional Slack approach:
+- OAuth app install flow
+- or another safe Slack-native method
+Choose the production-safe option.
+
+2) SAFE SECRET/TOKEN HANDLING
+Do NOT expose raw Slack tokens or app secrets to the frontend.
+Reuse the correct separation:
+- platform-level Slack app credentials handled by the SaaS/admin
+- tenant-level workspace connection handled through OAuth/install
+- sensitive tenant tokens stored safely/encrypted
+- general settings/config separate from secrets
+
+3) BASIC SLACK SETTINGS
+After connection, allow a small useful settings layer, such as:
+- selected workspace if relevant
+- selected default channel
+- notification mode / usage mode if safe
+
+Do NOT overbuild.
+Keep this phase small and useful.
+
+4) SLACK DASHBOARD
+When opening Slack from /integrations, show a real provider dashboard with at minimum:
+- connection status
+- connected workspace/team if available
+- selected default channel if configured
+- last successful check if available
+- recent activity/logs
+- last error if any
+
+5) PROVIDER-AWARE TEST / CHECK
+Add a real provider-aware test/check flow for Slack.
+It should verify that the tenant connection works and that Slack access is valid.
+
+6) FUTURE-READY FOUNDATION
+Do NOT over-implement full Slack automation yet.
+But structure this so later we can support:
+- sending notifications to channels
+- posting alerts from SaaS actions
+- Slack activity summaries for AI
+- channel-based workflows
+
+7) LOGGING
+Use the shared integration log/run foundation from Phase 1.
+Slack actions should write meaningful logs/events.
+
+8) KEEP IT SMALL AND SAFE
+This is not a full Slack app platform.
+This is only the next real provider built properly on the shared foundation.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which parts of the existing integrations foundation will be reused
+3) which Slack auth/connection approach you chose and why
+4) exact smallest safe secret-handling plan
+5) exact smallest safe Slack settings plan
+6) exact smallest safe dashboard/log UI plan
+7) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how Slack connection now works
+3) how tokens/secrets are stored safely
+4) what Slack settings now exist
+5) how the Slack dashboard/logs now work
+6) whether a provider-aware test/check was added
+7) confirmation that Google Calendar, Google Sheets, and other SaaS services remained untouched

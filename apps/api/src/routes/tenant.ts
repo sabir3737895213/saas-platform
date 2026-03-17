@@ -38,6 +38,18 @@ import {
   encryptTokensIntoConfig as encryptSheetsTokens,
   type GSheetsConfig,
 } from "../lib/google-sheets.js";
+import {
+  isSlackConfigured,
+  buildOAuthUrl as buildSlackOAuthUrl,
+  validateOAuthState as validateSlackState,
+  extractTenantIdFromState as extractSlackTenantId,
+  exchangeCode as exchangeSlackCode,
+  getBotToken,
+  authTest as slackAuthTest,
+  listChannels as listSlackChannels,
+  encryptInstallIntoConfig,
+  type SlackConfig,
+} from "../lib/slack.js";
 
 const TOKEN_PACKS = {
   starter: { label: "Starter",    tokens: 10_000,  price: 10  },
@@ -300,9 +312,9 @@ const INTEGRATION_MONTHLY_EUR = 7;
 const KNOWN_INTEGRATIONS = [
   { name: "Google Calendar", label: "Google Calendar", available: true  },
   { name: "Google Sheets",   label: "Google Sheets",   available: true  },
+  { name: "Slack",           label: "Slack",           available: true  },
   { name: "Shopify",         label: "Shopify",         available: false },
   { name: "Stripe",          label: "Stripe",          available: false },
-  { name: "Slack",           label: "Slack",           available: false },
   { name: "HubSpot",         label: "HubSpot",         available: false },
   { name: "Zapier",          label: "Zapier",          available: false },
 ] as const;
@@ -711,6 +723,191 @@ router.post("/integrations/google-sheets/disconnect", async (req: AuthRequest, r
       eventType: "disconnect",
       status: "ok",
       message: "Google Sheets disconnected",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Slack Routes ──────────────────────────────────────────────────────────────
+const SLACK_NAME = "Slack";
+
+function slackRedirectUri(req: any): string {
+  const proto = (req.headers["x-forwarded-proto"] as string) ?? req.protocol ?? "https";
+  const host  = (req.headers["x-forwarded-host"] as string) ?? req.get("host") ?? "localhost";
+  return `${proto}://${host}/api/tenant/integrations/slack/oauth/callback`;
+}
+
+router.get("/integrations/slack/oauth/start", async (req: AuthRequest, res: Response) => {
+  try {
+    if (!isSlackConfigured()) return res.redirect("/integrations?slack=misconfigured");
+    const url = buildSlackOAuthUrl(req.tenant!.id, slackRedirectUri(req));
+    res.redirect(url);
+  } catch (e: any) {
+    res.redirect(`/integrations?slack=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/slack/oauth/callback", async (req: any, res: Response) => {
+  const { code, state, error } = req.query as Record<string, string>;
+  const tenantId = state ? extractSlackTenantId(state) : null;
+  try {
+    if (error) throw new Error(`Slack denied access: ${error}`);
+    if (!code || !state || !tenantId) throw new Error("Missing OAuth parameters");
+    if (!validateSlackState(state, tenantId)) throw new Error("Invalid or expired OAuth state");
+
+    const redirectUri = slackRedirectUri(req);
+    const install = await exchangeSlackCode(code, redirectUri);
+
+    const existing = await storage.getTenantIntegration(tenantId, SLACK_NAME);
+    const existingConfig = (existing?.config ?? {}) as SlackConfig;
+    const newConfig = encryptInstallIntoConfig(existingConfig, install);
+
+    await storage.setTenantIntegrationStatus(tenantId, SLACK_NAME, true);
+    await storage.updateTenantIntegration(tenantId, SLACK_NAME, {
+      config: newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId,
+      integrationName: SLACK_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: `Connected Slack workspace: ${install.teamName}`,
+    });
+    res.redirect("/integrations?slack=connected");
+  } catch (e: any) {
+    if (tenantId) {
+      await storage.addIntegrationLog({
+        tenantId,
+        integrationName: SLACK_NAME,
+        eventType: "connect",
+        status: "error",
+        message: e.message,
+      }).catch(() => {});
+    }
+    res.redirect(`/integrations?slack=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/slack/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, SLACK_NAME);
+    const cfg = (row?.config ?? {}) as SlackConfig;
+    res.json({
+      connected:              row?.connected ?? false,
+      configured:             isSlackConfigured(),
+      team_id:                cfg.team_id ?? null,
+      team_name:              cfg.team_name ?? null,
+      bot_user_id:            cfg.bot_user_id ?? null,
+      selected_channel_id:    cfg.selected_channel_id ?? null,
+      selected_channel_name:  cfg.selected_channel_name ?? null,
+      notification_mode:      cfg.notification_mode ?? "alerts",
+      connectedAt:            row?.connectedAt ?? null,
+      lastSyncAt:             row?.lastSyncAt ?? null,
+      lastError:              row?.lastError ?? null,
+      errorCount:             row?.errorCount ?? 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/integrations/slack/channels", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, SLACK_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as SlackConfig;
+    const token = getBotToken(cfg);
+    const channels = await listSlackChannels(token);
+    res.json(channels);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/integrations/slack/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, SLACK_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const schema = z.object({
+      selected_channel_id:   z.string().min(1),
+      selected_channel_name: z.string().optional(),
+      notification_mode:     z.enum(["alerts", "all", "off"]).optional(),
+    });
+    const body = schema.parse(req.body);
+    const cfg = (row.config ?? {}) as SlackConfig;
+    const updated: SlackConfig = {
+      ...cfg,
+      selected_channel_id:   body.selected_channel_id,
+      selected_channel_name: body.selected_channel_name ?? body.selected_channel_id,
+      notification_mode:     body.notification_mode ?? cfg.notification_mode ?? "alerts",
+    };
+    await storage.updateTenantIntegration(req.tenant!.id, SLACK_NAME, {
+      config: updated as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: SLACK_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Default channel: #${body.selected_channel_name ?? body.selected_channel_id}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/slack/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, SLACK_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as SlackConfig;
+    const token = getBotToken(cfg);
+    const result = await slackAuthTest(token);
+    const duration = Date.now() - t0;
+    await storage.updateTenantIntegration(req.tenant!.id, SLACK_NAME, {
+      lastSyncAt: new Date(),
+      lastError:  null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: SLACK_NAME,
+      eventType: "check",
+      status: "ok",
+      message: `OK — workspace "${result.teamName}" reachable`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, result, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, SLACK_NAME).catch(() => null);
+    await storage.updateTenantIntegration(req.tenant!.id, SLACK_NAME, {
+      lastError:  e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: SLACK_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/integrations/slack/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, SLACK_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, SLACK_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: SLACK_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "Slack disconnected",
     });
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }

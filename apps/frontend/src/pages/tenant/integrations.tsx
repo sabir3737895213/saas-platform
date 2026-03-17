@@ -61,6 +61,23 @@ interface GSheetsStatus {
 interface GSpreadsheet { id: string; name: string; modifiedTime: string | null }
 interface GSheet { sheetId: number; title: string; index: number }
 
+interface SlackStatus {
+  connected: boolean;
+  configured: boolean;
+  team_id: string | null;
+  team_name: string | null;
+  bot_user_id: string | null;
+  selected_channel_id: string | null;
+  selected_channel_name: string | null;
+  notification_mode: "alerts" | "all" | "off";
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  errorCount: number;
+}
+
+interface SlackChannel { id: string; name: string; isPrivate: boolean; memberCount: number }
+
 // ── Provider metadata ─────────────────────────────────────────────────────────
 const PROVIDER_META: Record<string, {
   Icon: React.ComponentType<{ className?: string }>;
@@ -777,6 +794,321 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
+// ── Slack Dashboard Dialog ────────────────────────────────────────────────────
+function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const { data: status, isLoading: statusLoading } = useQuery<SlackStatus>({
+    queryKey: ["/api/tenant/integrations/slack/status"],
+    queryFn: async () => {
+      const r = await fetch("/api/tenant/integrations/slack/status", { credentials: "include" });
+      return r.json();
+    },
+    enabled: open,
+    refetchInterval: open ? 15000 : false,
+  });
+
+  const { data: channels = [], isLoading: channelsLoading } = useQuery<SlackChannel[]>({
+    queryKey: ["/api/tenant/integrations/slack/channels"],
+    queryFn: async () => {
+      const r = await fetch("/api/tenant/integrations/slack/channels", { credentials: "include" });
+      return r.json();
+    },
+    enabled: open && (status?.connected ?? false),
+  });
+
+  const { data: logs = [], isLoading: logsLoading } = useQuery<IntegrationLog[]>({
+    queryKey: ["/api/tenant/integrations", "Slack", "logs"],
+    queryFn: async () => {
+      const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("Slack")}/logs`, { credentials: "include" });
+      return r.json();
+    },
+    enabled: open,
+  });
+
+  const checkMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/slack/check");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Connection verified", description: "Slack workspace is reachable." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/slack/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Slack", "logs"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+    },
+    onError: (e: any) => toast({ title: "Check failed", description: e.message, variant: "destructive" }),
+  });
+
+  const settingsMutation = useMutation({
+    mutationFn: async (body: {
+      selected_channel_id: string;
+      selected_channel_name?: string;
+      notification_mode?: string;
+    }) => {
+      const r = await apiRequest("PATCH", "/api/tenant/integrations/slack/settings", body);
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Settings saved" });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/slack/status"] });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/slack/disconnect");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Disconnected", description: "Slack has been disconnected." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/slack/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Slack", "logs"] });
+      onClose();
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const connectUrl = "/api/tenant/integrations/slack/oauth/start";
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SiSlack className="w-5 h-5 text-pink-400" />
+            Slack
+          </DialogTitle>
+        </DialogHeader>
+
+        {statusLoading ? (
+          <div className="space-y-3">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+        ) : !status?.configured ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center">
+              <SiSlack className="w-6 h-6 text-muted-foreground/50" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-sm">Slack is not available yet</p>
+              <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
+                This integration is not enabled on your plan or platform. Contact support if you need access.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <Tabs defaultValue="status">
+            <TabsList className="grid grid-cols-3 w-full">
+              <TabsTrigger value="status">Status</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status.connected}>Settings</TabsTrigger>
+              <TabsTrigger value="logs">Activity</TabsTrigger>
+            </TabsList>
+
+            {/* ── Status tab ─────────────────────────────────────────── */}
+            <TabsContent value="status" className="space-y-4 pt-2">
+              {status.connected ? (
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    {status.team_name && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Workspace: <span className="font-medium">{status.team_name}</span>
+                      </p>
+                    )}
+                  </div>
+                  <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px]">
+                    €{INTEGRATION_MONTHLY_EUR}/mo
+                  </Badge>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/40 border border-border/50">
+                  <Unplug className="w-5 h-5 text-muted-foreground shrink-0" />
+                  <p className="text-sm text-muted-foreground">Not connected — click Connect to link your Slack workspace.</p>
+                </div>
+              )}
+
+              {status.lastError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="text-red-500/80">{status.lastError}</p>
+                  </div>
+                </div>
+              )}
+
+              {status.connected && (
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: "Connected",    value: timeAgo(status.connectedAt),                             icon: CheckCircle2 },
+                    { label: "Last verified",value: timeAgo(status.lastSyncAt),                              icon: ShieldCheck  },
+                    { label: "Workspace",    value: status.team_name ?? "—",                                 icon: SiSlack as any },
+                    { label: "Channel",      value: status.selected_channel_name ? `#${status.selected_channel_name}` : "Not set", icon: Activity },
+                  ].map(({ label, value, icon: Icon }) => (
+                    <div key={label} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                      <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      <div>
+                        <p className="text-muted-foreground">{label}</p>
+                        <p className="font-medium truncate max-w-[120px]">{value}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <Separator />
+
+              <div className="flex flex-wrap gap-2">
+                {status.connected ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 text-xs"
+                      onClick={() => checkMutation.mutate()}
+                      disabled={checkMutation.isPending}
+                      data-testid="button-slack-check"
+                    >
+                      {checkMutation.isPending
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Connection</>}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-red-500 hover:bg-red-500/10 hover:text-red-600"
+                      onClick={() => disconnectMutation.mutate()}
+                      disabled={disconnectMutation.isPending}
+                      data-testid="button-slack-disconnect"
+                    >
+                      {disconnectMutation.isPending
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="sm" className="flex-1 text-xs" asChild data-testid="button-slack-connect">
+                    <a href={connectUrl}>
+                      <SiSlack className="w-3.5 h-3.5 mr-1.5" />
+                      Connect with Slack
+                    </a>
+                  </Button>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* ── Settings tab ───────────────────────────────────────── */}
+            <TabsContent value="settings" className="space-y-4 pt-2">
+              <div>
+                <p className="text-sm font-medium mb-1">Default Channel</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Notifications and alerts will be posted to this channel.
+                </p>
+                {channelsLoading ? (
+                  <Skeleton className="h-9 w-full" />
+                ) : (
+                  <Select
+                    value={status?.selected_channel_id ?? ""}
+                    onValueChange={(id) => {
+                      const ch = channels.find((c) => c.id === id);
+                      settingsMutation.mutate({
+                        selected_channel_id: id,
+                        selected_channel_name: ch?.name ?? id,
+                      });
+                    }}
+                  >
+                    <SelectTrigger data-testid="select-slack-channel">
+                      <SelectValue placeholder="Choose a channel…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {channels.map((c) => (
+                        <SelectItem key={c.id} value={c.id} data-testid={`option-channel-${c.id}`}>
+                          #{c.name}{c.isPrivate ? " 🔒" : ""}{c.memberCount > 0 ? ` · ${c.memberCount}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+
+              <div>
+                <p className="text-sm font-medium mb-1">Notification Mode</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Controls what WhatsDash sends to your Slack channel.
+                </p>
+                <Select
+                  value={status?.notification_mode ?? "alerts"}
+                  onValueChange={(mode) => {
+                    if (!status?.selected_channel_id) return;
+                    settingsMutation.mutate({
+                      selected_channel_id: status.selected_channel_id,
+                      selected_channel_name: status.selected_channel_name ?? undefined,
+                      notification_mode: mode,
+                    });
+                  }}
+                >
+                  <SelectTrigger data-testid="select-slack-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="alerts">Alerts only — critical events</SelectItem>
+                    <SelectItem value="all">All — all SaaS activity</SelectItem>
+                    <SelectItem value="off">Off — paused</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs text-muted-foreground">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                Bot token scope: <span className="font-medium text-foreground ml-1">read-only + post</span>
+                <span className="ml-auto">Messages are one-way from WhatsDash to Slack</span>
+              </div>
+            </TabsContent>
+
+            {/* ── Activity tab ────────────────────────────────────────── */}
+            <TabsContent value="logs" className="pt-2">
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                {logsLoading ? (
+                  <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+                ) : logs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
+                    <Activity className="w-8 h-8 text-muted-foreground/30" />
+                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                  </div>
+                ) : (
+                  logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs ${
+                        log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
+                      }`}
+                      data-testid={`slack-log-${log.id}`}
+                    >
+                      <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                          <span className="font-medium capitalize">{log.eventType.replace(/_/g, " ")}</span>
+                          <Badge variant="outline" className="text-[9px] h-4 px-1">{log.status}</Badge>
+                          {log.durationMs != null && <span className="text-muted-foreground">{log.durationMs}ms</span>}
+                        </div>
+                        {log.message && <p className="text-muted-foreground truncate">{log.message}</p>}
+                      </div>
+                      <span className="text-muted-foreground/60 shrink-0">{timeAgo(log.createdAt)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Generic Activity Log Dialog ───────────────────────────────────────────────
 function ActivityLogDialog({
   integration,
@@ -852,9 +1184,7 @@ function IntegrationCard({
   if (!meta) return null;
   const { Icon, color, desc, category } = meta;
   const hasError = status.errorCount > 0 && !!status.lastError;
-  const isGcal    = status.name === "Google Calendar";
-  const isGsheets = status.name === "Google Sheets";
-  const isGoogleProvider = isGcal || isGsheets;
+  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack"].includes(status.name);
 
   return (
     <Card
@@ -927,7 +1257,7 @@ function IntegrationCard({
         {/* Actions */}
         <div className="flex items-center gap-2 pt-0.5">
           {status.connected ? (
-            isGoogleProvider && onConfigure ? (
+            isRealProvider && onConfigure ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -948,7 +1278,7 @@ function IntegrationCard({
                 Connected
               </Button>
             )
-          ) : isGoogleProvider && onConfigure ? (
+          ) : isRealProvider && onConfigure ? (
             <Button
               variant="default"
               size="sm"
@@ -1000,6 +1330,7 @@ export default function Integrations() {
   const [logTarget, setLogTarget]     = useState<IntegrationStatus | null>(null);
   const [gcalOpen, setGcalOpen]       = useState(false);
   const [gsheetsOpen, setGsheetsOpen] = useState(false);
+  const [slackOpen, setSlackOpen]     = useState(false);
   const [location, setLocation]       = useLocation();
   const { toast } = useToast();
 
@@ -1008,6 +1339,7 @@ export default function Integrations() {
     const url = new URL(window.location.href);
     const gcal    = url.searchParams.get("gcal");
     const gsheets = url.searchParams.get("gsheets");
+    const slack   = url.searchParams.get("slack");
     const msg     = url.searchParams.get("msg");
 
     if (gcal === "connected") {
@@ -1028,9 +1360,19 @@ export default function Integrations() {
       setGsheetsOpen(true);
     }
 
-    if (gcal || gsheets) {
+    if (slack === "connected") {
+      toast({ title: "Slack connected!", description: "Your Slack workspace is now linked to WhatsDash." });
+      setSlackOpen(true);
+    } else if (slack === "error") {
+      toast({ title: "Slack error", description: msg ?? "Connection failed.", variant: "destructive" });
+    } else if (slack === "misconfigured") {
+      setSlackOpen(true);
+    }
+
+    if (gcal || gsheets || slack) {
       url.searchParams.delete("gcal");
       url.searchParams.delete("gsheets");
+      url.searchParams.delete("slack");
       url.searchParams.delete("msg");
       window.history.replaceState({}, "", url.toString());
     }
@@ -1106,6 +1448,7 @@ export default function Integrations() {
                 onConfigure={
                   s.name === "Google Calendar" ? () => setGcalOpen(true)
                   : s.name === "Google Sheets"  ? () => setGsheetsOpen(true)
+                  : s.name === "Slack"          ? () => setSlackOpen(true)
                   : undefined
                 }
               />
@@ -1130,6 +1473,7 @@ export default function Integrations() {
                 onConfigure={
                   s.name === "Google Calendar" ? () => setGcalOpen(true)
                   : s.name === "Google Sheets"  ? () => setGsheetsOpen(true)
+                  : s.name === "Slack"          ? () => setSlackOpen(true)
                   : undefined
                 }
               />
@@ -1187,6 +1531,9 @@ export default function Integrations() {
 
       {/* Google Sheets Dashboard */}
       <GoogleSheetsDashboard open={gsheetsOpen} onClose={() => setGsheetsOpen(false)} />
+
+      {/* Slack Dashboard */}
+      <SlackDashboard open={slackOpen} onClose={() => setSlackOpen(false)} />
 
       {/* Generic Activity Log */}
       {logTarget && (
