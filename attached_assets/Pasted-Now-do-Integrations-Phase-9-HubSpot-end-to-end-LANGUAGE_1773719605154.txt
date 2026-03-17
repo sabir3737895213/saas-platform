@@ -1,0 +1,123 @@
+Now do Integrations Phase 9 — HubSpot end-to-end.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Build only HubSpot in this phase
+- Do NOT implement WordPress-only yet
+- Reuse the integrations foundation from Phase 1
+- Reuse the tenant-facing UX principle used for Google Calendar, Google Sheets, Slack, Stripe, Shopify, WooCommerce, Zapier, and Infomaniak:
+  - tenants should never see platform app credentials/secrets unless the provider truly requires tenant-owned credentials
+  - only a normal connect/configure experience
+
+TARGET:
+- /integrations
+- HubSpot integration detail/control flow
+- tenant-level connection/config/logging
+- safe future-ready CRM context foundation
+
+CURRENT GOAL:
+Implement the next real provider end-to-end using the unified integrations foundation:
+HubSpot.
+
+IMPORTANT PRODUCT NOTE:
+HubSpot is a CRM platform, so this integration should focus on clean CRM/account connection and small safe future-ready context — not on building a huge CRM sync engine yet.
+
+PHASE 9 REQUIREMENTS:
+
+1) REAL HUBSPOT CONNECTION FLOW
+Implement a real HubSpot integration flow using the shared integrations foundation.
+
+At minimum support:
+- connect
+- disconnect
+- connection status
+- reconnect when needed
+
+Audit first which auth/connection approach is the correct professional HubSpot option for a multi-tenant SaaS:
+- OAuth app flow
+- or another safe HubSpot-native method
+Choose the production-safe option and explain why.
+
+2) SAFE SECRET/TOKEN HANDLING
+Do NOT expose raw HubSpot tokens or app secrets to the frontend.
+Reuse the correct separation:
+- platform-level HubSpot app credentials handled by the SaaS/admin
+- tenant-level HubSpot account connection handled through the correct auth flow
+- sensitive tenant tokens stored safely/encrypted
+- general settings/config separate from secrets
+
+3) BASIC HUBSPOT SETTINGS
+After connection, allow a very small useful settings layer, such as:
+- connected account summary
+- usage mode / sync mode if clearly useful
+- small safe CRM-related behavior flags only if they add immediate value
+
+Do NOT overbuild.
+Keep it small and useful.
+
+4) HUBSPOT DASHBOARD
+When opening HubSpot from /integrations, show a real provider dashboard with at minimum:
+- connection status
+- connected account/portal name if available
+- safe account identifier if appropriate
+- small CRM/account summary if safely available
+- last successful check if available
+- recent activity/logs
+- last error if any
+
+5) PROVIDER-AWARE TEST / CHECK
+Add a real provider-aware test/check flow for HubSpot.
+It should verify that the tenant connection works and that HubSpot account access is valid.
+
+6) FUTURE-READY FOUNDATION
+Do NOT over-implement full CRM sync yet.
+Do NOT implement deep contact sync, deal sync, workflow automation, or webhook automation yet unless a tiny safe step is clearly necessary.
+
+But structure this so later we can support:
+- contact sync
+- lead/deal sync
+- CRM summaries for AI
+- HubSpot-triggered SaaS actions
+- customer enrichment from HubSpot
+
+7) LOGGING
+Use the shared integration log/run foundation from Phase 1.
+HubSpot actions should write meaningful logs/events.
+
+8) KEEP IT SMALL AND SAFE
+This is not a full HubSpot CRM platform yet.
+This is only the HubSpot integration foundation built properly on the shared architecture.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which parts of the existing integrations foundation will be reused
+3) which HubSpot auth/connection approach you chose and why
+4) exact smallest safe secret-handling plan
+5) exact smallest safe settings plan
+6) exact smallest safe dashboard/log UI plan
+7) how this stays additive and does not affect other services
+
+AFTER EDITING:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how HubSpot connection now works
+3) how credentials/tokens are stored safely
+4) what settings now exist
+5) how the HubSpot dashboard/logs now work
+6) whether a provider-aware test/check was added
+7) confirmation that Google Calendar, Google Sheets, Slack, Stripe, Shopify, WooCommerce, Zapier, Infomaniak, and other SaaS services remained untouched

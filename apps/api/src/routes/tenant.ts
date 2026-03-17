@@ -62,6 +62,21 @@ import {
   type StripeConnectConfig,
 } from "../lib/stripe-connect.js";
 import {
+  isHubSpotConfigured,
+  buildAuthUrl   as buildHubSpotAuthUrl,
+  extractTenantIdFromState as extractHubSpotTenantId,
+  validateOAuthState as validateHubSpotState,
+  exchangeCode   as exchangeHubSpotCode,
+  refreshTokens  as refreshHubSpotTokens,
+  encryptTokensIntoConfig as encryptHubSpotTokens,
+  getAccessToken  as getHubSpotAccessToken,
+  getRefreshTokenValue as getHubSpotRefreshToken,
+  isTokenExpiringSoon as isHubSpotTokenExpiring,
+  fetchTokenInfo  as fetchHubSpotTokenInfo,
+  fetchAccountDetails as fetchHubSpotAccountDetails,
+  type HubSpotConfig,
+} from "../lib/hubspot.js";
+import {
   isInfomaniakConfigured,
   encryptToken as encryptInfomaniakToken,
   getToken as getInfomaniakToken,
@@ -363,7 +378,7 @@ const KNOWN_INTEGRATIONS = [
   { name: "Stripe",          label: "Stripe",          available: true  },
   { name: "Shopify",         label: "Shopify",         available: true  },
   { name: "WooCommerce",     label: "WooCommerce",     available: true  },
-  { name: "HubSpot",         label: "HubSpot",         available: false },
+  { name: "HubSpot",         label: "HubSpot",         available: true  },
   { name: "Zapier",          label: "Zapier",          available: true  },
   { name: "Infomaniak",      label: "Infomaniak",      available: true  },
 ] as const;
@@ -1862,6 +1877,217 @@ router.post("/integrations/infomaniak/disconnect", async (req: AuthRequest, res:
       eventType: "disconnect",
       status: "ok",
       message: "Infomaniak disconnected",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── HubSpot Routes ────────────────────────────────────────────────────────────
+const HS_NAME = "HubSpot";
+
+function hubspotRedirectUri(req: any): string {
+  const proto = (req.headers["x-forwarded-proto"] as string) ?? req.protocol ?? "https";
+  const host  = (req.headers["x-forwarded-host"] as string) ?? req.get("host") ?? "localhost";
+  return `${proto}://${host}/api/tenant/integrations/hubspot/oauth/callback`;
+}
+
+router.get("/integrations/hubspot/oauth/start", async (req: AuthRequest, res: Response) => {
+  try {
+    if (!isHubSpotConfigured()) return res.redirect("/integrations?hubspot=misconfigured");
+    const url = buildHubSpotAuthUrl(req.tenant!.id, hubspotRedirectUri(req));
+    res.redirect(url);
+  } catch (e: any) {
+    res.redirect(`/integrations?hubspot=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/hubspot/oauth/callback", async (req: any, res: Response) => {
+  const { code, state, error } = req.query as Record<string, string>;
+  const tenantId = state ? extractHubSpotTenantId(state) : null;
+  const t0 = Date.now();
+  try {
+    if (error) throw new Error(`HubSpot denied access: ${error}`);
+    if (!code || !state || !tenantId) throw new Error("Missing OAuth parameters");
+    if (!validateHubSpotState(state, tenantId)) throw new Error("Invalid or expired OAuth state");
+
+    const redirectUri = hubspotRedirectUri(req);
+    const tokens = await exchangeHubSpotCode(code, redirectUri);
+
+    // Fetch portal/user info immediately
+    const tokenInfo = await fetchHubSpotTokenInfo(tokens.accessToken);
+    const accountDetails = await fetchHubSpotAccountDetails(tokens.accessToken);
+
+    const existing = await storage.getTenantIntegration(tenantId, HS_NAME);
+    const existingCfg = (existing?.config ?? {}) as HubSpotConfig;
+    const newConfig: HubSpotConfig = {
+      ...encryptHubSpotTokens(existingCfg, tokens),
+      portal_id:    tokenInfo.portalId,
+      portal_domain: tokenInfo.portalDomain,
+      user_email:   tokenInfo.userEmail,
+      user_id:      tokenInfo.userId,
+      scopes:       tokenInfo.scopes,
+      time_zone:    accountDetails.timeZone,
+      currency:     accountDetails.currency,
+      data_hosting: accountDetails.dataHostingLocation,
+      sync_mode:    existingCfg.sync_mode ?? "read_only",
+    };
+
+    await storage.setTenantIntegrationStatus(tenantId, HS_NAME, true);
+    await storage.updateTenantIntegration(tenantId, HS_NAME, {
+      config:    newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId,
+      integrationName: HS_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: `Connected HubSpot portal ${tokenInfo.portalId} for ${tokenInfo.userEmail}`,
+      durationMs: Date.now() - t0,
+    });
+    res.redirect("/integrations?hubspot=connected");
+  } catch (e: any) {
+    if (tenantId) {
+      await storage.addIntegrationLog({
+        tenantId,
+        integrationName: HS_NAME,
+        eventType: "connect",
+        status: "error",
+        message: e.message,
+        durationMs: Date.now() - t0,
+      }).catch(() => {});
+    }
+    res.redirect(`/integrations?hubspot=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/hubspot/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, HS_NAME);
+    const cfg = (row?.config ?? {}) as HubSpotConfig;
+    res.json({
+      connected:     row?.connected ?? false,
+      configured:    isHubSpotConfigured(),
+      portal_id:     cfg.portal_id ?? null,
+      portal_domain: cfg.portal_domain ?? null,
+      user_email:    cfg.user_email ?? null,
+      user_id:       cfg.user_id ?? null,
+      scopes:        cfg.scopes ?? [],
+      time_zone:     cfg.time_zone ?? null,
+      currency:      cfg.currency ?? null,
+      data_hosting:  cfg.data_hosting ?? null,
+      sync_mode:     cfg.sync_mode ?? "read_only",
+      token_expiring: cfg.expires_at ? isHubSpotTokenExpiring(cfg) : false,
+      connectedAt:   row?.connectedAt ?? null,
+      lastSyncAt:    row?.lastSyncAt ?? null,
+      lastError:     row?.lastError ?? null,
+      errorCount:    row?.errorCount ?? 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/integrations/hubspot/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, HS_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const schema = z.object({ sync_mode: z.enum(["read_only", "read_write"]) });
+    const body = schema.parse(req.body);
+    const cfg = (row.config ?? {}) as HubSpotConfig;
+    await storage.updateTenantIntegration(req.tenant!.id, HS_NAME, {
+      config: { ...cfg, sync_mode: body.sync_mode } as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: HS_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Sync mode set to: ${body.sync_mode}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/hubspot/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, HS_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    let cfg = (row.config ?? {}) as HubSpotConfig;
+
+    // Auto-refresh token if expiring soon
+    if (isHubSpotTokenExpiring(cfg)) {
+      const refreshToken = getHubSpotRefreshToken(cfg);
+      const newTokens = await refreshHubSpotTokens(refreshToken);
+      cfg = encryptHubSpotTokens(cfg, newTokens);
+    }
+
+    const accessToken = getHubSpotAccessToken(cfg);
+    const [tokenInfo, accountDetails] = await Promise.all([
+      fetchHubSpotTokenInfo(accessToken),
+      fetchHubSpotAccountDetails(accessToken),
+    ]);
+
+    const updatedCfg: HubSpotConfig = {
+      ...cfg,
+      portal_id:     tokenInfo.portalId,
+      portal_domain: tokenInfo.portalDomain,
+      user_email:    tokenInfo.userEmail,
+      user_id:       tokenInfo.userId,
+      scopes:        tokenInfo.scopes,
+      time_zone:     accountDetails.timeZone,
+      currency:      accountDetails.currency,
+      data_hosting:  accountDetails.dataHostingLocation,
+    };
+    const duration = Date.now() - t0;
+
+    await storage.updateTenantIntegration(req.tenant!.id, HS_NAME, {
+      config:    updatedCfg as Record<string, unknown>,
+      lastSyncAt: new Date(),
+      lastError:  null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: HS_NAME,
+      eventType: "check",
+      status: "ok",
+      message: `OK — portal ${tokenInfo.portalId} (${tokenInfo.userEmail}) is reachable`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, portalId: tokenInfo.portalId, userEmail: tokenInfo.userEmail, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, HS_NAME).catch(() => null);
+    await storage.updateTenantIntegration(req.tenant!.id, HS_NAME, {
+      lastError:  e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: HS_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/integrations/hubspot/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, HS_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, HS_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: HS_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "HubSpot portal disconnected",
     });
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
