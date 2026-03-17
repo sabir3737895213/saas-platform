@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/store/auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +36,6 @@ interface Devis {
 
 const WORKFLOW_STAGES = ["estimate", "in_progress", "invoiced", "paid"] as const;
 type WorkflowStage = typeof WORKFLOW_STAGES[number];
-const STAGE_LABELS: Record<WorkflowStage, string> = { estimate: "Devis", in_progress: "Travaux", invoiced: "Facture", paid: "Payé" };
 
 const generateSchema = z.object({
   countryCode: z.string().min(2, "Select a country"),
@@ -63,9 +63,17 @@ function hasTBD(items: DevisItem[]) {
 }
 
 export default function DevisAI() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const token = useAuthStore((s) => s.token);
   const navigate = useNavigate();
+
+  const STAGE_LABELS: Record<WorkflowStage, string> = {
+    estimate:    t("devis.stages.estimate"),
+    in_progress: t("devis.stages.in_progress"),
+    invoiced:    t("devis.stages.invoiced"),
+    paid:        t("devis.stages.paid"),
+  };
   const qc = useQueryClient();
   const [showGenerate, setShowGenerate] = useState(false);
   const [selectedDevis, setSelectedDevis] = useState<Devis | null>(null);
@@ -195,10 +203,10 @@ export default function DevisAI() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <HardHat className="w-6 h-6 text-primary" />
-            Devis AI
+            {t("devis.title")}
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Generate professional construction estimates powered by AI — adapted to local country pricing
+            {t("devis.subtitle")}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -213,12 +221,12 @@ export default function DevisAI() {
               {generateFactureMutation.isPending
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Receipt className="w-4 h-4" />}
-              Generate Facture
+              {t("devis.generateFacture")}
             </Button>
           )}
           <Button onClick={() => setShowGenerate(true)} data-testid="button-new-devis" variant={selectedForFacture ? "outline" : "default"}>
             <Plus className="w-4 h-4 mr-2" />
-            New Estimate
+            {t("devis.newEstimate")}
           </Button>
         </div>
       </div>
@@ -242,11 +250,11 @@ export default function DevisAI() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
-          { label: "Total Estimates", value: String(list.length), icon: FileText, color: "text-muted-foreground" },
-          { label: "Combined Value", value: list.length > 0 ? `${list[0]?.currency ?? "EUR"} ${totalValue.toLocaleString("fr-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—", icon: Globe, color: "text-muted-foreground" },
-          { label: "In Progress", value: String(inProgressCount), icon: TrendingUp, color: "text-blue-400" },
-          { label: "Invoiced", value: String(invoicedCount), icon: Receipt, color: "text-amber-400" },
-          { label: "Paid", value: String(paidCount), icon: BadgeCheck, color: "text-teal-400" },
+          { label: t("devis.statTotal"), value: String(list.length), icon: FileText, color: "text-muted-foreground" },
+          { label: t("devis.statValue"), value: list.length > 0 ? `${list[0]?.currency ?? "EUR"} ${totalValue.toLocaleString("fr-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—", icon: Globe, color: "text-muted-foreground" },
+          { label: t("devis.statInProgress"), value: String(inProgressCount), icon: TrendingUp, color: "text-blue-400" },
+          { label: t("devis.statInvoiced"), value: String(invoicedCount), icon: Receipt, color: "text-amber-400" },
+          { label: t("devis.statPaid"), value: String(paidCount), icon: BadgeCheck, color: "text-teal-400" },
         ].map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="border border-border rounded-xl p-4 bg-card">
             <div className={`flex items-center gap-2 mb-1 ${color}`}>
@@ -361,7 +369,7 @@ export default function DevisAI() {
                 {/* Right: amount */}
                 <div className="text-right shrink-0 w-28">
                   <p className="font-bold text-sm">{fmt(d.total, d.currency)}</p>
-                  <p className="text-xs text-muted-foreground">incl. VAT</p>
+                  <p className="text-xs text-muted-foreground">{t("devis.inclVat")}</p>
                 </div>
               </div>
             </div>
@@ -375,7 +383,7 @@ export default function DevisAI() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <HardHat className="w-5 h-5 text-primary" />
-              Generate New Estimate
+              {t("devis.dialogTitle")}
             </DialogTitle>
           </DialogHeader>
 
@@ -384,11 +392,11 @@ export default function DevisAI() {
               <div className="grid grid-cols-2 gap-4">
                 <FormField control={form.control} name="countryCode" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Country</FormLabel>
+                    <FormLabel>{t("devis.formCountry")}</FormLabel>
                     <Select value={field.value} onValueChange={(v) => { field.onChange(v); form.setValue("language", ""); }}>
                       <FormControl>
                         <SelectTrigger data-testid="select-country">
-                          <SelectValue placeholder={countriesLoading ? "Loading…" : "Select country"} />
+                          <SelectValue placeholder={countriesLoading ? "Loading…" : t("devis.formSelectCountry")} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -405,11 +413,11 @@ export default function DevisAI() {
 
                 <FormField control={form.control} name="language" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Language</FormLabel>
+                    <FormLabel>{t("devis.formLanguage")}</FormLabel>
                     <Select value={field.value} onValueChange={field.onChange} disabled={!selectedCountry}>
                       <FormControl>
                         <SelectTrigger data-testid="select-language">
-                          <SelectValue placeholder="Select language" />
+                          <SelectValue placeholder={t("devis.formSelectLanguage")} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -425,7 +433,7 @@ export default function DevisAI() {
 
               <FormField control={form.control} name="qualityLevel" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Quality Level</FormLabel>
+                  <FormLabel>{t("devis.formQuality")}</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger data-testid="select-quality">
@@ -433,8 +441,8 @@ export default function DevisAI() {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="standard">Standard — base materials & labor rates</SelectItem>
-                      <SelectItem value="premium">Premium — high-end materials, increased rates</SelectItem>
+                      <SelectItem value="standard">{t("devis.formStandard")} — base materials & labor rates</SelectItem>
+                      <SelectItem value="premium">{t("devis.formPremium")} — high-end materials, increased rates</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />
@@ -443,7 +451,7 @@ export default function DevisAI() {
 
               <FormField control={form.control} name="projectDescription" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Project Description</FormLabel>
+                  <FormLabel>{t("devis.formDesc")}</FormLabel>
                   <FormControl>
                     <Textarea
                       {...field}
@@ -458,7 +466,7 @@ export default function DevisAI() {
 
               <FormField control={form.control} name="measurements" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Measurements & Quantities <span className="text-muted-foreground">(optional)</span></FormLabel>
+                  <FormLabel>{t("devis.formMeasurements")} <span className="text-muted-foreground">(optional)</span></FormLabel>
                   <FormControl>
                     <Textarea
                       {...field}
@@ -473,7 +481,7 @@ export default function DevisAI() {
 
               <FormField control={form.control} name="timeline" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Timeline / Urgency <span className="text-muted-foreground">(optional)</span></FormLabel>
+                  <FormLabel>{t("devis.formTimeline")} <span className="text-muted-foreground">(optional)</span></FormLabel>
                   <FormControl>
                     <Input {...field} placeholder="e.g. 6 weeks, start in March 2026" data-testid="input-timeline" />
                   </FormControl>
@@ -483,9 +491,9 @@ export default function DevisAI() {
 
               <Button type="submit" className="w-full" disabled={generateMutation.isPending} data-testid="button-generate-submit">
                 {generateMutation.isPending ? (
-                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Generating estimate…</>
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />{t("devis.generatingAI")}</>
                 ) : (
-                  <><HardHat className="w-4 h-4 mr-2" />Generate with AI</>
+                  <><HardHat className="w-4 h-4 mr-2" />{t("devis.generateAI")}</>
                 )}
               </Button>
             </form>
@@ -537,7 +545,7 @@ export default function DevisAI() {
             {/* Pricing Notes */}
             {selectedDevis.pricingNotes && (
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-300">
-                <p className="font-medium mb-1">Pricing Notes</p>
+                <p className="font-medium mb-1">{t("devis.pricingNotes")}</p>
                 <p className="text-amber-200/80">{selectedDevis.pricingNotes}</p>
               </div>
             )}
@@ -551,7 +559,7 @@ export default function DevisAI() {
 
             {/* Items Table */}
             <div>
-              <h3 className="text-sm font-semibold mb-3">Line Items</h3>
+              <h3 className="text-sm font-semibold mb-3">{t("devis.lineItems")}</h3>
               <div className="rounded-lg border border-border overflow-hidden">
                 <table className="w-full text-xs">
                   <thead>
@@ -609,7 +617,7 @@ export default function DevisAI() {
             <div className="flex justify-end">
               <div className="w-64 space-y-1 text-sm">
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Subtotal (excl. VAT)</span>
+                  <span>{t("devis.subtotalExcl")}</span>
                   <span className="font-mono">{fmt(selectedDevis.subtotal, selectedDevis.currency)}</span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
@@ -618,7 +626,7 @@ export default function DevisAI() {
                 </div>
                 <Separator />
                 <div className="flex justify-between font-bold text-base">
-                  <span>TOTAL</span>
+                  <span>{t("devis.totalLabel")}</span>
                   <span className="font-mono text-primary" data-testid="text-total">{fmt(selectedDevis.total, selectedDevis.currency)}</span>
                 </div>
               </div>
@@ -626,9 +634,9 @@ export default function DevisAI() {
 
             {/* Collapsible sections */}
             {[
-              { key: "assumptions", label: "Global Assumptions", data: selectedDevis.globalAssumptions },
-              { key: "questions", label: "Client Questions", data: selectedDevis.clientQuestions },
-              { key: "exclusions", label: "Exclusions", data: selectedDevis.exclusions },
+              { key: "assumptions", label: t("devis.globalAssumptions"), data: selectedDevis.globalAssumptions },
+              { key: "questions", label: t("devis.clientQuestions"), data: selectedDevis.clientQuestions },
+              { key: "exclusions", label: t("devis.exclusions"), data: selectedDevis.exclusions },
             ].filter((s) => s.data?.length > 0).map(({ key, label, data }) => (
               <div key={key} className="border border-border rounded-lg overflow-hidden">
                 <button

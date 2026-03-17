@@ -1,0 +1,97 @@
+The previous i18n Phase 2 pass was only a partial activation.
+
+It successfully activated translations in:
+- campaigns.tsx
+- customers.tsx
+- quotes.tsx
+
+But the core tenant services are still not translation-aware enough.
+
+Now continue with i18n Phase 2B — high-value tenant services activation.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the UI
+- Do NOT do a huge rewrite in one pass
+- Continue in micro-fix style only
+
+TARGET:
+- high-value tenant pages still stuck in hardcoded English/French
+- especially:
+  - devis.tsx
+  - devis-builder.tsx
+  - integrations.tsx
+- and only any other clearly high-value tenant page if it is small/safe
+
+CURRENT GOAL:
+Continue translation activation for the most important tenant service pages still not responding properly to locale changes.
+
+PRIORITY:
+1) devis.tsx
+2) devis-builder.tsx
+3) integrations.tsx
+
+REQUIREMENTS:
+
+1) AUDIT THESE SPECIFIC FILES FIRST
+Before editing, audit:
+- devis.tsx
+- devis-builder.tsx
+- integrations.tsx
+
+Show which user-facing strings are still hardcoded and which translation keys already exist.
+
+2) REUSE EXISTING KEYS FIRST
+Use existing locale keys wherever possible.
+Only add the smallest safe missing keys if absolutely necessary.
+
+3) KEEP THIS PASS SMALL AND SAFE
+Do not try to translate every string in the whole app.
+Focus on the highest-value visible user-facing strings:
+- page titles
+- section titles
+- buttons
+- helper text
+- status labels
+- empty states
+- obvious visible cards/panels
+
+4) DO NOT BREAK BUSINESS LOGIC
+No API changes
+No routing changes
+No data-flow changes
+No form logic changes
+No billing logic changes
+
+5) KEEP IT MODULE-BY-MODULE
+If one file is too risky for a full pass, do a safe partial activation and state clearly what remains.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which visible strings are still hardcoded in each target file
+3) which translation keys already exist
+4) exact smallest safe activation plan
+5) what will be activated now vs deferred later
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) which new tenant service pages are now translation-aware
+3) whether any small new translation keys were added
+4) what still remains after this pass
+5) confirmation that WhatsApp, conversations, devis logic, orders logic, and other SaaS services remained untouched

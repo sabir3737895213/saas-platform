@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,13 +40,14 @@ const LANGUAGE_LABELS: Record<string, string> = {
   ES: "Spanish", PT: "Portuguese", AR: "Arabic", PL: "Polish", EN: "English",
 };
 
-const STEPS = [
-  { id: 1, title: "Location", icon: MapPin },
-  { id: 2, title: "Project",  icon: FileText },
-  { id: 3, title: "Generate", icon: Sparkles },
-];
-
 export default function DevisBuilderPage() {
+  const { t } = useTranslation();
+
+  const STEPS = [
+    { id: 1, title: t("devisBuilder.stepLocation"), icon: MapPin },
+    { id: 2, title: t("devisBuilder.stepProject"),  icon: FileText },
+    { id: 3, title: t("devisBuilder.stepGenerate"), icon: Sparkles },
+  ];
   const navigate = useNavigate();
   const { toast } = useToast();
   const [step, setStep] = useState(1);
@@ -90,8 +92,8 @@ export default function DevisBuilderPage() {
 
   // Customer search debounce
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedCustomerSearch(customerSearch), 300);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDebouncedCustomerSearch(customerSearch), 300);
+    return () => clearTimeout(timer);
   }, [customerSearch]);
 
   // Outside-click to close customer dropdown
@@ -267,8 +269,8 @@ export default function DevisBuilderPage() {
             <Hammer className="h-5 w-5 text-teal-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold">Devis Builder</h1>
-            <p className="text-sm text-muted-foreground">AI-powered construction estimator</p>
+            <h1 className="text-2xl font-bold">{t("devisBuilder.title")}</h1>
+            <p className="text-sm text-muted-foreground">{t("devisBuilder.subtitle")}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -294,7 +296,7 @@ export default function DevisBuilderPage() {
             data-testid="button-builder-settings"
           >
             <Settings className="h-4 w-4 mr-1" />
-            Settings
+            {t("devisBuilder.settings")}
           </Button>
         </div>
       </div>
@@ -344,9 +346,9 @@ export default function DevisBuilderPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <MapPin className="h-4 w-4 text-teal-400" />
-              Location & Standards
+              {t("devisBuilder.step1Title")}
             </CardTitle>
-            <CardDescription>Set the country and city to calibrate pricing</CardDescription>
+            <CardDescription>{t("devisBuilder.step1Desc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {/* Customer Selector */}
@@ -783,12 +785,12 @@ export default function DevisBuilderPage() {
                   {generateMutation.isPending ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Generating…
+                      {t("devisBuilder.generatingBtn")}
                     </>
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4 mr-2" />
-                      Generate Estimate
+                      {t("devisBuilder.generateBtn")}
                     </>
                   )}
                 </Button>
@@ -810,7 +812,7 @@ export default function DevisBuilderPage() {
                   <div className="absolute inset-0 rounded-full border-2 border-teal-500/40 animate-ping" />
                 </div>
                 <div>
-                  <p className="text-lg font-semibold">Generating Your Estimate…</p>
+                  <p className="text-lg font-semibold">{t("devisBuilder.generatingTitle")}</p>
                   <p className="text-sm text-muted-foreground mt-1">
                     AI is analysing your project and applying {country} pricing with {marginPct}% margin.
                     This takes 15–30 seconds.
@@ -826,7 +828,7 @@ export default function DevisBuilderPage() {
                   <Check className="h-8 w-8 text-teal-500" />
                 </div>
                 <div>
-                  <p className="text-lg font-semibold">Estimate Generated!</p>
+                  <p className="text-lg font-semibold">{t("devisBuilder.generatedTitle")}</p>
                   <p className="text-sm text-muted-foreground mt-1">
                     Your construction estimate is ready to review, edit, and download as PDF.
                   </p>
