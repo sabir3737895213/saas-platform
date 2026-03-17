@@ -62,6 +62,15 @@ import {
   type StripeConnectConfig,
 } from "../lib/stripe-connect.js";
 import {
+  isWooCommerceConfigured,
+  normalizeSiteUrl as normalizeWooUrl,
+  isValidSiteUrl as isValidWooUrl,
+  encryptCredentials as encryptWooCredentials,
+  getCredentials as getWooCredentials,
+  fetchStoreInfo as fetchWooStoreInfo,
+  type WooCommerceConfig,
+} from "../lib/woocommerce.js";
+import {
   isShopifyConfigured,
   normalizeShopDomain,
   isValidShopDomain,
@@ -340,6 +349,7 @@ const KNOWN_INTEGRATIONS = [
   { name: "Slack",           label: "Slack",           available: true  },
   { name: "Stripe",          label: "Stripe",          available: true  },
   { name: "Shopify",         label: "Shopify",         available: true  },
+  { name: "WooCommerce",     label: "WooCommerce",     available: true  },
   { name: "HubSpot",         label: "HubSpot",         available: false },
   { name: "Zapier",          label: "Zapier",          available: false },
 ] as const;
@@ -1321,6 +1331,184 @@ router.post("/integrations/shopify/disconnect", async (req: AuthRequest, res: Re
       eventType: "disconnect",
       status: "ok",
       message: "Shopify disconnected",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── WooCommerce Routes ────────────────────────────────────────────────────────
+const WOO_NAME = "WooCommerce";
+
+router.post("/integrations/woocommerce/connect", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const schema = z.object({
+      site_url:        z.string().min(1),
+      consumer_key:    z.string().min(1),
+      consumer_secret: z.string().min(1),
+    });
+    const body = schema.parse(req.body);
+
+    if (!isValidWooUrl(body.site_url)) {
+      return res.status(400).json({ error: "Invalid site URL — use https://yourstore.com" });
+    }
+    const siteUrl = normalizeWooUrl(body.site_url);
+
+    // Verify credentials immediately before saving
+    const info = await fetchWooStoreInfo(siteUrl, body.consumer_key, body.consumer_secret);
+    const duration = Date.now() - t0;
+
+    const existing = await storage.getTenantIntegration(req.tenant!.id, WOO_NAME);
+    const existingCfg = (existing?.config ?? {}) as WooCommerceConfig;
+    const newConfig: WooCommerceConfig = {
+      ...encryptWooCredentials(existingCfg, siteUrl, body.consumer_key, body.consumer_secret),
+      site_name:       info.siteName,
+      wc_version:      info.wcVersion,
+      wp_version:      info.wpVersion,
+      currency:        info.currency,
+      currency_symbol: info.currencySymbol,
+      country:         info.country,
+      sync_scope:      existingCfg.sync_scope ?? "products",
+    };
+
+    await storage.setTenantIntegrationStatus(req.tenant!.id, WOO_NAME, true);
+    await storage.updateTenantIntegration(req.tenant!.id, WOO_NAME, {
+      config:    newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WOO_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: `Connected WooCommerce store "${info.siteName}" (WC ${info.wcVersion} / WP ${info.wpVersion})`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, info });
+  } catch (e: any) {
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WOO_NAME,
+      eventType: "connect",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.get("/integrations/woocommerce/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, WOO_NAME);
+    const cfg = (row?.config ?? {}) as WooCommerceConfig;
+    res.json({
+      connected:       row?.connected ?? false,
+      configured:      isWooCommerceConfigured(),
+      site_url:        cfg.site_url ?? null,
+      site_name:       cfg.site_name ?? null,
+      wc_version:      cfg.wc_version ?? null,
+      wp_version:      cfg.wp_version ?? null,
+      currency:        cfg.currency ?? null,
+      currency_symbol: cfg.currency_symbol ?? null,
+      country:         cfg.country ?? null,
+      sync_scope:      cfg.sync_scope ?? "products",
+      connectedAt:     row?.connectedAt ?? null,
+      lastSyncAt:      row?.lastSyncAt ?? null,
+      lastError:       row?.lastError ?? null,
+      errorCount:      row?.errorCount ?? 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/integrations/woocommerce/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, WOO_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const schema = z.object({
+      sync_scope: z.enum(["products", "orders", "full"]),
+    });
+    const body = schema.parse(req.body);
+    const cfg = (row.config ?? {}) as WooCommerceConfig;
+    await storage.updateTenantIntegration(req.tenant!.id, WOO_NAME, {
+      config: { ...cfg, sync_scope: body.sync_scope } as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WOO_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Sync scope set to: ${body.sync_scope}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/woocommerce/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, WOO_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as WooCommerceConfig;
+    const { consumerKey, consumerSecret } = getWooCredentials(cfg);
+    const info = await fetchWooStoreInfo(cfg.site_url!, consumerKey, consumerSecret);
+    const duration = Date.now() - t0;
+
+    await storage.updateTenantIntegration(req.tenant!.id, WOO_NAME, {
+      config: {
+        ...cfg,
+        site_name:  info.siteName,
+        wc_version: info.wcVersion,
+        wp_version: info.wpVersion,
+        currency:   info.currency,
+        country:    info.country,
+      } as Record<string, unknown>,
+      lastSyncAt: new Date(),
+      lastError:  null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WOO_NAME,
+      eventType: "check",
+      status: "ok",
+      message: `OK — "${info.siteName}" running WC ${info.wcVersion} / WP ${info.wpVersion}`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, info, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, WOO_NAME).catch(() => null);
+    await storage.updateTenantIntegration(req.tenant!.id, WOO_NAME, {
+      lastError:  e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WOO_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/integrations/woocommerce/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, WOO_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, WOO_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WOO_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "WooCommerce disconnected",
     });
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
