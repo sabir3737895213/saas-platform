@@ -1,0 +1,119 @@
+Now do i18n Phase 2C — integrations + remaining tenant hardcoded pages.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the UI
+- Do NOT attempt a huge rewrite in one pass
+- Continue in micro-fix style only
+
+TARGET:
+- integrations.tsx
+- any other clearly remaining tenant pages with visible hardcoded strings that are still safe/small to activate
+- translation activation only
+
+CURRENT GOAL:
+i18n Phase 2A and 2B already activated:
+- campaigns
+- customers
+- quotes
+- devis
+- devis-builder
+
+Now continue with the next high-value tenant pages still not responding correctly to locale changes, especially integrations.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this as a careful translation-activation pass only.
+Do NOT overbuild.
+Do NOT add new languages.
+Do NOT change business logic.
+Only activate the existing translation system where the UI is still hardcoded.
+
+PRIORITY:
+1) integrations.tsx
+2) any other remaining tenant page that is clearly small/safe and still hardcoded
+3) skip anything too risky and state clearly what remains
+
+REQUIREMENTS:
+
+1) AUDIT THESE TARGET FILES FIRST
+Before editing, audit:
+- integrations.tsx
+- any other remaining tenant page you believe is a safe candidate in this pass
+
+Show:
+- which visible strings are still hardcoded
+- which translation keys already exist
+- which keys are missing and must be added minimally
+
+2) INTEGRATIONS PAGE ACTIVATION
+Activate translation for the most visible/high-value user-facing strings in integrations.tsx, especially:
+- page title/subtitle
+- section titles
+- connect/configure/disconnect buttons
+- status labels
+- settings tab labels
+- activity/log labels
+- empty states
+- helper text
+- obvious visible cards/dialog labels
+
+Do NOT try to translate every internal branch blindly if that becomes risky.
+Prefer a safe high-value pass.
+
+3) REUSE EXISTING KEYS FIRST
+Use existing locale keys/resources wherever possible.
+Only add the smallest safe missing keys needed.
+
+4) KEEP IT SMALL AND SAFE
+No API changes
+No routing changes
+No auth changes
+No integration logic changes
+No provider behavior changes
+No business logic changes
+
+5) MODULE-BY-MODULE
+If some parts of integrations.tsx are too large/risky to fully activate in one pass, do a safe partial activation and state clearly what remains for a future i18n polish pass.
+
+6) KEEP IT ADDITIVE
+Do NOT break:
+- integrations functionality
+- provider dashboards
+- connect flows
+- billing
+- AI
+- WhatsApp
+- conversations
+- devis
+- orders
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which visible strings are still hardcoded in each target file
+3) which translation keys already exist
+4) exact smallest safe activation plan
+5) what will be activated now vs deferred later
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) which new tenant pages/services are now translation-aware
+3) whether any small new translation keys were added
+4) what still remains after this pass
+5) confirmation that WhatsApp, conversations, devis logic, orders logic, and other SaaS services remained untouched

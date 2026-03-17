@@ -12,6 +12,7 @@ import { z } from "zod";
 import { useEffect } from "react";
 import { Building2, Mail, Save, Loader2, Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/store/auth";
 import type { Tenant } from "@shared/schema";
 
@@ -22,6 +23,7 @@ const settingsSchema = z.object({
 type SettingsForm = z.infer<typeof settingsSchema>;
 
 export default function Settings() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const store = useAuthStore();
 
@@ -43,25 +45,25 @@ export default function Settings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tenant"] });
-      toast({ title: "Settings saved", description: "Account settings updated." });
+      toast({ title: t("settings.savedTitle"), description: t("settings.savedDesc") });
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: t("common.error"), description: e.message, variant: "destructive" }),
   });
 
   return (
     <div className="p-6 space-y-6 max-w-2xl">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground text-sm mt-1">Manage your organization and account preferences</p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("settings.title")}</h1>
+        <p className="text-muted-foreground text-sm mt-1">{t("settings.subtitle")}</p>
       </div>
 
       {/* Organization */}
       <Card className="rounded-xl border-border/60">
         <CardHeader className="pb-4">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-primary" /> Organization
+            <Building2 className="w-4 h-4 text-primary" /> {t("settings.orgTitle")}
           </CardTitle>
-          <CardDescription className="text-xs">Update your business name and contact email</CardDescription>
+          <CardDescription className="text-xs">{t("settings.orgDesc")}</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -74,7 +76,7 @@ export default function Settings() {
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-xs font-medium">Business Name</FormLabel>
+                      <FormLabel className="text-xs font-medium">{t("settings.fieldBusinessName")}</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <Building2 className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -90,7 +92,7 @@ export default function Settings() {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-xs font-medium">Contact Email</FormLabel>
+                      <FormLabel className="text-xs font-medium">{t("settings.fieldEmail")}</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <Mail className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -108,7 +110,7 @@ export default function Settings() {
                   data-testid="button-save-settings"
                 >
                   {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin me-2" /> : <Save className="w-4 h-4 me-2" />}
-                  Save Changes
+                  {t("settings.saveChanges")}
                 </Button>
               </form>
             </Form>
@@ -120,31 +122,31 @@ export default function Settings() {
       <Card className="rounded-xl border-border/60">
         <CardHeader className="pb-4">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <Shield className="w-4 h-4 text-primary" /> Account
+            <Shield className="w-4 h-4 text-primary" /> {t("settings.accountTitle")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between py-3 border-b border-border/40">
             <div>
-              <p className="text-sm font-medium">Plan</p>
-              <p className="text-xs text-muted-foreground">Your current subscription tier</p>
+              <p className="text-sm font-medium">{t("settings.fieldPlan")}</p>
+              <p className="text-xs text-muted-foreground">{t("settings.fieldPlanDesc")}</p>
             </div>
             <Badge className="bg-primary/20 text-primary border-primary/30">{tenant?.plan ?? "—"}</Badge>
           </div>
           <div className="flex items-center justify-between py-3 border-b border-border/40">
             <div>
-              <p className="text-sm font-medium">Tenant ID</p>
-              <p className="text-xs text-muted-foreground">Your unique identifier</p>
+              <p className="text-sm font-medium">{t("settings.fieldTenantId")}</p>
+              <p className="text-xs text-muted-foreground">{t("settings.fieldTenantDesc")}</p>
             </div>
             <code className="text-xs bg-muted/60 px-2 py-1 rounded text-muted-foreground">{tenant?.id?.slice(0, 8) ?? "—"}…</code>
           </div>
           <div className="flex items-center justify-between py-3">
             <div>
-              <p className="text-sm font-medium text-destructive">Danger Zone</p>
-              <p className="text-xs text-muted-foreground">To permanently delete your account, contact support.</p>
+              <p className="text-sm font-medium text-destructive">{t("settings.dangerZone")}</p>
+              <p className="text-xs text-muted-foreground">{t("settings.dangerDesc")}</p>
             </div>
             <Button variant="outline" size="sm" className="border-destructive/40 text-destructive hover:bg-destructive/10" disabled>
-              Delete Account
+              {t("settings.deleteAccount")}
             </Button>
           </div>
         </CardContent>

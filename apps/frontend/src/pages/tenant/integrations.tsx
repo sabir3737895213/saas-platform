@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { SiShopify, SiStripe, SiSlack, SiHubspot, SiGooglesheets, SiZapier, SiGooglecalendar, SiWoocommerce, SiInfomaniak, SiWordpress } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { apiRequest } from "@/lib/queryClient";
 import {
   INTEGRATION_MONTHLY_EUR,
@@ -3768,6 +3769,7 @@ function IntegrationCard({
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function Integrations() {
+  const { t } = useTranslation();
   const [logTarget, setLogTarget]     = useState<IntegrationStatus | null>(null);
   const [gcalOpen, setGcalOpen]       = useState(false);
   const [gsheetsOpen, setGsheetsOpen] = useState(false);
@@ -3873,8 +3875,8 @@ export default function Integrations() {
     <div className="p-6 space-y-8">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Integrations</h1>
-        <p className="text-muted-foreground text-sm mt-1">Connect your favourite tools to WhatsDash</p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("integrations.title")}</h1>
+        <p className="text-muted-foreground text-sm mt-1">{t("integrations.subtitle")}</p>
         <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
           <Info className="w-3.5 h-3.5 shrink-0" />
           <span>
@@ -3897,9 +3899,9 @@ export default function Integrations() {
       ) : (
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: "Connected",    value: connected.length,  icon: CheckCircle2, color: "text-emerald-500" },
-            { label: "Available",    value: available.length,  icon: Zap,          color: "text-primary"     },
-            { label: "Coming soon",  value: comingSoon.length, icon: Clock,        color: "text-muted-foreground" },
+            { label: t("integrations.sectionConnected"),   value: connected.length,  icon: CheckCircle2, color: "text-emerald-500" },
+            { label: t("integrations.sectionAvailable"),   value: available.length,  icon: Zap,          color: "text-primary"     },
+            { label: t("integrations.sectionComingSoon"),  value: comingSoon.length, icon: Clock,        color: "text-muted-foreground" },
           ].map(({ label, value, icon: Icon, color }) => (
             <Card key={label} className="rounded-xl border-border/60">
               <CardContent className="p-4 flex items-center gap-3">
@@ -3919,7 +3921,7 @@ export default function Integrations() {
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-            <h2 className="text-sm font-semibold">Connected</h2>
+            <h2 className="text-sm font-semibold">{t("integrations.sectionConnected")}</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {connected.map((s) => (
@@ -3951,7 +3953,7 @@ export default function Integrations() {
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Zap className="w-4 h-4 text-primary" />
-            <h2 className="text-sm font-semibold">Available</h2>
+            <h2 className="text-sm font-semibold">{t("integrations.sectionAvailable")}</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {available.map((s) => (
@@ -3983,7 +3985,7 @@ export default function Integrations() {
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold text-muted-foreground">Coming Soon</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground">{t("integrations.sectionComingSoon")}</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {isLoading

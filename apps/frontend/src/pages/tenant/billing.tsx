@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { CreditCard, Zap, BarChart3, Info, AlertTriangle, Ban, CheckCircle, Package, Loader2, Plug } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Tenant } from "@shared/schema";
 import { TOKEN_PACKS, type PackKey } from "@/lib/tokenPacks";
@@ -26,6 +27,7 @@ interface UsageSummary {
 }
 
 export default function Billing() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -45,8 +47,8 @@ export default function Billing() {
     const topup = searchParams.get("topup");
     if (topup === "success") {
       toast({
-        title: "Payment successful!",
-        description: "Your token top-up is being processed. Your balance will update shortly.",
+        title: t("billing.paymentSuccess"),
+        description: t("billing.paymentSuccessDesc"),
       });
       // Poll for updated balance and clean URL
       const interval = setInterval(() => {
@@ -57,8 +59,8 @@ export default function Billing() {
       navigate("/billing", { replace: true });
     } else if (topup === "cancelled") {
       toast({
-        title: "Payment cancelled",
-        description: "No charge was made. You can try again whenever you're ready.",
+        title: t("billing.paymentCancelled"),
+        description: t("billing.paymentCancelledDesc"),
         variant: "destructive",
       });
       navigate("/billing", { replace: true });
@@ -73,18 +75,18 @@ export default function Billing() {
       if (!res.ok) {
         if (data.code === "STRIPE_NOT_CONFIGURED") {
           toast({
-            title: "Payment not yet available",
-            description: "Stripe is not configured. Contact your administrator to top up manually.",
+            title: t("billing.paymentUnavailable"),
+            description: t("billing.paymentUnavailableDesc"),
             variant: "destructive",
           });
         } else {
-          toast({ title: "Error", description: data.error ?? "Could not start checkout.", variant: "destructive" });
+          toast({ title: t("common.error"), description: data.error ?? "Could not start checkout.", variant: "destructive" });
         }
         return;
       }
       if (data.url) window.location.href = data.url;
     } catch {
-      toast({ title: "Network error", description: "Please try again.", variant: "destructive" });
+      toast({ title: t("billing.networkError"), description: t("billing.tryAgain"), variant: "destructive" });
     } finally {
       setLoadingPack(null);
     }
@@ -96,17 +98,17 @@ export default function Billing() {
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Billing & Usage</h1>
-        <p className="text-muted-foreground text-sm mt-1">Monitor your AI token balance and purchase top-ups</p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("billing.title")}</h1>
+        <p className="text-muted-foreground text-sm mt-1">{t("billing.subtitle")}</p>
       </div>
 
       {/* AI Token Usage Summary */}
       <Card className="rounded-xl border-border/60" data-testid="card-usage-summary">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-primary" /> AI Token Usage
+            <BarChart3 className="w-4 h-4 text-primary" /> {t("billing.tokenUsageTitle")}
           </CardTitle>
-          <CardDescription className="text-xs">Current period consumption</CardDescription>
+          <CardDescription className="text-xs">{t("billing.tokenUsageDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {usageLoading ? (
@@ -138,13 +140,13 @@ export default function Billing() {
               <Progress value={usagePct} className="h-2" data-testid="progress-tokens" />
               <div className="grid grid-cols-2 gap-4 pt-1">
                 <div className="rounded-lg bg-muted/30 border border-border/40 p-3">
-                  <p className="text-xs text-muted-foreground">Remaining Tokens</p>
+                  <p className="text-xs text-muted-foreground">{t("billing.remainingTokens")}</p>
                   <p className="text-lg font-semibold mt-0.5" data-testid="text-tokens-remaining">
                     {usage.remainingTokens.toLocaleString()}
                   </p>
                 </div>
                 <div className="rounded-lg bg-muted/30 border border-border/40 p-3">
-                  <p className="text-xs text-muted-foreground">Estimated Cost</p>
+                  <p className="text-xs text-muted-foreground">{t("billing.estimatedCost")}</p>
                   <p className="text-lg font-semibold mt-0.5" data-testid="text-estimated-cost">
                     {usage.estimatedCost.toFixed(4)} {usage.currency}
                   </p>
@@ -156,7 +158,7 @@ export default function Billing() {
               </div>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">Usage data unavailable.</p>
+            <p className="text-sm text-muted-foreground">{t("billing.unavailable")}</p>
           )}
         </CardContent>
       </Card>
@@ -165,7 +167,7 @@ export default function Billing() {
       <Card className="rounded-xl border-border/60">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-primary" /> Account Status
+            <CreditCard className="w-4 h-4 text-primary" /> {t("billing.accountStatus")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-between flex-wrap gap-4">
@@ -175,23 +177,23 @@ export default function Billing() {
                 <p className="text-2xl font-bold">{tenant?.plan ?? "PRO"}</p>
                 <p className="text-xs text-muted-foreground">
                   {tenant?.status === "SUSPENDED"
-                    ? "Account suspended · contact support"
+                    ? t("billing.statusSuspended")
                     : tenant?.paymentVerified
-                    ? "Active account · AI features enabled"
-                    : "Payment not verified · contact your administrator"}
+                    ? t("billing.statusActive")
+                    : t("billing.statusUnverified")}
                 </p>
               </div>
               {tenant?.status === "SUSPENDED" ? (
                 <Badge className="bg-destructive/15 text-destructive border-destructive/20">
-                  <Ban className="w-3 h-3 me-1" />Suspended
+                  <Ban className="w-3 h-3 me-1" />{t("billing.suspended")}
                 </Badge>
               ) : tenant?.paymentVerified ? (
                 <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/20">
-                  <CheckCircle className="w-3 h-3 me-1" />Active
+                  <CheckCircle className="w-3 h-3 me-1" />{t("billing.active")}
                 </Badge>
               ) : (
                 <Badge className="bg-yellow-500/15 text-yellow-500 border-yellow-500/20">
-                  <AlertTriangle className="w-3 h-3 me-1" />Unverified
+                  <AlertTriangle className="w-3 h-3 me-1" />{t("billing.unverified")}
                 </Badge>
               )}
             </div>
@@ -203,9 +205,9 @@ export default function Billing() {
       <Card className="rounded-xl border-border/60" data-testid="card-integration-billing">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <Plug className="w-4 h-4 text-primary" /> Integration Billing
+            <Plug className="w-4 h-4 text-primary" /> {t("billing.integrationBilling")}
           </CardTitle>
-          <CardDescription className="text-xs">Monthly cost for connected integrations</CardDescription>
+          <CardDescription className="text-xs">{t("billing.integrationBillingDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {intLoading ? (
@@ -217,13 +219,13 @@ export default function Billing() {
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div className="rounded-lg bg-muted/30 border border-border/40 p-3">
-                  <p className="text-xs text-muted-foreground">Active Integrations</p>
+                  <p className="text-xs text-muted-foreground">{t("billing.activeIntegrations")}</p>
                   <p className="text-lg font-semibold mt-0.5" data-testid="text-active-integrations">
                     {activeIntegrationCount}
                   </p>
                 </div>
                 <div className="rounded-lg bg-muted/30 border border-border/40 p-3">
-                  <p className="text-xs text-muted-foreground">Monthly Total</p>
+                  <p className="text-xs text-muted-foreground">{t("billing.monthlyTotal")}</p>
                   <p className="text-lg font-semibold mt-0.5" data-testid="text-integration-monthly-cost">
                     €{monthlyIntegrationCost.toFixed(2)}
                   </p>
@@ -233,7 +235,7 @@ export default function Billing() {
                 <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
                 <span>
                   Each connected integration is billed at €{INTEGRATION_MONTHLY_EUR}/month separately from AI token usage.
-                  {activeIntegrationCount === 0 && " No integrations are currently connected."}
+                  {activeIntegrationCount === 0 && ` ${t("billing.noIntegrationsActive")}`}
                 </span>
               </div>
             </>
@@ -245,7 +247,7 @@ export default function Billing() {
       <div>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-            AI Token Top-Up Packs
+            {t("billing.topupPacks")}
           </h2>
           <Badge className="text-[10px] bg-muted text-muted-foreground border-border/60">
             1€ = 1,000 tokens
@@ -283,7 +285,7 @@ export default function Billing() {
                   ) : (
                     <Zap className="w-3 h-3" />
                   )}
-                  {loadingPack === pack.key ? "Redirecting…" : `Top Up ${pack.price}€`}
+                  {loadingPack === pack.key ? t("billing.redirecting") : `Top Up ${pack.price}€`}
                 </Button>
               </CardContent>
             </Card>
@@ -291,19 +293,19 @@ export default function Billing() {
         </div>
         <p className="text-xs text-muted-foreground mt-3 flex items-start gap-1.5">
           <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-          Secure payment via Stripe. Tokens are credited automatically after payment confirmation.
+          {t("billing.stripeNote")}
         </p>
       </div>
 
       {/* Invoice history */}
       <Card className="rounded-xl border-border/60">
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">Invoice History</CardTitle>
-          <CardDescription className="text-xs">Your recent billing activity</CardDescription>
+          <CardTitle className="text-sm font-semibold">{t("billing.invoiceHistory")}</CardTitle>
+          <CardDescription className="text-xs">{t("billing.invoiceHistoryDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="px-5 py-8 text-center" data-testid="invoice-empty-state">
-          <p className="text-sm text-muted-foreground">No invoices yet.</p>
-          <p className="text-xs text-muted-foreground mt-1">Invoices will appear here once payments are processed.</p>
+          <p className="text-sm text-muted-foreground">{t("billing.noInvoices")}</p>
+          <p className="text-xs text-muted-foreground mt-1">{t("billing.invoicesNote")}</p>
         </CardContent>
       </Card>
     </div>
