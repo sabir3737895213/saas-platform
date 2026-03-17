@@ -1113,6 +1113,20 @@ export class DrizzleStorage implements IStorage {
       .where(eq(tenantIntegrations.tenantId, tenantId));
   }
 
+  async getTenantIntegration(tenantId: string, integrationName: string): Promise<TenantIntegration | null> {
+    const rows = await db
+      .select()
+      .from(tenantIntegrations)
+      .where(
+        and(
+          eq(tenantIntegrations.tenantId, tenantId),
+          eq(tenantIntegrations.integrationName, integrationName),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   async setTenantIntegrationStatus(tenantId: string, integrationName: string, connected: boolean): Promise<TenantIntegration> {
     const now = new Date();
     const rows = await db

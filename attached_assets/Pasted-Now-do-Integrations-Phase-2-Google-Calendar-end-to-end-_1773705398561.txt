@@ -1,0 +1,119 @@
+Now do Integrations Phase 2 — Google Calendar end-to-end.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Build only Google Calendar in this phase
+- Do NOT implement Google Sheets, Slack, Stripe, Shopify, WooCommerce, Zapier, or Infomaniak yet
+- Reuse the new unified integrations foundation from Phase 1
+
+TARGET:
+- /integrations
+- Google Calendar integration detail/control flow
+- tenant-level connection/config/logging
+- safe AI-readable calendar context foundation
+
+CURRENT GOAL:
+Implement the first real provider end-to-end using the new integrations foundation:
+Google Calendar.
+
+PRODUCT GOALS:
+A tenant should be able to:
+- connect Google Calendar safely
+- see connection status
+- configure basic sync behavior
+- view recent Google Calendar activity/logs
+- make the integration useful for future AI/calendar workflows
+
+PHASE 2 REQUIREMENTS:
+
+1) REAL GOOGLE CALENDAR CONNECTION FLOW
+Implement a real Google Calendar integration flow using the unified integration foundation.
+
+At minimum support:
+- connect
+- disconnect
+- connection status
+- reconnect when needed
+
+Prefer the safest practical auth method for Google Calendar.
+Audit first whether OAuth is required or whether another secure method is acceptable.
+Choose the professional production-safe option.
+
+2) SAFE SECRET HANDLING
+Do NOT store sensitive Google credentials raw in frontend-visible fields.
+Use a proper secure storage approach consistent with the Phase 1 concern:
+- general provider config/settings separate from sensitive credentials/tokens where appropriate
+- encrypted secret handling where needed
+
+3) BASIC CALENDAR SETTINGS
+After connection, allow a small safe settings layer, such as:
+- selected calendar
+- sync direction or read scope
+- default behavior flags if relevant
+
+Do NOT overbuild.
+Do the smallest safe useful settings set.
+
+4) GOOGLE CALENDAR DASHBOARD
+When opening Google Calendar from /integrations, show a real provider dashboard with at minimum:
+- connection status
+- connected account/calendar if available
+- last sync / last successful check if available
+- recent activity/logs
+- last error if any
+
+5) PROVIDER-AWARE TEST / CHECK
+The current generic test/log endpoint from Phase 1 was only foundation.
+For Google Calendar, add a real provider-aware connection check/test flow.
+
+6) AI-READY FOUNDATION
+Do NOT over-implement AI features yet, but make sure the system is ready for future AI context usage.
+
+At minimum, think in terms of future normalized context like:
+- upcoming events count
+- next event summary
+- availability window signals
+
+Do NOT build the full AI integration now unless a tiny additive piece is clearly safe.
+
+7) LOGGING
+Use the integration log/run foundation from Phase 1.
+Google Calendar actions should write meaningful logs/events.
+
+8) KEEP IT SMALL AND SAFE
+This is not a full calendar product.
+This is the first real integration built cleanly on the shared foundation.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current Phase 1 integration foundation you will reuse
+3) exact auth/connection approach you chose for Google Calendar and why
+4) exact smallest safe secret-handling plan
+5) exact smallest safe Google Calendar settings plan
+6) exact smallest safe dashboard/log UI plan
+7) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how Google Calendar connection now works
+3) how secrets/tokens are stored safely
+4) what Google Calendar settings now exist
+5) how the Google Calendar dashboard/logs now work
+6) whether a provider-aware test/check was added
+7) confirmation that other integrations and other SaaS services remained untouched

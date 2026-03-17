@@ -13,6 +13,18 @@ import { getRemainingTokens, BILLABLE_PURPOSES, FLAT_UPLOAD_TOKENS } from "../se
 import { PLAN_LIMITS } from "../config/limits.js";
 import { createStripeClient, isStripeConfigured } from "../lib/stripe-client.js";
 import { enqueueCampaign } from "@whatsdash/campaign";
+import {
+  isGoogleConfigured,
+  buildOAuthUrl,
+  validateOAuthState,
+  extractTenantIdFromState,
+  exchangeCode,
+  getValidAccessToken,
+  listCalendars,
+  fetchUpcomingEvents,
+  encryptTokensIntoConfig,
+  type GCalConfig,
+} from "../lib/google-calendar.js";
 
 const TOKEN_PACKS = {
   starter: { label: "Starter",    tokens: 10_000,  price: 10  },
@@ -273,13 +285,221 @@ router.patch("/media/:id", async (req: AuthRequest, res: Response) => {
 const INTEGRATION_MONTHLY_EUR = 7;
 
 const KNOWN_INTEGRATIONS = [
-  { name: "Shopify",       label: "Shopify",       available: false },
-  { name: "Stripe",        label: "Stripe",        available: false },
-  { name: "Slack",         label: "Slack",         available: false },
-  { name: "HubSpot",       label: "HubSpot",       available: false },
-  { name: "Google Sheets", label: "Google Sheets", available: false },
-  { name: "Zapier",        label: "Zapier",        available: false },
+  { name: "Google Calendar", label: "Google Calendar", available: true  },
+  { name: "Shopify",         label: "Shopify",         available: false },
+  { name: "Stripe",          label: "Stripe",          available: false },
+  { name: "Slack",           label: "Slack",           available: false },
+  { name: "HubSpot",         label: "HubSpot",         available: false },
+  { name: "Google Sheets",   label: "Google Sheets",   available: false },
+  { name: "Zapier",          label: "Zapier",          available: false },
 ] as const;
+
+const GCAL_NAME = "Google Calendar";
+
+function gcalRedirectUri(req: any): string {
+  const proto = (req.headers["x-forwarded-proto"] as string) ?? req.protocol ?? "https";
+  const host  = (req.headers["x-forwarded-host"] as string) ?? req.get("host") ?? "localhost";
+  return `${proto}://${host}/api/tenant/integrations/google-calendar/oauth/callback`;
+}
+
+// ── Google Calendar: OAuth start ──────────────────────────────────────────────
+router.get("/integrations/google-calendar/oauth/start", async (req: AuthRequest, res: Response) => {
+  try {
+    if (!isGoogleConfigured()) {
+      return res.redirect("/integrations?gcal=misconfigured");
+    }
+    const url = buildOAuthUrl(req.tenant!.id, gcalRedirectUri(req));
+    res.redirect(url);
+  } catch (e: any) {
+    res.redirect(`/integrations?gcal=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+// ── Google Calendar: OAuth callback (browser redirect — no auth header) ────────
+router.get("/integrations/google-calendar/oauth/callback", async (req: any, res: Response) => {
+  const { code, state, error } = req.query as Record<string, string>;
+  const tenantId = state ? extractTenantIdFromState(state) : null;
+  try {
+    if (error) throw new Error(`Google denied access: ${error}`);
+    if (!code || !state || !tenantId) throw new Error("Missing OAuth parameters");
+    if (!validateOAuthState(state, tenantId)) throw new Error("Invalid or expired OAuth state");
+
+    const redirectUri = gcalRedirectUri(req);
+    const tokens = await exchangeCode(code, redirectUri);
+
+    const existing = await storage.getTenantIntegration(tenantId, GCAL_NAME);
+    const existingConfig = (existing?.config ?? {}) as GCalConfig;
+    const newConfig = encryptTokensIntoConfig(existingConfig, tokens);
+
+    await storage.setTenantIntegrationStatus(tenantId, GCAL_NAME, true);
+    await storage.updateTenantIntegration(tenantId, GCAL_NAME, {
+      config: newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId,
+      integrationName: GCAL_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: `Connected Google Calendar for ${tokens.email}`,
+    });
+    res.redirect("/integrations?gcal=connected");
+  } catch (e: any) {
+    if (tenantId) {
+      await storage.addIntegrationLog({
+        tenantId,
+        integrationName: GCAL_NAME,
+        eventType: "connect",
+        status: "error",
+        message: e.message,
+      }).catch(() => {});
+    }
+    res.redirect(`/integrations?gcal=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+// ── Google Calendar: safe status ──────────────────────────────────────────────
+router.get("/integrations/google-calendar/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GCAL_NAME);
+    const cfg = (row?.config ?? {}) as GCalConfig;
+    res.json({
+      connected:              row?.connected ?? false,
+      configured:             isGoogleConfigured(),
+      account_email:          cfg.account_email ?? null,
+      selected_calendar_id:   cfg.selected_calendar_id ?? null,
+      selected_calendar_name: cfg.selected_calendar_name ?? null,
+      sync_direction:         cfg.sync_direction ?? "read",
+      token_expiry_at:        cfg.token_expiry_at ?? null,
+      connectedAt:            row?.connectedAt ?? null,
+      lastSyncAt:             row?.lastSyncAt ?? null,
+      lastError:              row?.lastError ?? null,
+      errorCount:             row?.errorCount ?? 0,
+      upcoming_events_count:  cfg.upcoming_events_count ?? null,
+      next_event_summary:     cfg.next_event_summary ?? null,
+      next_event_at:          cfg.next_event_at ?? null,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Google Calendar: list calendars ───────────────────────────────────────────
+router.get("/integrations/google-calendar/calendars", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GCAL_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as GCalConfig;
+    const accessToken = await getValidAccessToken(cfg);
+    const calendars = await listCalendars(accessToken);
+    res.json(calendars);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Google Calendar: save settings ────────────────────────────────────────────
+router.patch("/integrations/google-calendar/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GCAL_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+
+    const schema = z.object({
+      selected_calendar_id:   z.string().min(1),
+      selected_calendar_name: z.string().optional(),
+    });
+    const body = schema.parse(req.body);
+
+    const cfg = (row.config ?? {}) as GCalConfig;
+    const updatedConfig: GCalConfig = {
+      ...cfg,
+      selected_calendar_id:   body.selected_calendar_id,
+      selected_calendar_name: body.selected_calendar_name ?? body.selected_calendar_id,
+    };
+    await storage.updateTenantIntegration(req.tenant!.id, GCAL_NAME, {
+      config: updatedConfig as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: GCAL_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Selected calendar: ${body.selected_calendar_name ?? body.selected_calendar_id}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Google Calendar: real connection check ────────────────────────────────────
+router.post("/integrations/google-calendar/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GCAL_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+
+    const cfg = (row.config ?? {}) as GCalConfig;
+    const accessToken = await getValidAccessToken(cfg);
+    const calendarId  = cfg.selected_calendar_id ?? "primary";
+
+    const events = await fetchUpcomingEvents(accessToken, calendarId);
+    const duration = Date.now() - t0;
+
+    const updatedConfig: GCalConfig = {
+      ...cfg,
+      upcoming_events_count: events.count,
+      next_event_summary:    events.nextSummary,
+      next_event_at:         events.nextAt,
+    };
+    await storage.updateTenantIntegration(req.tenant!.id, GCAL_NAME, {
+      config:     updatedConfig as Record<string, unknown>,
+      lastSyncAt: new Date(),
+      lastError:  null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: GCAL_NAME,
+      eventType: "check",
+      status: "ok",
+      message: `OK — ${events.count} upcoming events in "${calendarId}"`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, events, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GCAL_NAME).catch(() => null);
+    const current = ((row?.config ?? {}) as GCalConfig);
+    await storage.updateTenantIntegration(req.tenant!.id, GCAL_NAME, {
+      lastError:  e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: GCAL_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── Google Calendar: disconnect ───────────────────────────────────────────────
+router.post("/integrations/google-calendar/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, GCAL_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, GCAL_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: GCAL_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "Google Calendar disconnected",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
 
 router.get("/integrations/status", async (req: AuthRequest, res: Response) => {
   try {
