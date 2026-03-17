@@ -168,34 +168,16 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
         {statusLoading ? (
           <div className="space-y-3">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
         ) : !status?.configured ? (
-          // ── Not configured on server ────────────────────────────────────
-          <div className="space-y-4 py-2">
-            <div className="flex items-start gap-3 p-4 rounded-lg bg-amber-500/10 border border-amber-500/20 text-sm">
-              <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
-              <div>
-                <p className="font-medium text-amber-600 mb-1">Server-side credentials not configured</p>
-                <p className="text-muted-foreground text-xs leading-relaxed">
-                  To enable Google Calendar, your administrator must set{" "}
-                  <code className="bg-muted px-1 py-0.5 rounded text-[11px]">GOOGLE_CLIENT_ID</code> and{" "}
-                  <code className="bg-muted px-1 py-0.5 rounded text-[11px]">GOOGLE_CLIENT_SECRET</code>{" "}
-                  environment secrets, then register the OAuth callback URL in Google Cloud Console.
-                </p>
-              </div>
+          // ── Platform credentials not set — clean tenant-facing message ──
+          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center">
+              <SiGooglecalendar className="w-6 h-6 text-muted-foreground/50" />
             </div>
-            <div className="rounded-lg bg-muted/30 border border-border/50 p-3 text-xs space-y-1.5">
-              <p className="font-semibold text-foreground mb-2">Setup checklist</p>
-              {[
-                "Create a project in Google Cloud Console",
-                "Enable the Google Calendar API",
-                "Create OAuth 2.0 credentials (Web application)",
-                `Set authorized redirect URI: your-domain/api/tenant/integrations/google-calendar/oauth/callback`,
-                "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET as Replit secrets",
-              ].map((step, i) => (
-                <div key={i} className="flex items-start gap-2 text-muted-foreground">
-                  <span className="font-mono text-[10px] bg-muted px-1.5 py-0.5 rounded shrink-0 mt-0.5">{i + 1}</span>
-                  <span>{step}</span>
-                </div>
-              ))}
+            <div className="space-y-1">
+              <p className="font-semibold text-sm">Google Calendar is not available yet</p>
+              <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
+                This integration is not enabled on your plan or platform. Contact support if you need access.
+              </p>
             </div>
           </div>
         ) : (

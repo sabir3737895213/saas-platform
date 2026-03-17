@@ -1,0 +1,104 @@
+The current Google Calendar implementation is not product-correct yet.
+
+You implemented platform-level OAuth credentials handling, but the tenant/euser experience is still wrong.
+
+CURRENT PROBLEM:
+A tenant who clicks Google Calendar should NOT be asked to provide:
+- GOOGLE_CLIENT_ID
+- GOOGLE_CLIENT_SECRET
+or anything code/secrets-related.
+
+Those are platform-level credentials, not tenant-level input.
+
+CORRECT PRODUCT MODEL:
+
+1) PLATFORM / ADMIN LEVEL
+The SaaS owner/admin configures Google OAuth app credentials once:
+- GOOGLE_CLIENT_ID
+- GOOGLE_CLIENT_SECRET
+
+2) TENANT / EUSER LEVEL
+A tenant should only see a normal connection flow:
+- click "Connect Google Calendar"
+- get redirected to Google OAuth
+- sign in and approve
+- return to the SaaS as connected
+
+That is the required UX.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive corrective micro-fix only
+- Do NOT re-implement the whole integration
+- Reuse the Google Calendar backend work already done where possible
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Only fix the tenant-facing connection model and UX
+
+GOAL:
+Correct the Google Calendar integration so that:
+- platform secrets stay platform-level
+- tenant users get a simple Connect flow
+- no tenant is ever asked to enter Google client ID/secret
+
+REQUIREMENTS:
+
+1) AUDIT WHAT IS ALREADY BUILT
+Show exactly which parts of the existing Google Calendar implementation can be reused.
+
+2) CORRECT THE TENANT UX
+On /integrations, when a tenant opens Google Calendar:
+- they should see a normal Connect button
+- not a secrets/code setup form
+- not any platform OAuth credential inputs
+
+3) ADMIN/PLATFORM SECRET ASSUMPTION
+Assume GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are platform-managed configuration.
+If they are missing, show a clean unavailable/configuration message — but do NOT ask the tenant to fill them.
+
+4) TENANT CONNECT FLOW
+If platform credentials exist:
+- the tenant should be able to click Connect
+- go through OAuth
+- come back connected
+
+5) KEEP THE EXISTING FOUNDATION
+Reuse:
+- tenant integration model
+- encrypted token storage
+- logs
+- dashboard state
+- provider-aware checks
+where possible
+
+6) KEEP IT ADDITIVE
+Do not touch other integrations.
+Do not redesign unrelated flows.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) what backend/provider work is already reusable
+3) what tenant-facing UX is currently wrong
+4) exact smallest safe correction plan
+5) how platform credentials vs tenant connection will now be separated properly
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how the tenant now connects Google Calendar correctly
+3) how platform-level secrets are now treated correctly
+4) how existing backend work was reused
+5) confirmation that no tenant is asked for client ID/client secret anymore
+6) confirmation that other SaaS services remained untouched
