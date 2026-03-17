@@ -1,0 +1,126 @@
+Now do Integrations Phase 8B — Infomaniak end-to-end.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Build only Infomaniak in this phase
+- Reuse the integrations foundation from Phase 1
+- Reuse the tenant-facing UX principle used for Google Calendar, Google Sheets, Slack, Stripe, Shopify, WooCommerce, and Zapier:
+  - tenants should never see platform app credentials/secrets unless the provider truly requires tenant-owned credentials
+  - only a normal connect/configure experience
+
+TARGET:
+- /integrations
+- Infomaniak integration detail/control flow
+- tenant-level connection/config/logging
+- safe future-ready provider foundation
+
+CURRENT GOAL:
+Implement the final provider in the current integrations wave:
+Infomaniak.
+
+IMPORTANT PRODUCT NOTE:
+Before coding, first audit what realistic Infomaniak integration model makes the most sense for this SaaS.
+Do NOT assume an OAuth flow if that is not the right model.
+Choose the smallest safe professional connection approach based on what Infomaniak actually supports and what is useful for this SaaS.
+
+PHASE 8B REQUIREMENTS:
+
+1) AUDIT THE RIGHT INFOMANIAK CONNECTION MODEL
+Before implementing, determine the safest realistic tenant connection approach for Infomaniak.
+
+Possible examples:
+- API token / personal access token
+- OAuth if actually supported and appropriate
+- mail/calendar/contact-related connection if that is the practical use case
+- another clean provider-specific method
+
+Choose the smallest safe production-ready option and explain why.
+
+2) SAFE SECRET HANDLING
+Do NOT expose raw Infomaniak credentials/tokens to the frontend after save.
+Use the correct separation:
+- if platform-level credentials are required, keep them platform-level
+- if tenant-owned credentials are required, collect them cleanly in the tenant UI
+- sensitive values stored safely/encrypted
+- general config/settings separate from secrets
+
+3) TENANT-FACING CONNECT UX
+The tenant should get a professional, simple setup experience.
+No developer-style confusion.
+If this provider requires tenant-owned API credentials, the form must still be clean, safe, and easy to understand.
+
+4) BASIC INFOMANIAK SETTINGS
+After connection, allow only a very small useful settings layer, such as:
+- connected account/service summary
+- usage mode / scope if clearly useful
+- small safe behavior flags only if they add immediate value
+
+Do NOT overbuild.
+
+5) INFOMANIAK DASHBOARD
+When opening Infomaniak from /integrations, show a real provider dashboard with at minimum:
+- connection status
+- connected account/service name if available
+- safe account/domain/service identifier if appropriate
+- small summary if safely available
+- last successful check if available
+- recent activity/logs
+- last error if any
+
+6) PROVIDER-AWARE TEST / CHECK
+Add a real provider-aware test/check flow for Infomaniak.
+It should verify that the tenant connection works and that the chosen service access is valid.
+
+7) FUTURE-READY FOUNDATION
+Do NOT over-implement a huge Infomaniak ecosystem integration.
+Do NOT try to support everything.
+Choose one realistic useful foundation and implement it cleanly.
+
+But structure this so later we can extend toward:
+- email/mailbox workflows
+- calendar/contact workflows
+- hosting/domain/account summaries
+- AI-readable service summaries
+- Infomaniak-triggered SaaS actions
+
+8) LOGGING
+Use the shared integration log/run foundation from Phase 1.
+Infomaniak actions should write meaningful logs/events.
+
+9) KEEP IT SMALL AND SAFE
+This is not a full Infomaniak platform integration yet.
+This is only the safest useful Infomaniak foundation built properly on the shared architecture.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which parts of the existing integrations foundation will be reused
+3) which Infomaniak connection approach you chose and why
+4) exact smallest safe secret-handling plan
+5) exact smallest safe settings plan
+6) exact smallest safe dashboard/log UI plan
+7) how this stays additive and does not affect other services
+
+AFTER EDITING:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how Infomaniak connection now works
+3) how credentials/tokens are stored safely
+4) what settings now exist
+5) how the Infomaniak dashboard/logs now work
+6) whether a provider-aware test/check was added
+7) confirmation that Google Calendar, Google Sheets, Slack, Stripe, Shopify, WooCommerce, Zapier, and other SaaS services remained untouched

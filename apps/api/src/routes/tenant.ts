@@ -62,6 +62,13 @@ import {
   type StripeConnectConfig,
 } from "../lib/stripe-connect.js";
 import {
+  isInfomaniakConfigured,
+  encryptToken as encryptInfomaniakToken,
+  getToken as getInfomaniakToken,
+  fetchProfile as fetchInfomaniakProfile,
+  type InfomaniakConfig,
+} from "../lib/infomaniak.js";
+import {
   isZapierConfigured,
   generateWebhookToken,
   buildWebhookUrl,
@@ -358,6 +365,7 @@ const KNOWN_INTEGRATIONS = [
   { name: "WooCommerce",     label: "WooCommerce",     available: true  },
   { name: "HubSpot",         label: "HubSpot",         available: false },
   { name: "Zapier",          label: "Zapier",          available: true  },
+  { name: "Infomaniak",      label: "Infomaniak",      available: true  },
 ] as const;
 
 const GCAL_NAME = "Google Calendar";
@@ -1691,6 +1699,169 @@ router.post("/integrations/zapier/disconnect", async (req: AuthRequest, res: Res
       eventType: "disconnect",
       status: "ok",
       message: "Zapier webhook disconnected — old URL is now invalid",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Infomaniak Routes ─────────────────────────────────────────────────────────
+const INFO_NAME = "Infomaniak";
+
+router.post("/integrations/infomaniak/connect", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const schema = z.object({ api_token: z.string().min(8) });
+    const body = schema.parse(req.body);
+
+    // Verify token immediately before saving
+    const profile = await fetchInfomaniakProfile(body.api_token);
+    const duration = Date.now() - t0;
+
+    const existing = await storage.getTenantIntegration(req.tenant!.id, INFO_NAME);
+    const existingCfg = (existing?.config ?? {}) as InfomaniakConfig;
+    const newConfig: InfomaniakConfig = {
+      ...encryptInfomaniakToken(existingCfg, body.api_token),
+      account_id:   profile.accountId,
+      account_name: profile.accountName,
+      account_email:profile.email,
+      login:        profile.login,
+      language:     profile.language,
+      scope:        existingCfg.scope ?? "profile",
+    };
+
+    await storage.setTenantIntegrationStatus(req.tenant!.id, INFO_NAME, true);
+    await storage.updateTenantIntegration(req.tenant!.id, INFO_NAME, {
+      config:    newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: INFO_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: `Connected Infomaniak account "${profile.accountName}" (${profile.login})`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, profile });
+  } catch (e: any) {
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: INFO_NAME,
+      eventType: "connect",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.get("/integrations/infomaniak/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, INFO_NAME);
+    const cfg = (row?.config ?? {}) as InfomaniakConfig;
+    res.json({
+      connected:     row?.connected ?? false,
+      configured:    isInfomaniakConfigured(),
+      account_id:    cfg.account_id ?? null,
+      account_name:  cfg.account_name ?? null,
+      account_email: cfg.account_email ?? null,
+      login:         cfg.login ?? null,
+      language:      cfg.language ?? null,
+      scope:         cfg.scope ?? "profile",
+      connectedAt:   row?.connectedAt ?? null,
+      lastSyncAt:    row?.lastSyncAt ?? null,
+      lastError:     row?.lastError ?? null,
+      errorCount:    row?.errorCount ?? 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/integrations/infomaniak/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, INFO_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const schema = z.object({ scope: z.enum(["profile", "mail", "full"]) });
+    const body = schema.parse(req.body);
+    const cfg = (row.config ?? {}) as InfomaniakConfig;
+    await storage.updateTenantIntegration(req.tenant!.id, INFO_NAME, {
+      config: { ...cfg, scope: body.scope } as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: INFO_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Scope set to: ${body.scope}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/infomaniak/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, INFO_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as InfomaniakConfig;
+    const token = getInfomaniakToken(cfg);
+    const profile = await fetchInfomaniakProfile(token);
+    const duration = Date.now() - t0;
+
+    await storage.updateTenantIntegration(req.tenant!.id, INFO_NAME, {
+      config: {
+        ...cfg,
+        account_name:  profile.accountName,
+        account_email: profile.email,
+        login:         profile.login,
+        language:      profile.language,
+      } as Record<string, unknown>,
+      lastSyncAt: new Date(),
+      lastError:  null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: INFO_NAME,
+      eventType: "check",
+      status: "ok",
+      message: `OK — account "${profile.accountName}" (${profile.login}) is reachable`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, profile, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, INFO_NAME).catch(() => null);
+    await storage.updateTenantIntegration(req.tenant!.id, INFO_NAME, {
+      lastError:  e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: INFO_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/integrations/infomaniak/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, INFO_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, INFO_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: INFO_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "Infomaniak disconnected",
     });
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }

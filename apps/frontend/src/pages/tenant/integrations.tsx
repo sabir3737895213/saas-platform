@@ -15,7 +15,7 @@ import {
   Activity, ChevronRight, Zap, Calendar, Mail, ExternalLink,
   Settings2, Unplug, ShieldCheck, CalendarDays, Loader2, Copy, RotateCcw,
 } from "lucide-react";
-import { SiShopify, SiStripe, SiSlack, SiHubspot, SiGooglesheets, SiZapier, SiGooglecalendar, SiWoocommerce } from "react-icons/si";
+import { SiShopify, SiStripe, SiSlack, SiHubspot, SiGooglesheets, SiZapier, SiGooglecalendar, SiWoocommerce, SiInfomaniak } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import {
@@ -78,6 +78,21 @@ interface SlackStatus {
 }
 
 interface SlackChannel { id: string; name: string; isPrivate: boolean; memberCount: number }
+
+interface InfomaniakStatus {
+  connected: boolean;
+  configured: boolean;
+  account_id: number | null;
+  account_name: string | null;
+  account_email: string | null;
+  login: string | null;
+  language: string | null;
+  scope: "profile" | "mail" | "full";
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  errorCount: number;
+}
 
 interface ZapierStatus {
   connected: boolean;
@@ -160,6 +175,7 @@ const PROVIDER_META: Record<string, {
   "HubSpot":         { Icon: SiHubspot,         color: "text-orange-400",  desc: "Two-way sync for contacts, deals, and pipelines with HubSpot CRM.",       category: "CRM"          },
   "Google Sheets":   { Icon: SiGooglesheets,    color: "text-green-400",   desc: "Auto-export leads, customers, and analytics to Google Sheets.",           category: "Productivity" },
   "Zapier":          { Icon: SiZapier,          color: "text-orange-500",  desc: "Connect 5,000+ apps and automate cross-platform workflows.",              category: "Automation"   },
+  "Infomaniak":      { Icon: SiInfomaniak,      color: "text-green-500",   desc: "Connect your Infomaniak account for email, calendar, and cloud services.", category: "Cloud"        },
 };
 
 function timeAgo(iso: string | null): string {
@@ -841,6 +857,330 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
                         log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
                       }`}
                       data-testid={`gsheets-log-${log.id}`}
+                    >
+                      <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                          <span className="font-medium capitalize">{log.eventType.replace(/_/g, " ")}</span>
+                          <Badge variant="outline" className="text-[9px] h-4 px-1">{log.status}</Badge>
+                          {log.durationMs != null && <span className="text-muted-foreground">{log.durationMs}ms</span>}
+                        </div>
+                        {log.message && <p className="text-muted-foreground truncate">{log.message}</p>}
+                      </div>
+                      <span className="text-muted-foreground/60 shrink-0">{timeAgo(log.createdAt)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Infomaniak Dashboard Dialog ───────────────────────────────────────────────
+function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [tokenInput, setTokenInput] = useState("");
+
+  const { data: status, isLoading: statusLoading } = useQuery<InfomaniakStatus>({
+    queryKey: ["/api/tenant/integrations/infomaniak/status"],
+    queryFn: async () => {
+      const r = await fetch("/api/tenant/integrations/infomaniak/status", { credentials: "include" });
+      return r.json();
+    },
+    enabled: open,
+    refetchInterval: open ? 15000 : false,
+  });
+
+  const { data: logs = [], isLoading: logsLoading } = useQuery<IntegrationLog[]>({
+    queryKey: ["/api/tenant/integrations", "Infomaniak", "logs"],
+    queryFn: async () => {
+      const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("Infomaniak")}/logs`, { credentials: "include" });
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
+    },
+    enabled: open,
+  });
+
+  const connectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/infomaniak/connect", { api_token: tokenInput.trim() });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ error: "Connection failed" }));
+        throw new Error(err.error ?? "Connection failed");
+      }
+      return r.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: "Infomaniak connected!", description: `Account "${data.profile?.accountName}" linked.` });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/infomaniak/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Infomaniak", "logs"] });
+      setTokenInput("");
+    },
+    onError: (e: any) => toast({ title: "Connection failed", description: e.message, variant: "destructive" }),
+  });
+
+  const checkMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/infomaniak/check");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Infomaniak verified", description: "Account is reachable and token is valid." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/infomaniak/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Infomaniak", "logs"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+    },
+    onError: (e: any) => toast({ title: "Check failed", description: e.message, variant: "destructive" }),
+  });
+
+  const settingsMutation = useMutation({
+    mutationFn: async (body: { scope: string }) => {
+      const r = await apiRequest("PATCH", "/api/tenant/integrations/infomaniak/settings", body);
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Settings saved" });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/infomaniak/status"] });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/infomaniak/disconnect");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Disconnected", description: "Infomaniak account has been disconnected." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/infomaniak/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Infomaniak", "logs"] });
+      onClose();
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SiInfomaniak className="w-5 h-5 text-green-500" />
+            Infomaniak
+          </DialogTitle>
+        </DialogHeader>
+
+        {statusLoading ? (
+          <div className="space-y-3">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+        ) : (
+          <Tabs defaultValue="status">
+            <TabsList className="grid grid-cols-3 w-full">
+              <TabsTrigger value="status">Status</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status?.connected}>Settings</TabsTrigger>
+              <TabsTrigger value="logs">Activity</TabsTrigger>
+            </TabsList>
+
+            {/* ── Status tab ─────────────────────────────────────────── */}
+            <TabsContent value="status" className="space-y-4 pt-2">
+              {status?.connected ? (
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    {status.account_name && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {status.account_name}
+                        {status.login && <span className="ml-1.5 font-mono text-[10px] opacity-60">@{status.login}</span>}
+                      </p>
+                    )}
+                  </div>
+                  {status.scope && (
+                    <Badge variant="outline" className="text-[10px] capitalize">{status.scope}</Badge>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2.5 p-3 rounded-lg bg-muted/40 border border-border/50 text-xs text-muted-foreground">
+                    <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-green-400" />
+                    <div>
+                      <p className="font-medium text-foreground mb-1">How to connect</p>
+                      <p>Generate a Personal Access Token at <strong>manager.infomaniak.com → Profile → API</strong> with the required scopes, then paste it below.</p>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium">Personal Access Token</p>
+                    <Input
+                      type="password"
+                      value={tokenInput}
+                      onChange={(e) => setTokenInput(e.target.value)}
+                      placeholder="your-infomaniak-api-token"
+                      className="text-sm h-9 font-mono"
+                      data-testid="input-infomaniak-token"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Your token is encrypted immediately and never shown again.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full text-xs"
+                    disabled={!tokenInput.trim() || connectMutation.isPending}
+                    onClick={() => connectMutation.mutate()}
+                    data-testid="button-infomaniak-connect"
+                  >
+                    {connectMutation.isPending
+                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Verifying…</>
+                      : <><SiInfomaniak className="w-3.5 h-3.5 mr-1.5" />Connect Account</>}
+                  </Button>
+                </div>
+              )}
+
+              {status?.lastError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="text-red-500/80">{status.lastError}</p>
+                  </div>
+                </div>
+              )}
+
+              {status?.connected && (
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: "Connected",    value: timeAgo(status.connectedAt),  icon: CheckCircle2 },
+                    { label: "Last verified",value: timeAgo(status.lastSyncAt),   icon: ShieldCheck  },
+                    { label: "Account",      value: status.account_name ?? "—",   icon: Activity     },
+                    { label: "Login",        value: status.login ? `@${status.login}` : "—",   icon: Info         },
+                    { label: "Email",        value: status.account_email ?? "—",  icon: Mail         },
+                    { label: "Language",     value: (status.language ?? "—").toUpperCase(), icon: CalendarDays },
+                  ].map(({ label, value, icon: Icon }) => (
+                    <div key={label} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                      <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-muted-foreground">{label}</p>
+                        <p className="font-medium truncate">{value}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {status?.connected && (
+                <>
+                  <Separator />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 text-xs"
+                      onClick={() => checkMutation.mutate()}
+                      disabled={checkMutation.isPending}
+                      data-testid="button-infomaniak-check"
+                    >
+                      {checkMutation.isPending
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Account</>}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-red-500 hover:bg-red-500/10 hover:text-red-600"
+                      onClick={() => disconnectMutation.mutate()}
+                      disabled={disconnectMutation.isPending}
+                      data-testid="button-infomaniak-disconnect"
+                    >
+                      {disconnectMutation.isPending
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </TabsContent>
+
+            {/* ── Settings tab ───────────────────────────────────────── */}
+            <TabsContent value="settings" className="space-y-4 pt-2">
+              <div>
+                <p className="text-sm font-medium mb-1">Integration Scope</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Controls which Infomaniak services WhatsDash is allowed to access.
+                </p>
+                <Select
+                  value={status?.scope ?? "profile"}
+                  onValueChange={(v) => settingsMutation.mutate({ scope: v })}
+                >
+                  <SelectTrigger data-testid="select-infomaniak-scope">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="profile">Profile only — account identity</SelectItem>
+                    <SelectItem value="mail">Profile + Mail — account and email services</SelectItem>
+                    <SelectItem value="full">Full — profile, mail, calendar, contacts</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {status?.account_name && (
+                <div className="space-y-2 p-3 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                  <p className="font-medium text-foreground">Connected account</p>
+                  {status.account_name && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Display name</span>
+                      <span className="font-medium">{status.account_name}</span>
+                    </div>
+                  )}
+                  {status.login && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Login</span>
+                      <span className="font-mono text-[10px]">@{status.login}</span>
+                    </div>
+                  )}
+                  {status.account_email && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Email</span>
+                      <span className="font-medium">{status.account_email}</span>
+                    </div>
+                  )}
+                  {status.account_id && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Account ID</span>
+                      <span className="font-mono text-[10px]">{status.account_id}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs text-muted-foreground">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                Your Personal Access Token is encrypted at rest — it is never returned to the browser after saving.
+              </div>
+            </TabsContent>
+
+            {/* ── Activity tab ────────────────────────────────────────── */}
+            <TabsContent value="logs" className="pt-2">
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                {logsLoading ? (
+                  <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+                ) : logs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
+                    <Activity className="w-8 h-8 text-muted-foreground/30" />
+                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                  </div>
+                ) : (
+                  logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs ${
+                        log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
+                      }`}
+                      data-testid={`infomaniak-log-${log.id}`}
                     >
                       <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
                       <div className="flex-1 min-w-0">
@@ -2592,7 +2932,7 @@ function IntegrationCard({
   if (!meta) return null;
   const { Icon, color, desc, category } = meta;
   const hasError = status.errorCount > 0 && !!status.lastError;
-  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack", "Stripe", "Shopify", "WooCommerce", "Zapier"].includes(status.name);
+  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack", "Stripe", "Shopify", "WooCommerce", "Zapier", "Infomaniak"].includes(status.name);
 
   return (
     <Card
@@ -2743,6 +3083,7 @@ export default function Integrations() {
   const [shopifyOpen, setShopifyOpen] = useState(false);
   const [wooOpen, setWooOpen]         = useState(false);
   const [zapierOpen, setZapierOpen]   = useState(false);
+  const [infoOpen, setInfoOpen]       = useState(false);
   const [location, setLocation]       = useLocation();
   const { toast } = useToast();
 
@@ -2887,6 +3228,7 @@ export default function Integrations() {
                   : s.name === "Shopify"        ? () => setShopifyOpen(true)
                   : s.name === "WooCommerce"   ? () => setWooOpen(true)
                   : s.name === "Zapier"        ? () => setZapierOpen(true)
+                  : s.name === "Infomaniak"    ? () => setInfoOpen(true)
                   : undefined
                 }
               />
@@ -2916,6 +3258,7 @@ export default function Integrations() {
                   : s.name === "Shopify"        ? () => setShopifyOpen(true)
                   : s.name === "WooCommerce"   ? () => setWooOpen(true)
                   : s.name === "Zapier"        ? () => setZapierOpen(true)
+                  : s.name === "Infomaniak"    ? () => setInfoOpen(true)
                   : undefined
                 }
               />
@@ -2977,8 +3320,9 @@ export default function Integrations() {
       {/* Stripe Dashboard */}
       <StripeDashboard  open={stripeOpen}  onClose={() => setStripeOpen(false)}  />
       <ShopifyDashboard    open={shopifyOpen} onClose={() => setShopifyOpen(false)} />
-      <WooCommerceDashboard open={wooOpen}      onClose={() => setWooOpen(false)} />
-      <ZapierDashboard      open={zapierOpen}  onClose={() => setZapierOpen(false)} />
+      <WooCommerceDashboard  open={wooOpen}      onClose={() => setWooOpen(false)} />
+      <ZapierDashboard       open={zapierOpen}  onClose={() => setZapierOpen(false)} />
+      <InfomaniakDashboard   open={infoOpen}    onClose={() => setInfoOpen(false)} />
 
       {/* Slack Dashboard */}
       <SlackDashboard open={slackOpen} onClose={() => setSlackOpen(false)} />
