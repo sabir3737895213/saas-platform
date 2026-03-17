@@ -3,7 +3,7 @@ import PDFDocument from "pdfkit";
 import { storage, db } from "@whatsdash/database";
 import type { DevisItem } from "@whatsdash/database";
 import { sql as rawSql } from "drizzle-orm";
-import { callOpenRouterForTenant } from "../services/aiGateway.js";
+import { callOpenRouterForTenant, buildCustomerContextBlock } from "../services/aiGateway.js";
 import { COUNTRY_PROFILES } from "../lib/countryProfiles.js";
 import { buildAdjustedMatrix, getCityMultiplier, TRADE_BASE_RATES } from "../config/adjustedMatrix.js";
 import { createRequire } from "module";
@@ -924,6 +924,11 @@ router.post("/:id/assistant", async (req: AuthRequest, res: Response) => {
     const items = d.items as DevisItem[];
     const profile = COUNTRY_PROFILES[d.countryCode];
 
+    const devisClient = (d as any).customerId
+      ? await storage.getCustomer((d as any).customerId).catch(() => null)
+      : null;
+    const clientBlock = devisClient ? buildCustomerContextBlock(devisClient) : "";
+
     const systemPrompt = `You are "Devis Assistant", a professional construction estimator helping contractors refine existing estimates.
 
 Respond in valid JSON only — no markdown, no extra keys.
@@ -960,7 +965,7 @@ ${JSON.stringify({
   })),
 }, null, 2)}
 
-Pricing context: ${profile ? `${profile.name} (${d.countryCode}), currency ${profile.currency}, VAT ${d.vatRate}%${d.city ? ", city: " + d.city : ""}` : d.countryCode}`;
+Pricing context: ${profile ? `${profile.name} (${d.countryCode}), currency ${profile.currency}, VAT ${d.vatRate}%${d.city ? ", city: " + d.city : ""}` : d.countryCode}${clientBlock ? `\n\n${clientBlock}` : ""}`;
 
     const { replyText } = await callOpenRouterForTenant({
       tenant: req.tenant!,

@@ -128,6 +128,45 @@ function languageRule(code: string | null | undefined): string {
   return `- Always respond in ${LANGUAGE_NAMES[lang]}, regardless of the language the customer uses.`;
 }
 
+// ── Customer context helpers ─────────────────────────────────────────────────
+
+export type CustomerContextLike = {
+  name?: string | null;
+  companyName?: string | null;
+  language?: string | null;
+  city?: string | null;
+  country?: string | null;
+  notes?: string | null;
+};
+
+/**
+ * Builds a compact, safe customer context block for injection into AI system prompts.
+ * Only includes data that is actually useful for the assistant to personalise responses.
+ * Never includes PII like email, phone, VAT, registration numbers.
+ */
+export function buildCustomerContextBlock(customer: CustomerContextLike): string {
+  const lines: string[] = [];
+
+  const displayName = [customer.name, customer.companyName].filter(Boolean).join(" / ");
+  if (displayName) lines.push(`Name: ${displayName}`);
+
+  const location = [customer.city, customer.country].filter(Boolean).join(", ");
+  if (location) lines.push(`Location: ${location}`);
+
+  if (customer.language && LANGUAGE_NAMES[customer.language]) {
+    lines.push(`Language preference: ${LANGUAGE_NAMES[customer.language]}`);
+  }
+
+  if (customer.notes) {
+    const notes = customer.notes.trim().slice(0, 200);
+    if (notes) lines.push(`Internal notes: ${notes}`);
+  }
+
+  if (lines.length === 0) return "";
+
+  return ["--- Current Client ---", ...lines, "---"].join("\n");
+}
+
 type MediaItemLike = { mimeType: string; title?: string | null; alt?: string | null; originalName: string; description?: string | null };
 type DevisSettingsLike = { country?: string | null; customTrades?: unknown; catalogServices?: unknown } | null | undefined;
 type ProfileLike = { profession: string; description?: string | null; offers?: string | null; faq?: string | null; guidelines?: string | null; responseLanguage?: string | null };
@@ -140,8 +179,9 @@ export function buildTenantSystemPrompt(params: {
   devisSettings: DevisSettingsLike;
   globalPrompt: string;
   langRule: (code: string | null | undefined) => string;
+  customerContext?: string;
 }): string {
-  const { profile, products, mediaItems, devisSettings, globalPrompt, langRule } = params;
+  const { profile, products, mediaItems, devisSettings, globalPrompt, langRule, customerContext } = params;
 
   const imageItems = mediaItems.filter((m) => m.mimeType.startsWith("image/"));
 
@@ -195,18 +235,26 @@ export function buildTenantSystemPrompt(params: {
           }),
         ].join("\n")
       : "",
+    customerContext ? `\n${customerContext}` : "",
     "",
     "RULES:",
     "- Reply in short, conversational WhatsApp-style messages.",
     '- NEVER invent information. If you don\'t know, say: "I will transfer you to a human."',
     langRule(profile.responseLanguage),
     "- If taking an order, explicitly ask for the shipping address.",
+    customerContext
+      ? "- You know this client's profile (shown above). Use their name naturally where appropriate. Respect their language preference."
+      : "",
   ];
 
   return lines.filter(Boolean).join("\n").trim();
 }
 
-export async function handleIncomingMessage(tenantId: string, userText: string): Promise<string> {
+export async function handleIncomingMessage(
+  tenantId: string,
+  userText: string,
+  customer?: CustomerContextLike | null,
+): Promise<string> {
   try {
     const [ctx, mediaItems, devisSettings] = await Promise.all([
       storage.getTenantContext(tenantId),
@@ -236,6 +284,8 @@ export async function handleIncomingMessage(tenantId: string, userText: string):
     const settings = await storage.getAdminSettings();
     const globalPrompt = settings?.tenantAiGlobalPrompt?.trim() ?? "";
 
+    const customerContext = customer ? buildCustomerContextBlock(customer) : undefined;
+
     const systemPrompt = buildTenantSystemPrompt({
       profile: profile!,
       products,
@@ -243,6 +293,7 @@ export async function handleIncomingMessage(tenantId: string, userText: string):
       devisSettings,
       globalPrompt,
       langRule: languageRule,
+      customerContext: customerContext || undefined,
     });
 
     const messages = [

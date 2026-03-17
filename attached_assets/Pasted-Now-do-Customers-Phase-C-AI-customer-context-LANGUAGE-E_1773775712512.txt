@@ -1,0 +1,104 @@
+Now do Customers Phase C — AI customer context.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent core flows
+- Do NOT redesign the whole CRM/customer system
+- Build this as a small safe AI-context upgrade only
+
+TARGET:
+- customer-aware AI flows
+- existing tenant AI/customer-aware context assembly
+- customer detail/customer-linked context usage where appropriate
+
+CURRENT GOAL:
+Customers already has:
+- richer customer model
+- scalable customer list
+- customer detail page
+- linked conversations
+- linked devis
+- linked orders
+- customer linking in devis
+
+Now we want the AI layer to safely use customer context when a real customer is known, so the assistant becomes more relevant and useful.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this as micro-fix style.
+Do NOT build a full CRM intelligence engine yet.
+Do NOT overbuild.
+Only inject safe, useful customer context into existing AI flows where a customer is already known.
+
+REQUIREMENTS:
+
+1) CUSTOMER-AWARE AI CONTEXT
+Audit the existing AI context assembly and identify the smallest safe place(s) where customer context can be added.
+
+At minimum, if a known customer is involved, allow the AI to use useful customer context such as:
+- name / company
+- language if available
+- city / country if available
+- internal notes if safe/relevant
+- linked business activity summary (conversation/devis/orders counts or summaries if useful)
+
+2) ONLY WHEN A CUSTOMER IS KNOWN
+Do NOT invent customer context.
+Do NOT guess.
+Only inject customer context when there is an actual linked customer in the flow.
+
+3) KEEP IT SAFE AND MINIMAL
+Do NOT dump the full CRM record blindly into every prompt.
+Use the smallest useful normalized summary.
+Be careful with relevance and prompt size.
+
+4) RESPECT EXISTING AI FLOWS
+Do NOT break:
+- tenant AI
+- WhatsApp assistant
+- devis AI
+- support-style flows
+Only enrich them carefully where customer linkage already exists.
+
+5) FUTURE-READY
+Structure this so later we can extend toward:
+- customer timeline summaries
+- lead quality signals
+- personalized follow-up prompts
+- deeper CRM-aware AI assistance
+
+6) KEEP IT ADDITIVE
+Do NOT change existing business logic.
+Do NOT rework customer CRUD.
+Do NOT rework conversations/devis/orders architecture.
+Only add a safe customer-context layer.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current AI context/data flow
+3) where a known customer can already be identified safely
+4) exact smallest safe customer-context summary plan
+5) which AI flows will be enriched now and which will remain untouched
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how AI now uses customer context
+3) what customer information is included and why
+4) which AI flows are now customer-aware
+5) confirmation that WhatsApp, conversations, devis, and orders logic remained untouched
+6) confirmation that no unrelated services were changed

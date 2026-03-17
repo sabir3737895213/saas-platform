@@ -186,7 +186,7 @@ async function processInboundMessage(tenantId: string, from: string, text: strin
     conv = await storage.createConversation({ tenantId, customerId: customer.id });
   }
   const userMessage = await storage.createMessage({ conversationId: conv.id, sender: "USER", content: text });
-  const reply = await handleIncomingMessage(tenantId, text);
+  const reply = await handleIncomingMessage(tenantId, text, customer);
   const botMessage = await storage.createMessage({ conversationId: conv.id, sender: "BOT", content: reply });
   return { customer, conversation: conv, userMessage, botMessage };
 }
@@ -2463,7 +2463,10 @@ router.post("/conversations/:id/messages", async (req: AuthRequest, res: Respons
     const msg = await storage.createMessage({ conversationId: req.params.id, sender, content });
 
     if (sender === "USER") {
-      handleIncomingMessage(tenantId, content)
+      const aiCustomer = conv.customerId
+        ? await storage.getCustomer(conv.customerId).catch(() => null)
+        : null;
+      handleIncomingMessage(tenantId, content, aiCustomer)
         .then((reply) => storage.createMessage({ conversationId: req.params.id, sender: "BOT", content: reply }))
         .catch((err: any) => console.warn("[AI Reply]", err.message));
     }
