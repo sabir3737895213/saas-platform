@@ -90,10 +90,25 @@ function BillableActionsSection() {
           Token Billing Rules
         </CardTitle>
         <CardDescription className="text-xs mt-0.5">
-          Set a fixed token cost per action. Leave blank to charge actual AI usage (recommended for AI actions). Changes apply immediately.
+          Control how many tokens tenants are charged per billable action. Changes take effect immediately.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <div className="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 px-3 py-2.5 text-xs space-y-1.5">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
+            <span className="text-foreground">
+              <strong>default: actual</strong> — tenant is billed for the exact OpenRouter tokens consumed.{" "}
+              <strong>fixed: N</strong> — tenant is billed that fixed amount regardless of real provider cost.
+            </span>
+          </div>
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
+            <span className="text-amber-700 dark:text-amber-400">
+              <strong>Cost absorption risk:</strong> if a fixed override is lower than the actual provider cost, the platform pays the difference. Only set a fixed value if you have priced this deliberately.
+            </span>
+          </div>
+        </div>
         {isLoading ? (
           <div className="space-y-2">
             {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}

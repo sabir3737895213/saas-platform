@@ -1,0 +1,76 @@
+Now do one final tiny micro-fix for the Admin Token Deduction Rules UI.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT change backend logic
+- Do NOT change DB schema
+- Do NOT change deduction behavior
+- Do NOT refactor the token system
+- Only improve admin UI clarity/safety on /admin/credits
+
+TARGET:
+- /admin/credits
+- Billable Actions / Token Billing Rules table
+
+CURRENT ISSUE:
+The current implementation is technically correct, but the admin UI does not clearly explain one important business rule:
+
+For AI/OpenRouter-based actions:
+- if no override exists, billing uses actual usage
+- if an override exists, that fixed override becomes the final billed amount
+
+This means if the override is lower than the real provider cost, the platform absorbs the difference.
+
+GOAL:
+Add a very small UI clarification so the admin clearly understands how billing mode works.
+
+REQUIREMENTS:
+
+1) CLEAR BILLING MODE EXPLANATION
+Add a small explanatory note near the billable actions table explaining:
+- "default: actual usage" means the tenant is billed using actual provider token usage
+- "fixed: N tokens" means the tenant is billed that fixed amount instead
+
+2) CLEAR OVERRIDE WARNING
+Add a small warning/note explaining:
+- if a fixed override is lower than the real provider cost, the platform pays the difference
+
+3) KEEP IT SMALL
+This should be a tiny UI-only clarity micro-fix.
+No logic changes.
+No backend changes.
+No schema changes.
+
+4) OPTIONAL ROW-LEVEL CLARITY
+If it stays very small and clean, add a simple “Billing Mode” label or helper text per row or in the table header area.
+Do NOT overbuild.
+
+5) KEEP IT ADDITIVE
+Do NOT break:
+- current token deduction logic
+- top-up logic
+- tenant balances
+- uploads
+- AI actions
+- admin credits page layout
+
+BEFORE EDITING:
+Show:
+1) exact file involved
+2) exact current UI ambiguity
+3) exact smallest safe clarity fix plan
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what billing mode explanation is now visible to the admin
+3) what warning is now visible about fixed overrides vs real provider cost
+4) confirmation that no backend logic was changed
