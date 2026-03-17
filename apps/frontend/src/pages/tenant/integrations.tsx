@@ -236,6 +236,7 @@ function fmtDate(iso: string | null): string {
 
 // ── Google Calendar Dashboard Dialog ─────────────────────────────────────────
 function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -343,9 +344,9 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
           // ── Configured — show tabs ──────────────────────────────────────
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────────── */}
@@ -355,7 +356,7 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
                 <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    <p className="text-sm font-medium text-emerald-700">{t("integrations.sectionConnected")}</p>
                     {status.account_email && (
                       <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                         <Mail className="w-3 h-3" /> {status.account_email}
@@ -378,7 +379,7 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -389,7 +390,7 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: "Connected",    value: timeAgo(status.connectedAt),  icon: CheckCircle2 },
-                    { label: "Last verified",value: timeAgo(status.lastSyncAt),   icon: ShieldCheck  },
+                    { label: t("integrations.statLastVerified"),value: timeAgo(status.lastSyncAt),   icon: ShieldCheck  },
                     { label: "Calendar",     value: status.selected_calendar_name ?? "primary", icon: Calendar },
                     { label: "Upcoming",     value: status.upcoming_events_count != null ? `${status.upcoming_events_count} events` : "—", icon: CalendarDays },
                   ].map(({ label, value, icon: Icon }) => (
@@ -433,8 +434,8 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
                       data-testid="button-gcal-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
-                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Connection</>}
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.checking")}</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />{t("integrations.verifyConnection")}</>}
                     </Button>
                     <Button
                       size="sm"
@@ -446,7 +447,7 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.disconnect")}</>}
                     </Button>
                   </>
                 ) : (
@@ -513,7 +514,7 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                     <p className="text-xs text-muted-foreground/60">Events will appear here after connecting.</p>
                   </div>
                 ) : (
@@ -555,6 +556,7 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
 
 // ── Google Sheets Dashboard Dialog ───────────────────────────────────────────
 function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [selectedSheetId, setSelectedSheetId] = useState<string>("");
@@ -677,9 +679,9 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
         ) : (
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────── */}
@@ -688,7 +690,7 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
                 <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    <p className="text-sm font-medium text-emerald-700">{t("integrations.sectionConnected")}</p>
                     {status.account_email && (
                       <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                         <Mail className="w-3 h-3" /> {status.account_email}
@@ -710,7 +712,7 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -720,7 +722,7 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: "Connected",     value: timeAgo(status.connectedAt),                           icon: CheckCircle2 },
-                    { label: "Last verified", value: timeAgo(status.lastSyncAt),                            icon: ShieldCheck  },
+                    { label: t("integrations.statLastVerified"), value: timeAgo(status.lastSyncAt),                            icon: ShieldCheck  },
                     { label: "Spreadsheet",   value: status.selected_spreadsheet_name ?? "Not selected",    icon: SiGooglesheets as any },
                     { label: "Sheet tab",     value: status.selected_sheet_name ?? "Not selected",          icon: CalendarDays },
                   ].map(({ label, value, icon: Icon }) => (
@@ -749,8 +751,8 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
                       data-testid="button-gsheets-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
-                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Connection</>}
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.checking")}</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />{t("integrations.verifyConnection")}</>}
                     </Button>
                     <Button
                       size="sm"
@@ -762,7 +764,7 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.disconnect")}</>}
                     </Button>
                   </>
                 ) : (
@@ -887,7 +889,7 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -922,6 +924,7 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
 
 // ── WordPress Dashboard Dialog ────────────────────────────────────────────────
 function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [siteUrl, setSiteUrl]       = useState("");
@@ -1029,9 +1032,9 @@ function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => v
         ) : (
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status?.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status?.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────── */}
@@ -1041,7 +1044,7 @@ function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => v
                   <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
                     <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-emerald-700">Connected</p>
+                      <p className="text-sm font-medium text-emerald-700">{t("integrations.sectionConnected")}</p>
                       {status.site_name && (
                         <p className="text-xs text-muted-foreground mt-0.5">{status.site_name}</p>
                       )}
@@ -1062,7 +1065,7 @@ function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => v
                       { label: "Username",     value: status.username ? `@${status.username}` : "—",  icon: Info       },
                       { label: "Role",         value: (status.user_roles ?? []).join(", ") || "—",     icon: ShieldCheck },
                       { label: "Connected",    value: timeAgo(status.connectedAt),      icon: CheckCircle2 },
-                      { label: "Last verified",value: timeAgo(status.lastSyncAt),       icon: Clock      },
+                      { label: t("integrations.statLastVerified"),value: timeAgo(status.lastSyncAt),       icon: Clock      },
                     ].map(({ label, value, icon: Icon }) => (
                       <div key={label} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs">
                         <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -1131,7 +1134,7 @@ function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => v
                     data-testid="button-wp-connect"
                   >
                     {connectMutation.isPending
-                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Verifying…</>
+                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.verifying")}</>
                       : <><SiWordpress className="w-3.5 h-3.5 mr-1.5" />Connect WordPress Site</>}
                   </Button>
                 </div>
@@ -1141,7 +1144,7 @@ function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => v
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -1160,7 +1163,7 @@ function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => v
                       data-testid="button-wp-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.checking")}</>
                         : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Site</>}
                     </Button>
                     <Button
@@ -1173,7 +1176,7 @@ function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => v
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.disconnect")}</>}
                     </Button>
                   </div>
                 </>
@@ -1245,7 +1248,7 @@ function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => v
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -1280,6 +1283,7 @@ function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => v
 
 // ── HubSpot Dashboard Dialog ──────────────────────────────────────────────────
 function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -1359,9 +1363,9 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
         ) : (
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status?.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status?.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────── */}
@@ -1371,7 +1375,7 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                   <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
                     <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-emerald-700">Connected</p>
+                      <p className="text-sm font-medium text-emerald-700">{t("integrations.sectionConnected")}</p>
                       {status.user_email && (
                         <p className="text-xs text-muted-foreground mt-0.5">{status.user_email}</p>
                       )}
@@ -1399,7 +1403,7 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                       { label: "Currency",     value: status.currency ?? "—",                            icon: Activity   },
                       { label: "Data hosting", value: status.data_hosting ?? "—",                        icon: ShieldCheck },
                       { label: "Connected",    value: timeAgo(status.connectedAt),                       icon: CheckCircle2 },
-                      { label: "Last verified",value: timeAgo(status.lastSyncAt),                        icon: Clock      },
+                      { label: t("integrations.statLastVerified"),value: timeAgo(status.lastSyncAt),                        icon: Clock      },
                     ].map(({ label, value, icon: Icon }) => (
                       <div key={label} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs">
                         <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -1424,7 +1428,7 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                       <div className="flex items-start gap-2.5 p-3 rounded-lg bg-muted/40 border border-border/50 text-xs text-muted-foreground">
                         <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-orange-400" />
                         <div>
-                          <p className="font-medium text-foreground mb-1">How to connect</p>
+                          <p className="font-medium text-foreground mb-1">{t("integrations.howToConnect")}</p>
                           <p>Click below to authorize WhatsDash in your HubSpot account. You'll be redirected to HubSpot and back automatically.</p>
                         </div>
                       </div>
@@ -1446,7 +1450,7 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -1465,7 +1469,7 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                       data-testid="button-hubspot-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Verifying…</>
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.verifying")}</>
                         : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Portal</>}
                     </Button>
                     <Button
@@ -1476,7 +1480,7 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                       data-testid="button-hubspot-reconnect"
                     >
                       <RefreshCw className="w-3.5 h-3.5 mr-1" />
-                      Reconnect
+                      {t("integrations.reconnect")}
                     </Button>
                     <Button
                       size="sm"
@@ -1488,7 +1492,7 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.disconnect")}</>}
                     </Button>
                   </div>
                 </>
@@ -1541,7 +1545,7 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -1576,6 +1580,7 @@ function HubSpotDashboard({ open, onClose }: { open: boolean; onClose: () => voi
 
 // ── Infomaniak Dashboard Dialog ───────────────────────────────────────────────
 function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [tokenInput, setTokenInput] = useState("");
@@ -1675,9 +1680,9 @@ function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => 
         ) : (
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status?.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status?.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────── */}
@@ -1686,7 +1691,7 @@ function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => 
                 <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    <p className="text-sm font-medium text-emerald-700">{t("integrations.sectionConnected")}</p>
                     {status.account_name && (
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {status.account_name}
@@ -1729,7 +1734,7 @@ function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => 
                     data-testid="button-infomaniak-connect"
                   >
                     {connectMutation.isPending
-                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Verifying…</>
+                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.verifying")}</>
                       : <><SiInfomaniak className="w-3.5 h-3.5 mr-1.5" />Connect Account</>}
                   </Button>
                 </div>
@@ -1739,7 +1744,7 @@ function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => 
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -1749,7 +1754,7 @@ function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => 
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: "Connected",    value: timeAgo(status.connectedAt),  icon: CheckCircle2 },
-                    { label: "Last verified",value: timeAgo(status.lastSyncAt),   icon: ShieldCheck  },
+                    { label: t("integrations.statLastVerified"),value: timeAgo(status.lastSyncAt),   icon: ShieldCheck  },
                     { label: "Account",      value: status.account_name ?? "—",   icon: Activity     },
                     { label: "Login",        value: status.login ? `@${status.login}` : "—",   icon: Info         },
                     { label: "Email",        value: status.account_email ?? "—",  icon: Mail         },
@@ -1779,7 +1784,7 @@ function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => 
                       data-testid="button-infomaniak-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.checking")}</>
                         : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Account</>}
                     </Button>
                     <Button
@@ -1792,7 +1797,7 @@ function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => 
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.disconnect")}</>}
                     </Button>
                   </div>
                 </>
@@ -1865,7 +1870,7 @@ function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => 
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -1900,6 +1905,7 @@ function InfomaniakDashboard({ open, onClose }: { open: boolean; onClose: () => 
 
 // ── Zapier Dashboard Dialog ───────────────────────────────────────────────────
 function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [outboundInput, setOutboundInput] = useState("");
@@ -2014,9 +2020,9 @@ function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void
         ) : (
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status?.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status?.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────── */}
@@ -2038,7 +2044,7 @@ function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void
                     data-testid="button-zapier-activate"
                   >
                     {connectMutation.isPending
-                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Activating…</>
+                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.activating")}</>
                       : <><SiZapier className="w-3.5 h-3.5 mr-1.5" />Activate Zapier Webhook</>}
                   </Button>
                 </div>
@@ -2083,7 +2089,7 @@ function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void
                   <div className="grid grid-cols-2 gap-2">
                     {[
                       { label: "Activated",    value: timeAgo(status.connectedAt),    icon: CheckCircle2 },
-                      { label: "Last verified",value: timeAgo(status.lastSyncAt),     icon: ShieldCheck  },
+                      { label: t("integrations.statLastVerified"),value: timeAgo(status.lastSyncAt),     icon: ShieldCheck  },
                       { label: "Last payload", value: timeAgo(status.last_payload_at),icon: Activity     },
                       { label: "Total payloads",value: String(status.zap_count),      icon: Zap          },
                     ].map(({ label, value, icon: Icon }) => (
@@ -2103,7 +2109,7 @@ function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -2122,7 +2128,7 @@ function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void
                       data-testid="button-zapier-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.checking")}</>
                         : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Endpoint</>}
                     </Button>
                     <Button
@@ -2148,7 +2154,7 @@ function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Deactivate</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.deactivate")}</>}
                     </Button>
                   </div>
                 </>
@@ -2220,7 +2226,7 @@ function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -2255,6 +2261,7 @@ function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void
 
 // ── WooCommerce Dashboard Dialog ──────────────────────────────────────────────
 function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [form, setForm] = useState({ site_url: "", consumer_key: "", consumer_secret: "" });
@@ -2360,9 +2367,9 @@ function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () =>
         ) : (
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status?.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status?.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────── */}
@@ -2371,7 +2378,7 @@ function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () =>
                 <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    <p className="text-sm font-medium text-emerald-700">{t("integrations.sectionConnected")}</p>
                     {status.site_name && (
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {status.site_name}
@@ -2436,7 +2443,7 @@ function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () =>
                       data-testid="button-woo-connect"
                     >
                       {connectMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Verifying…</>
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.verifying")}</>
                         : <><SiWoocommerce className="w-3.5 h-3.5 mr-1.5" />Connect Store</>}
                     </Button>
                   </div>
@@ -2447,7 +2454,7 @@ function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () =>
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -2457,7 +2464,7 @@ function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () =>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: "Connected",   value: timeAgo(status.connectedAt),                  icon: CheckCircle2 },
-                    { label: "Last verified", value: timeAgo(status.lastSyncAt),                 icon: ShieldCheck  },
+                    { label: t("integrations.statLastVerified"), value: timeAgo(status.lastSyncAt),                 icon: ShieldCheck  },
                     { label: "WC version",  value: status.wc_version ?? "—",                     icon: Zap          },
                     { label: "WP version",  value: status.wp_version ?? "—",                     icon: Activity     },
                     { label: "Currency",    value: `${(status.currency ?? "—").toUpperCase()}${status.currency_symbol ? ` (${status.currency_symbol})` : ""}`, icon: CalendarDays },
@@ -2487,7 +2494,7 @@ function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () =>
                       data-testid="button-woo-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.checking")}</>
                         : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Store</>}
                     </Button>
                     <Button
@@ -2500,7 +2507,7 @@ function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () =>
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.disconnect")}</>}
                     </Button>
                   </div>
                 </>
@@ -2571,7 +2578,7 @@ function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () =>
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -2606,6 +2613,7 @@ function WooCommerceDashboard({ open, onClose }: { open: boolean; onClose: () =>
 
 // ── Shopify Dashboard Dialog ──────────────────────────────────────────────────
 function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [shopInput, setShopInput] = useState("");
@@ -2703,9 +2711,9 @@ function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => voi
         ) : (
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────── */}
@@ -2714,7 +2722,7 @@ function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                 <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    <p className="text-sm font-medium text-emerald-700">{t("integrations.sectionConnected")}</p>
                     {status.shop_name && (
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {status.shop_name}
@@ -2766,7 +2774,7 @@ function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -2776,7 +2784,7 @@ function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: "Connected",    value: timeAgo(status.connectedAt),                              icon: CheckCircle2 },
-                    { label: "Last verified",value: timeAgo(status.lastSyncAt),                               icon: ShieldCheck  },
+                    { label: t("integrations.statLastVerified"),value: timeAgo(status.lastSyncAt),                               icon: ShieldCheck  },
                     { label: "Plan",         value: status.plan_name ?? "—",                                  icon: Zap          },
                     { label: "Currency",     value: (status.currency ?? "—").toUpperCase(),                   icon: Activity     },
                     { label: "Country",      value: (status.country_code ?? "—").toUpperCase(),               icon: CalendarDays },
@@ -2806,7 +2814,7 @@ function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                       data-testid="button-shopify-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.checking")}</>
                         : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Store</>}
                     </Button>
                     <Button
@@ -2819,7 +2827,7 @@ function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.disconnect")}</>}
                     </Button>
                   </div>
                 </>
@@ -2890,7 +2898,7 @@ function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => voi
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -2925,6 +2933,7 @@ function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => voi
 
 // ── Stripe Dashboard Dialog ───────────────────────────────────────────────────
 function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -3022,9 +3031,9 @@ function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void
         ) : (
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────── */}
@@ -3066,7 +3075,7 @@ function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -3076,7 +3085,7 @@ function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: "Connected",      value: timeAgo(status.connectedAt),                                    icon: CheckCircle2 },
-                    { label: "Last verified",  value: timeAgo(status.lastSyncAt),                                     icon: ShieldCheck  },
+                    { label: t("integrations.statLastVerified"),  value: timeAgo(status.lastSyncAt),                                     icon: ShieldCheck  },
                     { label: "Charges",        value: status.charges_enabled ? "Enabled" : "Disabled",                icon: Zap,         ok: status.charges_enabled },
                     { label: "Payouts",        value: status.payouts_enabled ? "Enabled" : "Disabled",                icon: Activity,    ok: status.payouts_enabled },
                     { label: "Currency",       value: (status.default_currency ?? "—").toUpperCase(),                 icon: CalendarDays },
@@ -3111,7 +3120,7 @@ function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void
                       data-testid="button-stripe-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.checking")}</>
                         : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Account</>}
                     </Button>
                     <Button
@@ -3124,7 +3133,7 @@ function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.disconnect")}</>}
                     </Button>
                   </>
                 ) : (
@@ -3201,7 +3210,7 @@ function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -3236,6 +3245,7 @@ function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void
 
 // ── Slack Dashboard Dialog ────────────────────────────────────────────────────
 function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -3342,9 +3352,9 @@ function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void 
         ) : (
           <Tabs defaultValue="status">
             <TabsList className="grid grid-cols-3 w-full">
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="settings" disabled={!status.connected}>Settings</TabsTrigger>
-              <TabsTrigger value="logs">Activity</TabsTrigger>
+              <TabsTrigger value="status">{t("integrations.tabStatus")}</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status.connected}>{t("integrations.tabSettings")}</TabsTrigger>
+              <TabsTrigger value="logs">{t("integrations.tabActivity")}</TabsTrigger>
             </TabsList>
 
             {/* ── Status tab ─────────────────────────────────────────── */}
@@ -3353,7 +3363,7 @@ function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    <p className="text-sm font-medium text-emerald-700">{t("integrations.sectionConnected")}</p>
                     {status.team_name && (
                       <p className="text-xs text-muted-foreground mt-0.5">
                         Workspace: <span className="font-medium">{status.team_name}</span>
@@ -3375,7 +3385,7 @@ function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="font-medium mb-0.5">{t("integrations.lastError")}</p>
                     <p className="text-red-500/80">{status.lastError}</p>
                   </div>
                 </div>
@@ -3385,7 +3395,7 @@ function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: "Connected",    value: timeAgo(status.connectedAt),                             icon: CheckCircle2 },
-                    { label: "Last verified",value: timeAgo(status.lastSyncAt),                              icon: ShieldCheck  },
+                    { label: t("integrations.statLastVerified"),value: timeAgo(status.lastSyncAt),                              icon: ShieldCheck  },
                     { label: "Workspace",    value: status.team_name ?? "—",                                 icon: SiSlack as any },
                     { label: "Channel",      value: status.selected_channel_name ? `#${status.selected_channel_name}` : "Not set", icon: Activity },
                   ].map(({ label, value, icon: Icon }) => (
@@ -3414,8 +3424,8 @@ function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void 
                       data-testid="button-slack-check"
                     >
                       {checkMutation.isPending
-                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
-                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Connection</>}
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />{t("integrations.checking")}</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />{t("integrations.verifyConnection")}</>}
                     </Button>
                     <Button
                       size="sm"
@@ -3427,7 +3437,7 @@ function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void 
                     >
                       {disconnectMutation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />{t("integrations.disconnect")}</>}
                     </Button>
                   </>
                 ) : (
@@ -3517,7 +3527,7 @@ function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void 
                 ) : logs.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
                     <Activity className="w-8 h-8 text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                    <p className="text-sm text-muted-foreground">{t("integrations.noActivityYet")}</p>
                   </div>
                 ) : (
                   logs.map((log) => (

@@ -364,7 +364,22 @@
     "subtitle": "Connect your favourite tools to WhatsDash",
     "sectionConnected": "Connected",
     "sectionAvailable": "Available",
-    "sectionComingSoon": "Coming soon"
+    "sectionComingSoon": "Coming soon",
+    "tabStatus": "Status",
+    "tabSettings": "Settings",
+    "tabActivity": "Activity",
+    "lastError": "Last error",
+    "noActivityYet": "No activity yet",
+    "checking": "Checking…",
+    "verifying": "Verifying…",
+    "disconnect": "Disconnect",
+    "verifyConnection": "Verify Connection",
+    "statLastVerified": "Last verified",
+    "notConfiguredPlatform": "This integration is not enabled on your plan or platform. Contact support if you need access.",
+    "howToConnect": "How to connect",
+    "activating": "Activating…",
+    "deactivate": "Deactivate",
+    "reconnect": "Reconnect"
   },
   "settings": {
     "title": "Settings",

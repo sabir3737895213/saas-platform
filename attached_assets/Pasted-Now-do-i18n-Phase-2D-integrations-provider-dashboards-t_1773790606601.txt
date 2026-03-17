@@ -1,0 +1,114 @@
+Now do i18n Phase 2D — integrations provider dashboards translation activation.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the UI
+- Do NOT change integration behavior
+- Do NOT do a huge rewrite in one pass
+- Continue in micro-fix style only
+
+TARGET:
+- integrations.tsx provider-specific dashboards/dialogs
+- translation activation only
+
+CURRENT GOAL:
+The page-level integrations UI is now translation-aware, but provider-specific dashboard dialogs still contain hardcoded strings.
+Now activate translations inside those provider dashboards.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this as a careful translation-activation pass only.
+Do NOT touch connection logic, auth, routes, API calls, or provider behavior.
+Only activate the existing i18n system inside the integration dashboards.
+
+REQUIREMENTS:
+
+1) AUDIT PROVIDER DASHBOARDS FIRST
+Before editing, audit the provider-specific dashboard/dialog components inside integrations.tsx, including relevant visible strings for providers such as:
+- Google Calendar
+- Google Sheets
+- Slack
+- Stripe
+- Shopify
+- WooCommerce
+- Zapier
+- Infomaniak
+- HubSpot
+- WordPress
+
+Show:
+- which visible strings are still hardcoded
+- which translation keys already exist
+- which small missing keys must be added minimally
+
+2) ACTIVATE HIGH-VALUE VISIBLE STRINGS
+Translate the most visible user-facing strings inside provider dashboards, especially:
+- dialog titles
+- tab labels
+- section headings
+- connect / disconnect / verify / save buttons
+- settings labels
+- helper text
+- status labels
+- empty states
+- warnings / notes
+- obvious account/store/workspace/calendar summary labels
+
+3) KEEP IT SMALL AND SAFE
+If some provider branch is too deep/risky, do a safe partial activation and state clearly what remains.
+Prefer high-value visible UI over edge-case strings.
+
+4) REUSE EXISTING KEYS FIRST
+Use existing locale keys/resources wherever possible.
+Only add the smallest safe missing keys needed.
+
+5) NO LOGIC CHANGES
+No API changes
+No auth changes
+No route changes
+No integration logic changes
+No billing changes
+No AI changes
+
+6) KEEP IT ADDITIVE
+Do NOT break:
+- provider dashboards
+- connect flows
+- verify flows
+- disconnect flows
+- logs/activity tabs
+- WhatsApp
+- conversations
+- devis
+- orders
+- other SaaS services
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which provider dashboard strings are still hardcoded
+3) which translation keys already exist
+4) exact smallest safe activation plan
+5) what will be activated now vs deferred later
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) which integration provider dashboards are now translation-aware
+3) whether any small new translation keys were added
+4) what still remains after this pass
+5) confirmation that WhatsApp, conversations, devis logic, orders logic, and integration behavior remained untouched

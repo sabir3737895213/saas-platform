@@ -364,7 +364,22 @@
     "subtitle": "اربط أدواتك المفضلة بـ WhatsDash",
     "sectionConnected": "متصل",
     "sectionAvailable": "متاح",
-    "sectionComingSoon": "قريباً"
+    "sectionComingSoon": "قريباً",
+    "tabStatus": "الحالة",
+    "tabSettings": "الإعدادات",
+    "tabActivity": "النشاط",
+    "lastError": "آخر خطأ",
+    "noActivityYet": "لا يوجد نشاط بعد",
+    "checking": "جارٍ الفحص…",
+    "verifying": "جارٍ التحقق…",
+    "disconnect": "قطع الاتصال",
+    "verifyConnection": "التحقق من الاتصال",
+    "statLastVerified": "آخر تحقق",
+    "notConfiguredPlatform": "هذا التكامل غير مفعّل على منصتك. تواصل مع الدعم للحصول على الوصول.",
+    "howToConnect": "كيفية الاتصال",
+    "activating": "جارٍ التفعيل…",
+    "deactivate": "إلغاء التفعيل",
+    "reconnect": "إعادة الاتصال"
   },
   "settings": {
     "title": "الإعدادات",
