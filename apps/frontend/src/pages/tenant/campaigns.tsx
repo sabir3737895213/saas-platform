@@ -1,6 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,17 +30,18 @@ const formSchema = z.object({
   message: z.string().min(10, "Message must be at least 10 characters"),
 });
 
-const statusConfig: Record<string, { label: string; color: "default" | "secondary" | "outline" | "destructive"; Icon: React.ElementType }> = {
-  PENDING: { label: "Pending", color: "secondary", Icon: Clock },
-  RUNNING: { label: "Running", color: "default", Icon: Loader2 },
-  COMPLETED: { label: "Completed", color: "outline", Icon: CheckCircle2 },
-  FAILED: { label: "Failed", color: "destructive", Icon: Ban },
-};
-
 export default function Campaigns() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const statusConfig: Record<string, { label: string; color: "default" | "secondary" | "outline" | "destructive"; Icon: React.ElementType }> = {
+    PENDING:   { label: t("campaigns.status.PENDING"),   color: "secondary",   Icon: Clock },
+    RUNNING:   { label: t("campaigns.status.RUNNING"),   color: "default",     Icon: Loader2 },
+    COMPLETED: { label: t("campaigns.status.COMPLETED"), color: "outline",     Icon: CheckCircle2 },
+    FAILED:    { label: "Failed",                        color: "destructive", Icon: Ban },
+  };
 
   const { data: campaigns, isLoading } = useQuery<Campaign[]>({ queryKey: ["/api/tenant/campaigns"] });
 
@@ -60,7 +62,7 @@ export default function Campaigns() {
       form.reset();
       toast({ title: "Campaign created" });
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: t("common.error"), description: e.message, variant: "destructive" }),
   });
 
   const runMutation = useMutation({
@@ -73,7 +75,7 @@ export default function Campaigns() {
       toast({ title: "Campaign started", description: "Messages are being sent…" });
       setTimeout(() => queryClient.invalidateQueries({ queryKey: ["/api/tenant/campaigns"] }), 6000);
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: t("common.error"), description: e.message, variant: "destructive" }),
   });
 
   const deleteMutation = useMutation({
@@ -92,11 +94,11 @@ export default function Campaigns() {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold">Campaigns</h1>
+          <h1 className="text-2xl font-bold">{t("campaigns.title")}</h1>
           <p className="text-muted-foreground text-sm mt-1">Broadcast messages to all customers at once</p>
         </div>
         <Button onClick={() => { form.reset(); setDialogOpen(true); }} data-testid="button-create-campaign">
-          <Plus className="w-4 h-4 mr-2" /> New Campaign
+          <Plus className="w-4 h-4 mr-2" /> {t("campaigns.create")}
         </Button>
       </div>
 
@@ -105,10 +107,10 @@ export default function Campaigns() {
       ) : !campaigns?.length ? (
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
           <Megaphone className="w-12 h-12 mb-4 opacity-30" />
-          <p className="text-lg font-medium mb-1">No campaigns yet</p>
+          <p className="text-lg font-medium mb-1">{t("campaigns.empty")}</p>
           <p className="text-sm mb-6">Create your first broadcast campaign</p>
           <Button onClick={() => { form.reset(); setDialogOpen(true); }}>
-            <Plus className="w-4 h-4 mr-2" /> New Campaign
+            <Plus className="w-4 h-4 mr-2" /> {t("campaigns.create")}
           </Button>
         </div>
       ) : (
@@ -141,7 +143,7 @@ export default function Campaigns() {
                       {c.tasks > 0 && (
                         <div className="space-y-1">
                           <div className="flex justify-between text-xs text-muted-foreground">
-                            <span>Progress</span>
+                            <span>{t("campaigns.progress")}</span>
                             <span className="tabular-nums">{c.completed}/{c.tasks} sent ({pct}%)</span>
                           </div>
                           <Progress value={pct} className="h-2" />
@@ -151,7 +153,7 @@ export default function Campaigns() {
                     <div className="flex gap-2 flex-shrink-0 mt-1">
                       {c.status === "PENDING" && (
                         <Button size="sm" onClick={() => runMutation.mutate(c.id)} disabled={runMutation.isPending} data-testid={`button-run-campaign-${c.id}`}>
-                          <Play className="w-3.5 h-3.5 mr-1.5" /> Run
+                          <Play className="w-3.5 h-3.5 mr-1.5" /> {t("campaigns.run")}
                         </Button>
                       )}
                       <Button size="sm" variant="ghost" onClick={() => setDeleteId(c.id)} data-testid={`button-delete-campaign-${c.id}`}>
@@ -169,7 +171,7 @@ export default function Campaigns() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>New Campaign</DialogTitle>
+            <DialogTitle>{t("campaigns.create")}</DialogTitle>
             <DialogDescription>
               Create a broadcast campaign. Use <code className="bg-muted px-1 rounded text-xs">{"{name}"}</code> as a placeholder for the customer name.
             </DialogDescription>
@@ -178,7 +180,7 @@ export default function Campaigns() {
             <form onSubmit={form.handleSubmit(d => createMutation.mutate(d))} className="space-y-4">
               <FormField control={form.control} name="name" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Campaign Name</FormLabel>
+                  <FormLabel>{t("campaigns.name")}</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g. Summer Promo" data-testid="input-campaign-name" {...field} />
                   </FormControl>
@@ -187,7 +189,7 @@ export default function Campaigns() {
               )} />
               <FormField control={form.control} name="message" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Message</FormLabel>
+                  <FormLabel>{t("campaigns.message")}</FormLabel>
                   <FormControl>
                     <Textarea placeholder={`Hey {name}! ...`} rows={5} data-testid="input-campaign-message" {...field} />
                   </FormControl>
@@ -198,9 +200,9 @@ export default function Campaigns() {
                 </FormItem>
               )} />
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>{t("common.cancel")}</Button>
                 <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-campaign">
-                  Create Campaign
+                  {t("campaigns.create")}
                 </Button>
               </DialogFooter>
             </form>
@@ -215,9 +217,9 @@ export default function Campaigns() {
             <AlertDialogDescription>This campaign will be permanently deleted.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => deleteId && deleteMutation.mutate(deleteId)} data-testid="button-confirm-delete">
-              Delete
+              {t("campaigns.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

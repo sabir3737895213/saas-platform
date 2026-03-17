@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,7 @@ interface QuoteListItem {
 }
 
 export default function QuotesList() {
+  const { t } = useTranslation();
   const { data: quotes, isLoading } = useQuery<QuoteListItem[]>({
     queryKey: ["/api/quotes"],
   });
@@ -24,7 +26,7 @@ export default function QuotesList() {
     <div className="p-6 max-w-4xl mx-auto space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Saved Quotes</h1>
+          <h1 className="text-2xl font-bold">{t("nav.estimates")}</h1>
           <p className="text-muted-foreground text-sm mt-1">All your saved pricing estimates</p>
         </div>
         <Button asChild data-testid="button-new-quote">
@@ -45,7 +47,7 @@ export default function QuotesList() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 gap-3">
             <FileText className="w-10 h-10 text-muted-foreground" />
-            <p className="text-muted-foreground">No quotes yet. Create one from the calculator.</p>
+            <p className="text-muted-foreground">{t("devis.noEstimates")}</p>
             <Button asChild variant="outline" data-testid="button-go-calc">
               <Link to="/estimate-calc">Open Calculator</Link>
             </Button>

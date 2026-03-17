@@ -1,0 +1,112 @@
+Now do i18n Phase 2 — tenant services translation activation.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the UI
+- Do NOT attempt a huge rewrite in one pass
+- This phase is only about activating existing translations across tenant services that are still stuck in hardcoded English
+
+TARGET:
+- tenant SaaS pages/services
+- translation activation using the existing i18n system
+- consistent locale-aware rendering across the app
+
+CURRENT GOAL:
+Phase 1 fixed the language foundation and selector correctness.
+Now we need the tenant app services/pages to actually respond to the selected locale instead of staying hardcoded in English.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this as micro-fix style.
+Do NOT overbuild.
+Do NOT add new languages in this phase.
+Only activate the existing translation system in the pages/services that should already be using it.
+
+REQUIREMENTS:
+
+1) AUDIT WHICH TENANT PAGES ARE STILL HARDCODED
+Before editing, audit the main tenant pages/services and identify which ones still render hardcoded English instead of using t() / useTranslation().
+
+Prioritize high-value tenant services such as:
+- dashboard
+- devis builder
+- devis
+- devis & factures / downloads
+- customers
+- orders
+- products
+- integrations
+- email marketing
+- conversations
+- WhatsApp-related UI
+- other tenant-facing service screens that are clearly still hardcoded
+
+2) ACTIVATE TRANSLATION, DO NOT REDESIGN
+Replace hardcoded user-facing strings with translation lookups using the existing i18n setup.
+Do NOT redesign layouts.
+Do NOT rename product concepts unless already represented in translation keys.
+
+3) REUSE EXISTING LOCALE FILES FIRST
+Use existing translation keys/resources wherever possible.
+Do NOT create a huge new translation taxonomy unless clearly necessary.
+
+If some keys are missing, add only the smallest safe missing keys needed for the activated pages.
+
+4) KEEP IT MODULE-BY-MODULE
+Do not try to translate every corner of the app blindly.
+Focus on the core tenant services/pages that matter most and are visible in the main product flow.
+
+5) KEEP IT CONSISTENT
+Ensure the selected locale affects:
+- page titles
+- section headers
+- button labels
+- empty states
+- helper text
+- badges/status labels where appropriate
+
+6) DO NOT BREAK BUSINESS LOGIC
+This is a text/i18n activation phase only.
+Do NOT change:
+- data flow
+- API logic
+- billing logic
+- AI logic
+- routing behavior
+- CRUD behavior
+
+7) FUTURE-READY
+Structure the activation cleanly so later we can do:
+- remaining admin/public page activation
+- German locale content
+- wording polish per market
+- translation QA sweep
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which tenant pages/services are currently still hardcoded
+3) which translation resources/keys already exist and can be reused
+4) exact smallest safe activation plan
+5) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) which tenant services/pages are now translation-aware
+3) whether any small new translation keys were added
+4) what still remains for a later i18n pass
+5) confirmation that WhatsApp, conversations, devis, orders, and other SaaS services kept their existing logic untouched

@@ -28,6 +28,7 @@ import {
   ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 
@@ -91,6 +92,7 @@ function FullField({ children }: { children: React.ReactNode }) {
 type CustomerPage = { data: Customer[]; total: number; pages: number };
 
 export default function Customers() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -101,8 +103,8 @@ export default function Customers() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 350);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 350);
+    return () => clearTimeout(timer);
   }, [search]);
 
   const { data: result, isLoading } = useQuery<CustomerPage>({
@@ -205,13 +207,13 @@ export default function Customers() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold">Customers</h1>
+          <h1 className="text-2xl font-bold">{t("customers.title")}</h1>
           <p className="text-muted-foreground text-sm mt-1">
             {total} contact{total !== 1 ? "s" : ""} in your CRM
           </p>
         </div>
         <Button onClick={openCreate} data-testid="button-add-customer">
-          <Plus className="w-4 h-4 mr-2" /> Add Customer
+          <Plus className="w-4 h-4 mr-2" /> {t("customers.add")}
         </Button>
       </div>
 
@@ -220,7 +222,7 @@ export default function Customers() {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           className="pl-9"
-          placeholder="Search by name, phone, email, company…"
+          placeholder={t("customers.search")}
           value={search}
           onChange={e => setSearch(e.target.value)}
           data-testid="input-search-customers"
@@ -235,11 +237,11 @@ export default function Customers() {
       ) : !customers.length ? (
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
           <Users className="w-12 h-12 mb-4 opacity-30" />
-          <p className="text-lg font-medium mb-1">{debouncedSearch ? "No results" : "No customers yet"}</p>
+          <p className="text-lg font-medium mb-1">{debouncedSearch ? t("common.noResults") : t("customers.empty")}</p>
           <p className="text-sm mb-6">{debouncedSearch ? "Try a different search" : "Add your first customer"}</p>
           {!debouncedSearch && (
             <Button onClick={openCreate} data-testid="button-add-customer-empty">
-              <Plus className="w-4 h-4 mr-2" /> Add Customer
+              <Plus className="w-4 h-4 mr-2" /> {t("customers.add")}
             </Button>
           )}
         </div>
@@ -654,10 +656,10 @@ export default function Customers() {
 
               <DialogFooter className="px-6 py-5 border-t border-border">
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
                 <Button type="submit" disabled={isPending} data-testid="button-submit-customer">
-                  {isPending ? "Saving…" : editCustomer ? "Update Profile" : "Create Profile"}
+                  {isPending ? t("common.loading") : editCustomer ? "Update Profile" : "Create Profile"}
                 </Button>
               </DialogFooter>
             </form>
@@ -675,12 +677,12 @@ export default function Customers() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => deleteId && deleteMutation.mutate(deleteId)}
               data-testid="button-confirm-delete"
             >
-              Delete
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
