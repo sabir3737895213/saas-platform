@@ -4,9 +4,10 @@ import { useEffect, useCallback } from "react";
 const RTL_LANGS = ["ar"];
 
 export const SUPPORTED_LOCALES = [
+  { locale: "en-GB", lang: "en", label: "English (UK / Int'l)", flag: "🇬🇧" },
   { locale: "fr-FR", lang: "fr", label: "Français (France)", flag: "🇫🇷" },
   { locale: "fr-CH", lang: "fr", label: "Français (Suisse)", flag: "🇨🇭" },
-  { locale: "de-CH", lang: "en", label: "Deutsch (Schweiz)", flag: "🇨🇭" },
+  { locale: "de-CH", lang: "de", label: "Deutsch (Schweiz)", flag: "🇨🇭" },
   { locale: "es-ES", lang: "es", label: "Español (España)", flag: "🇪🇸" },
   { locale: "ar-MA", lang: "ar", label: "العربية (المغرب)", flag: "🇲🇦" },
 ] as const;

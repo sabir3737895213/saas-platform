@@ -1,0 +1,100 @@
+Now do a critical i18n micro-fix wave — Phase 1: source of truth + locale selector completeness.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole UI
+- Do NOT attempt a huge translation rewrite in one pass
+- This phase is only about fixing the language system foundation and the locale selector correctness
+
+TARGET:
+- public app / landing language selector
+- tenant SaaS language selector / locale state
+- i18n source of truth
+- language persistence and activation foundation
+
+CURRENT CRITICAL ISSUES:
+1) The language selector does not show all required languages/markets.
+2) Changing the selected language only affects part of the app (for example the dashboard), while many other services remain stuck in English.
+
+PRODUCT CONTEXT:
+The SaaS targets Europe + Switzerland + Morocco.
+The language system must be reliable and complete before further expansion.
+
+GOAL OF THIS PHASE:
+Fix the i18n foundation first:
+- make the locale selector complete and correct
+- identify and fix the real source of truth for current language
+- ensure the selected locale is consistently applied at the app level
+- prepare the app for the next translation activation pass
+
+REQUIREMENTS:
+
+1) AUDIT THE CURRENT I18N FLOW
+Before editing, audit:
+- where locale is currently stored
+- how locale is read on public pages
+- how locale is read inside the tenant app
+- why some pages react to locale changes and others stay in English
+
+2) FIX SOURCE OF TRUTH
+There must be one clear source of truth for current locale in the app/session.
+If needed, unify:
+- local state
+- storage
+- provider/context
+- router/app shell usage
+
+But keep it as a small safe fix.
+
+3) COMPLETE THE LOCALE SELECTOR
+Make sure the selector contains the full required set of supported locales/markets already intended for the product.
+
+At minimum, audit and fix what is currently missing.
+Do not invent unsupported locales if translation resources do not exist yet.
+But make the selector accurate and complete relative to what the app is supposed to support.
+
+4) PERSISTENCE
+When a user selects a locale:
+- it should persist properly
+- it should remain active after navigation/reload as appropriate
+- both public pages and tenant pages should read the same current locale source where intended
+
+5) NO FULL TRANSLATION REWRITE YET
+Do NOT try to translate every page in this phase.
+This phase is only to fix the i18n foundation and locale selection correctness.
+
+6) PREPARE FOR NEXT PHASE
+Leave the app ready for a second micro-fix phase where we activate translations module-by-module across services.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current locale/source-of-truth flow
+3) why the selector is incomplete
+4) why only some pages react to locale changes
+5) exact smallest safe fix plan
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what now acts as the source of truth for locale
+3) which locale options are now available in the selector
+4) how locale selection now persists
+5) whether tenant app and public app now read locale more consistently
+6) what still remains for the next translation-activation phase
+7) confirmation that WhatsApp, conversations, devis, orders, and other SaaS services remained untouched

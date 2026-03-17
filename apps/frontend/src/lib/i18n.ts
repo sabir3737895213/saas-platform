@@ -16,6 +16,7 @@ i18n
       ar: { translation: ar },
       fr: { translation: fr },
       es: { translation: es },
+      de: { translation: en }, // stub: English content until de.json is created
     },
     fallbackLng: "en",
     interpolation: { escapeValue: false },
