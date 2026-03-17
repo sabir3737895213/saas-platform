@@ -61,6 +61,20 @@ import {
   encryptInstallIntoConfig as encryptStripeInstall,
   type StripeConnectConfig,
 } from "../lib/stripe-connect.js";
+import {
+  isShopifyConfigured,
+  normalizeShopDomain,
+  isValidShopDomain,
+  buildOAuthUrl as buildShopifyOAuthUrl,
+  validateOAuthState as validateShopifyState,
+  validateShopifyHmac,
+  extractTenantIdFromState as extractShopifyTenantId,
+  exchangeCode as exchangeShopifyCode,
+  getAccessToken as getShopifyAccessToken,
+  fetchShopInfo,
+  encryptAccessToken as encryptShopifyToken,
+  type ShopifyConfig,
+} from "../lib/shopify.js";
 
 const TOKEN_PACKS = {
   starter: { label: "Starter",    tokens: 10_000,  price: 10  },
@@ -325,7 +339,7 @@ const KNOWN_INTEGRATIONS = [
   { name: "Google Sheets",   label: "Google Sheets",   available: true  },
   { name: "Slack",           label: "Slack",           available: true  },
   { name: "Stripe",          label: "Stripe",          available: true  },
-  { name: "Shopify",         label: "Shopify",         available: false },
+  { name: "Shopify",         label: "Shopify",         available: true  },
   { name: "HubSpot",         label: "HubSpot",         available: false },
   { name: "Zapier",          label: "Zapier",          available: false },
 ] as const;
@@ -1111,6 +1125,202 @@ router.post("/integrations/stripe/disconnect", async (req: AuthRequest, res: Res
       eventType: "disconnect",
       status: "ok",
       message: "Stripe disconnected",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Shopify Routes ────────────────────────────────────────────────────────────
+const SHOPIFY_NAME = "Shopify";
+
+function shopifyRedirectUri(req: any): string {
+  const proto = (req.headers["x-forwarded-proto"] as string) ?? req.protocol ?? "https";
+  const host  = (req.headers["x-forwarded-host"] as string) ?? req.get("host") ?? "localhost";
+  return `${proto}://${host}/api/tenant/integrations/shopify/oauth/callback`;
+}
+
+router.get("/integrations/shopify/oauth/start", async (req: AuthRequest, res: Response) => {
+  try {
+    if (!isShopifyConfigured()) return res.redirect("/integrations?shopify=misconfigured");
+    const raw = (req.query.shop as string) ?? "";
+    const shop = normalizeShopDomain(raw);
+    if (!isValidShopDomain(shop)) {
+      return res.redirect(`/integrations?shopify=error&msg=${encodeURIComponent("Invalid shop domain. Use: yourstore.myshopify.com")}`);
+    }
+    const url = buildShopifyOAuthUrl(shop, req.tenant!.id, shopifyRedirectUri(req));
+    res.redirect(url);
+  } catch (e: any) {
+    res.redirect(`/integrations?shopify=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/shopify/oauth/callback", async (req: any, res: Response) => {
+  const query = req.query as Record<string, string>;
+  const { code, state, shop, error } = query;
+  const tenantId = state ? extractShopifyTenantId(state) : null;
+  try {
+    if (error) throw new Error(`Shopify denied access: ${error}`);
+    if (!code || !state || !shop || !tenantId) throw new Error("Missing OAuth parameters");
+    if (!validateShopifyState(state, tenantId)) throw new Error("Invalid or expired OAuth state");
+    if (isShopifyConfigured() && !validateShopifyHmac(query)) {
+      throw new Error("Invalid Shopify HMAC — possible CSRF attempt");
+    }
+
+    const normalizedShop = normalizeShopDomain(shop);
+    const accessToken = await exchangeShopifyCode(normalizedShop, code);
+    const shopInfo    = await fetchShopInfo(normalizedShop, accessToken);
+
+    const existing = await storage.getTenantIntegration(tenantId, SHOPIFY_NAME);
+    const existingCfg = (existing?.config ?? {}) as ShopifyConfig;
+    const newConfig: ShopifyConfig = {
+      ...encryptShopifyToken(existingCfg, normalizedShop, accessToken),
+      shop_name:    shopInfo.name,
+      shop_email:   shopInfo.email ?? undefined,
+      plan_name:    shopInfo.planName ?? undefined,
+      currency:     shopInfo.currency,
+      country_code: shopInfo.countryCode ?? undefined,
+      timezone:     shopInfo.timezone ?? undefined,
+      sync_mode:    existingCfg.sync_mode ?? "read",
+    };
+
+    await storage.setTenantIntegrationStatus(tenantId, SHOPIFY_NAME, true);
+    await storage.updateTenantIntegration(tenantId, SHOPIFY_NAME, {
+      config: newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId,
+      integrationName: SHOPIFY_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: `Connected Shopify store: ${shopInfo.name} (${normalizedShop})`,
+    });
+    res.redirect("/integrations?shopify=connected");
+  } catch (e: any) {
+    if (tenantId) {
+      await storage.addIntegrationLog({
+        tenantId,
+        integrationName: SHOPIFY_NAME,
+        eventType: "connect",
+        status: "error",
+        message: e.message,
+      }).catch(() => {});
+    }
+    res.redirect(`/integrations?shopify=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/shopify/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, SHOPIFY_NAME);
+    const cfg = (row?.config ?? {}) as ShopifyConfig;
+    res.json({
+      connected:    row?.connected ?? false,
+      configured:   isShopifyConfigured(),
+      shop_domain:  cfg.shop_domain ?? null,
+      shop_name:    cfg.shop_name ?? null,
+      shop_email:   cfg.shop_email ?? null,
+      plan_name:    cfg.plan_name ?? null,
+      currency:     cfg.currency ?? null,
+      country_code: cfg.country_code ?? null,
+      timezone:     cfg.timezone ?? null,
+      sync_mode:    cfg.sync_mode ?? "read",
+      connectedAt:  row?.connectedAt ?? null,
+      lastSyncAt:   row?.lastSyncAt ?? null,
+      lastError:    row?.lastError ?? null,
+      errorCount:   row?.errorCount ?? 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/integrations/shopify/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, SHOPIFY_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const schema = z.object({
+      sync_mode: z.enum(["read", "orders", "full"]),
+    });
+    const body = schema.parse(req.body);
+    const cfg = (row.config ?? {}) as ShopifyConfig;
+    await storage.updateTenantIntegration(req.tenant!.id, SHOPIFY_NAME, {
+      config: { ...cfg, sync_mode: body.sync_mode } as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: SHOPIFY_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Sync mode set to: ${body.sync_mode}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/shopify/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, SHOPIFY_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as ShopifyConfig;
+    const token = getShopifyAccessToken(cfg);
+    const shopInfo = await fetchShopInfo(cfg.shop_domain!, token);
+    const duration = Date.now() - t0;
+
+    const updatedCfg: ShopifyConfig = {
+      ...cfg,
+      shop_name:   shopInfo.name ?? cfg.shop_name,
+      shop_email:  shopInfo.email ?? cfg.shop_email,
+      plan_name:   shopInfo.planName ?? cfg.plan_name,
+      currency:    shopInfo.currency ?? cfg.currency,
+    };
+    await storage.updateTenantIntegration(req.tenant!.id, SHOPIFY_NAME, {
+      config:     updatedCfg as Record<string, unknown>,
+      lastSyncAt: new Date(),
+      lastError:  null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: SHOPIFY_NAME,
+      eventType: "check",
+      status: "ok",
+      message: `OK — store "${shopInfo.name}" (${cfg.shop_domain}) on ${shopInfo.planName ?? "unknown"} plan`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, shopInfo, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, SHOPIFY_NAME).catch(() => null);
+    await storage.updateTenantIntegration(req.tenant!.id, SHOPIFY_NAME, {
+      lastError:  e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: SHOPIFY_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/integrations/shopify/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, SHOPIFY_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, SHOPIFY_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: SHOPIFY_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "Shopify disconnected",
     });
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }

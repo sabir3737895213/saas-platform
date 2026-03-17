@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
@@ -77,6 +78,23 @@ interface SlackStatus {
 }
 
 interface SlackChannel { id: string; name: string; isPrivate: boolean; memberCount: number }
+
+interface ShopifyStatus {
+  connected: boolean;
+  configured: boolean;
+  shop_domain: string | null;
+  shop_name: string | null;
+  shop_email: string | null;
+  plan_name: string | null;
+  currency: string | null;
+  country_code: string | null;
+  timezone: string | null;
+  sync_mode: "read" | "orders" | "full";
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  errorCount: number;
+}
 
 interface StripeStatus {
   connected: boolean;
@@ -814,6 +832,325 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
+// ── Shopify Dashboard Dialog ──────────────────────────────────────────────────
+function ShopifyDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [shopInput, setShopInput] = useState("");
+
+  const { data: status, isLoading: statusLoading } = useQuery<ShopifyStatus>({
+    queryKey: ["/api/tenant/integrations/shopify/status"],
+    queryFn: async () => {
+      const r = await fetch("/api/tenant/integrations/shopify/status", { credentials: "include" });
+      return r.json();
+    },
+    enabled: open,
+    refetchInterval: open ? 15000 : false,
+  });
+
+  const { data: logs = [], isLoading: logsLoading } = useQuery<IntegrationLog[]>({
+    queryKey: ["/api/tenant/integrations", "Shopify", "logs"],
+    queryFn: async () => {
+      const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("Shopify")}/logs`, { credentials: "include" });
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
+    },
+    enabled: open,
+  });
+
+  const checkMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/shopify/check");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Shopify verified", description: "Store is reachable and active." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/shopify/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Shopify", "logs"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+    },
+    onError: (e: any) => toast({ title: "Check failed", description: e.message, variant: "destructive" }),
+  });
+
+  const settingsMutation = useMutation({
+    mutationFn: async (body: { sync_mode: string }) => {
+      const r = await apiRequest("PATCH", "/api/tenant/integrations/shopify/settings", body);
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Settings saved" });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/shopify/status"] });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/shopify/disconnect");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Disconnected", description: "Shopify store has been disconnected." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/shopify/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Shopify", "logs"] });
+      setShopInput("");
+      onClose();
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const connectHref = shopInput.trim()
+    ? `/api/tenant/integrations/shopify/oauth/start?shop=${encodeURIComponent(shopInput.trim())}`
+    : "#";
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SiShopify className="w-5 h-5 text-green-500" />
+            Shopify
+          </DialogTitle>
+        </DialogHeader>
+
+        {statusLoading ? (
+          <div className="space-y-3">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+        ) : !status?.configured ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center">
+              <SiShopify className="w-6 h-6 text-muted-foreground/50" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-sm">Shopify integration is not configured</p>
+              <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
+                This integration is not enabled on this platform. Contact support to get access.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <Tabs defaultValue="status">
+            <TabsList className="grid grid-cols-3 w-full">
+              <TabsTrigger value="status">Status</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status.connected}>Settings</TabsTrigger>
+              <TabsTrigger value="logs">Activity</TabsTrigger>
+            </TabsList>
+
+            {/* ── Status tab ─────────────────────────────────────────── */}
+            <TabsContent value="status" className="space-y-4 pt-2">
+              {status.connected ? (
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    {status.shop_name && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {status.shop_name}
+                        {status.shop_domain && <span className="ml-1.5 font-mono text-[10px] opacity-60">{status.shop_domain}</span>}
+                      </p>
+                    )}
+                  </div>
+                  {status.plan_name && (
+                    <Badge variant="outline" className="text-[10px] capitalize">{status.plan_name}</Badge>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/40 border border-border/50">
+                    <Unplug className="w-5 h-5 text-muted-foreground shrink-0" />
+                    <p className="text-sm text-muted-foreground">Enter your Shopify store domain to connect.</p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium text-muted-foreground">Your Shopify store domain</p>
+                    <div className="flex gap-2">
+                      <Input
+                        value={shopInput}
+                        onChange={(e) => setShopInput(e.target.value)}
+                        placeholder="mystore.myshopify.com"
+                        className="text-sm h-9"
+                        data-testid="input-shopify-domain"
+                      />
+                      <Button
+                        size="sm"
+                        className="shrink-0 text-xs"
+                        disabled={!shopInput.trim()}
+                        asChild
+                        data-testid="button-shopify-connect"
+                      >
+                        <a href={connectHref}>
+                          <SiShopify className="w-3.5 h-3.5 mr-1.5" />
+                          Connect
+                        </a>
+                      </Button>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">
+                      Example: <span className="font-mono">mystore.myshopify.com</span>
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {status.lastError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="text-red-500/80">{status.lastError}</p>
+                  </div>
+                </div>
+              )}
+
+              {status.connected && (
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: "Connected",    value: timeAgo(status.connectedAt),                              icon: CheckCircle2 },
+                    { label: "Last verified",value: timeAgo(status.lastSyncAt),                               icon: ShieldCheck  },
+                    { label: "Plan",         value: status.plan_name ?? "—",                                  icon: Zap          },
+                    { label: "Currency",     value: (status.currency ?? "—").toUpperCase(),                   icon: Activity     },
+                    { label: "Country",      value: (status.country_code ?? "—").toUpperCase(),               icon: CalendarDays },
+                    { label: "Timezone",     value: status.timezone ?? "—",                                   icon: Info         },
+                  ].map(({ label, value, icon: Icon }) => (
+                    <div key={label} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                      <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      <div>
+                        <p className="text-muted-foreground">{label}</p>
+                        <p className="font-medium truncate max-w-[120px]">{value}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {status.connected && (
+                <>
+                  <Separator />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 text-xs"
+                      onClick={() => checkMutation.mutate()}
+                      disabled={checkMutation.isPending}
+                      data-testid="button-shopify-check"
+                    >
+                      {checkMutation.isPending
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Store</>}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-red-500 hover:bg-red-500/10 hover:text-red-600"
+                      onClick={() => disconnectMutation.mutate()}
+                      disabled={disconnectMutation.isPending}
+                      data-testid="button-shopify-disconnect"
+                    >
+                      {disconnectMutation.isPending
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </TabsContent>
+
+            {/* ── Settings tab ───────────────────────────────────────── */}
+            <TabsContent value="settings" className="space-y-4 pt-2">
+              <div>
+                <p className="text-sm font-medium mb-1">Sync Mode</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Controls which Shopify data WhatsDash is allowed to access from your store.
+                </p>
+                <Select
+                  value={status?.sync_mode ?? "read"}
+                  onValueChange={(v) => settingsMutation.mutate({ sync_mode: v })}
+                >
+                  <SelectTrigger data-testid="select-shopify-sync-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="read">Read only — store info and products</SelectItem>
+                    <SelectItem value="orders">Orders — products and order data</SelectItem>
+                    <SelectItem value="full">Full — products, orders, customers</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {status?.shop_domain && (
+                <div className="space-y-2 p-3 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                  <p className="font-medium text-foreground">Connected store</p>
+                  {status.shop_name && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Store name</span>
+                      <span className="font-medium">{status.shop_name}</span>
+                    </div>
+                  )}
+                  {status.shop_email && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Owner email</span>
+                      <span className="font-medium">{status.shop_email}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Domain</span>
+                    <span className="font-mono text-[10px]">{status.shop_domain}</span>
+                  </div>
+                  {status.plan_name && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Shopify plan</span>
+                      <span className="font-medium capitalize">{status.plan_name}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs text-muted-foreground">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                Connected via Shopify OAuth — your access token is encrypted and never shown in plaintext.
+              </div>
+            </TabsContent>
+
+            {/* ── Activity tab ────────────────────────────────────────── */}
+            <TabsContent value="logs" className="pt-2">
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                {logsLoading ? (
+                  <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+                ) : logs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
+                    <Activity className="w-8 h-8 text-muted-foreground/30" />
+                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                  </div>
+                ) : (
+                  logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs ${
+                        log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
+                      }`}
+                      data-testid={`shopify-log-${log.id}`}
+                    >
+                      <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                          <span className="font-medium capitalize">{log.eventType.replace(/_/g, " ")}</span>
+                          <Badge variant="outline" className="text-[9px] h-4 px-1">{log.status}</Badge>
+                          {log.durationMs != null && <span className="text-muted-foreground">{log.durationMs}ms</span>}
+                        </div>
+                        {log.message && <p className="text-muted-foreground truncate">{log.message}</p>}
+                      </div>
+                      <span className="text-muted-foreground/60 shrink-0">{timeAgo(log.createdAt)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Stripe Dashboard Dialog ───────────────────────────────────────────────────
 function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { toast } = useToast();
@@ -1517,7 +1854,7 @@ function IntegrationCard({
   if (!meta) return null;
   const { Icon, color, desc, category } = meta;
   const hasError = status.errorCount > 0 && !!status.lastError;
-  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack", "Stripe"].includes(status.name);
+  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack", "Stripe", "Shopify"].includes(status.name);
 
   return (
     <Card
@@ -1665,6 +2002,7 @@ export default function Integrations() {
   const [gsheetsOpen, setGsheetsOpen] = useState(false);
   const [slackOpen, setSlackOpen]     = useState(false);
   const [stripeOpen, setStripeOpen]   = useState(false);
+  const [shopifyOpen, setShopifyOpen] = useState(false);
   const [location, setLocation]       = useLocation();
   const { toast } = useToast();
 
@@ -1713,11 +2051,22 @@ export default function Integrations() {
       setStripeOpen(true);
     }
 
-    if (gcal || gsheets || slack || stripe) {
+    const shopify = url.searchParams.get("shopify");
+    if (shopify === "connected") {
+      toast({ title: "Shopify connected!", description: "Your Shopify store is now linked to WhatsDash." });
+      setShopifyOpen(true);
+    } else if (shopify === "error") {
+      toast({ title: "Shopify error", description: msg ?? "Connection failed.", variant: "destructive" });
+    } else if (shopify === "misconfigured") {
+      setShopifyOpen(true);
+    }
+
+    if (gcal || gsheets || slack || stripe || shopify) {
       url.searchParams.delete("gcal");
       url.searchParams.delete("gsheets");
       url.searchParams.delete("slack");
       url.searchParams.delete("stripe");
+      url.searchParams.delete("shopify");
       url.searchParams.delete("msg");
       window.history.replaceState({}, "", url.toString());
     }
@@ -1795,6 +2144,7 @@ export default function Integrations() {
                   : s.name === "Google Sheets"  ? () => setGsheetsOpen(true)
                   : s.name === "Slack"          ? () => setSlackOpen(true)
                   : s.name === "Stripe"         ? () => setStripeOpen(true)
+                  : s.name === "Shopify"        ? () => setShopifyOpen(true)
                   : undefined
                 }
               />
@@ -1821,6 +2171,7 @@ export default function Integrations() {
                   : s.name === "Google Sheets"  ? () => setGsheetsOpen(true)
                   : s.name === "Slack"          ? () => setSlackOpen(true)
                   : s.name === "Stripe"         ? () => setStripeOpen(true)
+                  : s.name === "Shopify"        ? () => setShopifyOpen(true)
                   : undefined
                 }
               />
@@ -1880,7 +2231,8 @@ export default function Integrations() {
       <GoogleSheetsDashboard open={gsheetsOpen} onClose={() => setGsheetsOpen(false)} />
 
       {/* Stripe Dashboard */}
-      <StripeDashboard open={stripeOpen} onClose={() => setStripeOpen(false)} />
+      <StripeDashboard  open={stripeOpen}  onClose={() => setStripeOpen(false)}  />
+      <ShopifyDashboard open={shopifyOpen} onClose={() => setShopifyOpen(false)} />
 
       {/* Slack Dashboard */}
       <SlackDashboard open={slackOpen} onClose={() => setSlackOpen(false)} />
