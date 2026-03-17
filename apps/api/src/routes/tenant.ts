@@ -62,6 +62,15 @@ import {
   type StripeConnectConfig,
 } from "../lib/stripe-connect.js";
 import {
+  isWordPressConfigured,
+  encryptAppPassword as encryptWpAppPassword,
+  getAppPassword    as getWpAppPassword,
+  normaliseSiteUrl  as normaliseWpUrl,
+  fetchSiteInfo     as fetchWpSiteInfo,
+  fetchCurrentUser  as fetchWpCurrentUser,
+  type WordPressConfig,
+} from "../lib/wordpress.js";
+import {
   isHubSpotConfigured,
   buildAuthUrl   as buildHubSpotAuthUrl,
   extractTenantIdFromState as extractHubSpotTenantId,
@@ -379,6 +388,7 @@ const KNOWN_INTEGRATIONS = [
   { name: "Shopify",         label: "Shopify",         available: true  },
   { name: "WooCommerce",     label: "WooCommerce",     available: true  },
   { name: "HubSpot",         label: "HubSpot",         available: true  },
+  { name: "WordPress",       label: "WordPress",       available: true  },
   { name: "Zapier",          label: "Zapier",          available: true  },
   { name: "Infomaniak",      label: "Infomaniak",      available: true  },
 ] as const;
@@ -1877,6 +1887,193 @@ router.post("/integrations/infomaniak/disconnect", async (req: AuthRequest, res:
       eventType: "disconnect",
       status: "ok",
       message: "Infomaniak disconnected",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── WordPress Routes ──────────────────────────────────────────────────────────
+const WP_NAME = "WordPress";
+
+router.post("/integrations/wordpress/connect", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const schema = z.object({
+      site_url:     z.string().url("Must be a valid URL"),
+      username:     z.string().min(1),
+      app_password: z.string().min(4),
+    });
+    const body = schema.parse(req.body);
+
+    const siteUrl = normaliseWpUrl(body.site_url);
+
+    // Verify: fetch site info (no auth) + authenticated user in parallel
+    const [siteInfo, userInfo] = await Promise.all([
+      fetchWpSiteInfo(siteUrl),
+      fetchWpCurrentUser(siteUrl, body.username, body.app_password),
+    ]);
+    const duration = Date.now() - t0;
+
+    const existing = await storage.getTenantIntegration(req.tenant!.id, WP_NAME);
+    const existingCfg = (existing?.config ?? {}) as WordPressConfig;
+    const newConfig: WordPressConfig = {
+      ...encryptWpAppPassword(existingCfg, body.app_password),
+      site_url:          siteUrl,
+      username:          body.username,
+      site_name:         siteInfo.name,
+      site_description:  siteInfo.description,
+      wp_version:        siteInfo.wpVersion,
+      user_id:           userInfo.id,
+      user_display_name: userInfo.displayName,
+      user_email:        userInfo.email,
+      user_roles:        userInfo.roles,
+      content_mode:      existingCfg.content_mode ?? "read_only",
+    };
+
+    await storage.setTenantIntegrationStatus(req.tenant!.id, WP_NAME, true);
+    await storage.updateTenantIntegration(req.tenant!.id, WP_NAME, {
+      config:    newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WP_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: `Connected WordPress site "${siteInfo.name}" for user "${userInfo.displayName}"`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, siteInfo, userInfo });
+  } catch (e: any) {
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WP_NAME,
+      eventType: "connect",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.get("/integrations/wordpress/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, WP_NAME);
+    const cfg = (row?.config ?? {}) as WordPressConfig;
+    res.json({
+      connected:         row?.connected ?? false,
+      configured:        isWordPressConfigured(),
+      site_url:          cfg.site_url ?? null,
+      username:          cfg.username ?? null,
+      site_name:         cfg.site_name ?? null,
+      site_description:  cfg.site_description ?? null,
+      wp_version:        cfg.wp_version ?? null,
+      user_id:           cfg.user_id ?? null,
+      user_display_name: cfg.user_display_name ?? null,
+      user_email:        cfg.user_email ?? null,
+      user_roles:        cfg.user_roles ?? [],
+      content_mode:      cfg.content_mode ?? "read_only",
+      connectedAt:       row?.connectedAt ?? null,
+      lastSyncAt:        row?.lastSyncAt ?? null,
+      lastError:         row?.lastError ?? null,
+      errorCount:        row?.errorCount ?? 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/integrations/wordpress/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, WP_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const schema = z.object({ content_mode: z.enum(["read_only", "post_sync"]) });
+    const body = schema.parse(req.body);
+    const cfg = (row.config ?? {}) as WordPressConfig;
+    await storage.updateTenantIntegration(req.tenant!.id, WP_NAME, {
+      config: { ...cfg, content_mode: body.content_mode } as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WP_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Content mode set to: ${body.content_mode}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/wordpress/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, WP_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as WordPressConfig;
+    if (!cfg.site_url || !cfg.username) return res.status(400).json({ error: "Incomplete config — please reconnect." });
+
+    const appPassword = getWpAppPassword(cfg);
+    const [siteInfo, userInfo] = await Promise.all([
+      fetchWpSiteInfo(cfg.site_url),
+      fetchWpCurrentUser(cfg.site_url, cfg.username, appPassword),
+    ]);
+    const duration = Date.now() - t0;
+
+    await storage.updateTenantIntegration(req.tenant!.id, WP_NAME, {
+      config: {
+        ...cfg,
+        site_name:         siteInfo.name,
+        site_description:  siteInfo.description,
+        wp_version:        siteInfo.wpVersion,
+        user_display_name: userInfo.displayName,
+        user_email:        userInfo.email,
+        user_roles:        userInfo.roles,
+      } as Record<string, unknown>,
+      lastSyncAt: new Date(),
+      lastError:  null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WP_NAME,
+      eventType: "check",
+      status: "ok",
+      message: `OK — site "${siteInfo.name}" accessible as "${userInfo.displayName}"`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, siteInfo, userInfo, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, WP_NAME).catch(() => null);
+    await storage.updateTenantIntegration(req.tenant!.id, WP_NAME, {
+      lastError:  e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WP_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/integrations/wordpress/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, WP_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, WP_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: WP_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "WordPress site disconnected",
     });
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }

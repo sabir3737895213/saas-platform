@@ -15,7 +15,7 @@ import {
   Activity, ChevronRight, Zap, Calendar, Mail, ExternalLink,
   Settings2, Unplug, ShieldCheck, CalendarDays, Loader2, Copy, RotateCcw,
 } from "lucide-react";
-import { SiShopify, SiStripe, SiSlack, SiHubspot, SiGooglesheets, SiZapier, SiGooglecalendar, SiWoocommerce, SiInfomaniak } from "react-icons/si";
+import { SiShopify, SiStripe, SiSlack, SiHubspot, SiGooglesheets, SiZapier, SiGooglecalendar, SiWoocommerce, SiInfomaniak, SiWordpress } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import {
@@ -78,6 +78,25 @@ interface SlackStatus {
 }
 
 interface SlackChannel { id: string; name: string; isPrivate: boolean; memberCount: number }
+
+interface WordPressStatus {
+  connected:         boolean;
+  configured:        boolean;
+  site_url:          string | null;
+  username:          string | null;
+  site_name:         string | null;
+  site_description:  string | null;
+  wp_version:        string | null;
+  user_id:           number | null;
+  user_display_name: string | null;
+  user_email:        string | null;
+  user_roles:        string[];
+  content_mode:      "read_only" | "post_sync";
+  connectedAt:       string | null;
+  lastSyncAt:        string | null;
+  lastError:         string | null;
+  errorCount:        number;
+}
 
 interface HubSpotStatus {
   connected:      boolean;
@@ -195,6 +214,7 @@ const PROVIDER_META: Record<string, {
   "Google Sheets":   { Icon: SiGooglesheets,    color: "text-green-400",   desc: "Auto-export leads, customers, and analytics to Google Sheets.",           category: "Productivity" },
   "Zapier":          { Icon: SiZapier,          color: "text-orange-500",  desc: "Connect 5,000+ apps and automate cross-platform workflows.",              category: "Automation"   },
   "Infomaniak":      { Icon: SiInfomaniak,      color: "text-green-500",   desc: "Connect your Infomaniak account for email, calendar, and cloud services.", category: "Cloud"        },
+  "WordPress":       { Icon: SiWordpress,       color: "text-blue-500",    desc: "Connect your WordPress site for content, pages, and blog management.",        category: "CMS"          },
 };
 
 function timeAgo(iso: string | null): string {
@@ -876,6 +896,364 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
                         log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
                       }`}
                       data-testid={`gsheets-log-${log.id}`}
+                    >
+                      <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                          <span className="font-medium capitalize">{log.eventType.replace(/_/g, " ")}</span>
+                          <Badge variant="outline" className="text-[9px] h-4 px-1">{log.status}</Badge>
+                          {log.durationMs != null && <span className="text-muted-foreground">{log.durationMs}ms</span>}
+                        </div>
+                        {log.message && <p className="text-muted-foreground truncate">{log.message}</p>}
+                      </div>
+                      <span className="text-muted-foreground/60 shrink-0">{timeAgo(log.createdAt)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── WordPress Dashboard Dialog ────────────────────────────────────────────────
+function WordPressDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [siteUrl, setSiteUrl]       = useState("");
+  const [username, setUsername]     = useState("");
+  const [appPassword, setAppPwd]    = useState("");
+
+  const { data: status, isLoading: statusLoading } = useQuery<WordPressStatus>({
+    queryKey: ["/api/tenant/integrations/wordpress/status"],
+    queryFn: async () => {
+      const r = await fetch("/api/tenant/integrations/wordpress/status", { credentials: "include" });
+      return r.json();
+    },
+    enabled: open,
+    refetchInterval: open ? 15000 : false,
+  });
+
+  const { data: logs = [], isLoading: logsLoading } = useQuery<IntegrationLog[]>({
+    queryKey: ["/api/tenant/integrations", "WordPress", "logs"],
+    queryFn: async () => {
+      const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("WordPress")}/logs`, { credentials: "include" });
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
+    },
+    enabled: open,
+  });
+
+  const connectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/wordpress/connect", {
+        site_url:     siteUrl.trim(),
+        username:     username.trim(),
+        app_password: appPassword.trim(),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({ error: "Connection failed" }));
+        throw new Error(err.error ?? "Connection failed");
+      }
+      return r.json();
+    },
+    onSuccess: (data) => {
+      toast({ title: "WordPress connected!", description: `Site "${data.siteInfo?.name}" linked successfully.` });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/wordpress/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "WordPress", "logs"] });
+      setSiteUrl(""); setUsername(""); setAppPwd("");
+    },
+    onError: (e: any) => toast({ title: "Connection failed", description: e.message, variant: "destructive" }),
+  });
+
+  const checkMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/wordpress/check");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "WordPress verified", description: "Site is reachable and credentials are valid." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/wordpress/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "WordPress", "logs"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+    },
+    onError: (e: any) => toast({ title: "Check failed", description: e.message, variant: "destructive" }),
+  });
+
+  const settingsMutation = useMutation({
+    mutationFn: async (body: { content_mode: string }) => {
+      const r = await apiRequest("PATCH", "/api/tenant/integrations/wordpress/settings", body);
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Settings saved" });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/wordpress/status"] });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/wordpress/disconnect");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Disconnected", description: "WordPress site has been disconnected." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/wordpress/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "WordPress", "logs"] });
+      onClose();
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const canConnect = siteUrl.trim() && username.trim() && appPassword.trim();
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SiWordpress className="w-5 h-5 text-blue-500" />
+            WordPress
+          </DialogTitle>
+        </DialogHeader>
+
+        {statusLoading ? (
+          <div className="space-y-3">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+        ) : (
+          <Tabs defaultValue="status">
+            <TabsList className="grid grid-cols-3 w-full">
+              <TabsTrigger value="status">Status</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status?.connected}>Settings</TabsTrigger>
+              <TabsTrigger value="logs">Activity</TabsTrigger>
+            </TabsList>
+
+            {/* ── Status tab ─────────────────────────────────────────── */}
+            <TabsContent value="status" className="space-y-4 pt-2">
+              {status?.connected ? (
+                <>
+                  <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-emerald-700">Connected</p>
+                      {status.site_name && (
+                        <p className="text-xs text-muted-foreground mt-0.5">{status.site_name}</p>
+                      )}
+                    </div>
+                    {status.content_mode && (
+                      <Badge variant="outline" className="text-[10px] capitalize">
+                        {status.content_mode === "read_only" ? "Read-only" : "Post Sync"}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { label: "Site",         value: status.site_name ?? "—",          icon: Info       },
+                      { label: "URL",          value: status.site_url ?? "—",           icon: ExternalLink },
+                      { label: "WP Version",   value: status.wp_version ? `v${status.wp_version}` : "—", icon: Settings2 },
+                      { label: "User",         value: status.user_display_name ?? "—",  icon: Activity   },
+                      { label: "Username",     value: status.username ? `@${status.username}` : "—",  icon: Info       },
+                      { label: "Role",         value: (status.user_roles ?? []).join(", ") || "—",     icon: ShieldCheck },
+                      { label: "Connected",    value: timeAgo(status.connectedAt),      icon: CheckCircle2 },
+                      { label: "Last verified",value: timeAgo(status.lastSyncAt),       icon: Clock      },
+                    ].map(({ label, value, icon: Icon }) => (
+                      <div key={label} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                        <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-muted-foreground">{label}</p>
+                          <p className="font-medium truncate">{value}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {status.site_description && (
+                    <p className="text-xs text-muted-foreground px-1 italic truncate">{status.site_description}</p>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2.5 p-3 rounded-lg bg-muted/40 border border-border/50 text-xs text-muted-foreground">
+                    <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-blue-400" />
+                    <div>
+                      <p className="font-medium text-foreground mb-1">How to connect</p>
+                      <p>In your WordPress dashboard, go to <strong>Users → Profile → Application Passwords</strong>. Create a new Application Password, copy it, and paste it below.</p>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium">Site URL</p>
+                      <Input
+                        value={siteUrl}
+                        onChange={(e) => setSiteUrl(e.target.value)}
+                        placeholder="https://yoursite.com"
+                        className="text-sm h-9"
+                        data-testid="input-wp-site-url"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium">WordPress Username</p>
+                      <Input
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="admin"
+                        className="text-sm h-9"
+                        data-testid="input-wp-username"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium">Application Password</p>
+                      <Input
+                        type="password"
+                        value={appPassword}
+                        onChange={(e) => setAppPwd(e.target.value)}
+                        placeholder="xxxx xxxx xxxx xxxx xxxx xxxx"
+                        className="text-sm h-9 font-mono"
+                        data-testid="input-wp-app-password"
+                      />
+                      <p className="text-[10px] text-muted-foreground">
+                        Different from your login password. Generated in WP Admin → Users → Profile.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full text-xs bg-blue-600 hover:bg-blue-700 text-white"
+                    disabled={!canConnect || connectMutation.isPending}
+                    onClick={() => connectMutation.mutate()}
+                    data-testid="button-wp-connect"
+                  >
+                    {connectMutation.isPending
+                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Verifying…</>
+                      : <><SiWordpress className="w-3.5 h-3.5 mr-1.5" />Connect WordPress Site</>}
+                  </Button>
+                </div>
+              )}
+
+              {status?.lastError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="text-red-500/80">{status.lastError}</p>
+                  </div>
+                </div>
+              )}
+
+              {status?.connected && (
+                <>
+                  <Separator />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 text-xs"
+                      onClick={() => checkMutation.mutate()}
+                      disabled={checkMutation.isPending}
+                      data-testid="button-wp-check"
+                    >
+                      {checkMutation.isPending
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Site</>}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-red-500 hover:bg-red-500/10 hover:text-red-600"
+                      onClick={() => disconnectMutation.mutate()}
+                      disabled={disconnectMutation.isPending}
+                      data-testid="button-wp-disconnect"
+                    >
+                      {disconnectMutation.isPending
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </TabsContent>
+
+            {/* ── Settings tab ───────────────────────────────────────── */}
+            <TabsContent value="settings" className="space-y-4 pt-2">
+              <div>
+                <p className="text-sm font-medium mb-1">Content Mode</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Controls how WhatsDash interacts with your WordPress content.
+                </p>
+                <Select
+                  value={status?.content_mode ?? "read_only"}
+                  onValueChange={(v) => settingsMutation.mutate({ content_mode: v })}
+                >
+                  <SelectTrigger data-testid="select-wp-content-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="read_only">Read-only — view posts, pages, and site info</SelectItem>
+                    <SelectItem value="post_sync">Post Sync — read content and sync to AI context</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {status?.site_url && (
+                <div className="space-y-2 p-3 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                  <p className="font-medium text-foreground">Connected site</p>
+                  {status.site_name && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground">Site name</span>
+                      <span className="font-medium">{status.site_name}</span>
+                    </div>
+                  )}
+                  {status.site_url && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground">URL</span>
+                      <span className="font-mono text-[10px] truncate max-w-[180px]">{status.site_url}</span>
+                    </div>
+                  )}
+                  {status.wp_version && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground">WordPress</span>
+                      <span className="font-medium">v{status.wp_version}</span>
+                    </div>
+                  )}
+                  {status.username && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-muted-foreground">Username</span>
+                      <span className="font-mono text-[10px]">@{status.username}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs text-muted-foreground">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                Your Application Password is encrypted at rest — it is never returned to the browser after saving.
+              </div>
+            </TabsContent>
+
+            {/* ── Activity tab ────────────────────────────────────────── */}
+            <TabsContent value="logs" className="pt-2">
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                {logsLoading ? (
+                  <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+                ) : logs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
+                    <Activity className="w-8 h-8 text-muted-foreground/30" />
+                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                  </div>
+                ) : (
+                  logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs ${
+                        log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
+                      }`}
+                      data-testid={`wp-log-${log.id}`}
                     >
                       <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
                       <div className="flex-1 min-w-0">
@@ -3247,7 +3625,7 @@ function IntegrationCard({
   if (!meta) return null;
   const { Icon, color, desc, category } = meta;
   const hasError = status.errorCount > 0 && !!status.lastError;
-  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack", "Stripe", "Shopify", "WooCommerce", "Zapier", "Infomaniak", "HubSpot"].includes(status.name);
+  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack", "Stripe", "Shopify", "WooCommerce", "Zapier", "Infomaniak", "HubSpot", "WordPress"].includes(status.name);
 
   return (
     <Card
@@ -3400,6 +3778,7 @@ export default function Integrations() {
   const [zapierOpen, setZapierOpen]     = useState(false);
   const [infoOpen, setInfoOpen]         = useState(false);
   const [hubspotOpen, setHubspotOpen]   = useState(false);
+  const [wpOpen, setWpOpen]             = useState(false);
   const [location, setLocation]       = useLocation();
   const { toast } = useToast();
 
@@ -3558,6 +3937,7 @@ export default function Integrations() {
                   : s.name === "Zapier"        ? () => setZapierOpen(true)
                   : s.name === "Infomaniak"    ? () => setInfoOpen(true)
                   : s.name === "HubSpot"       ? () => setHubspotOpen(true)
+                  : s.name === "WordPress"     ? () => setWpOpen(true)
                   : undefined
                 }
               />
@@ -3589,6 +3969,7 @@ export default function Integrations() {
                   : s.name === "Zapier"        ? () => setZapierOpen(true)
                   : s.name === "Infomaniak"    ? () => setInfoOpen(true)
                   : s.name === "HubSpot"       ? () => setHubspotOpen(true)
+                  : s.name === "WordPress"     ? () => setWpOpen(true)
                   : undefined
                 }
               />
@@ -3654,6 +4035,7 @@ export default function Integrations() {
       <ZapierDashboard       open={zapierOpen}  onClose={() => setZapierOpen(false)} />
       <InfomaniakDashboard   open={infoOpen}    onClose={() => setInfoOpen(false)} />
       <HubSpotDashboard      open={hubspotOpen} onClose={() => setHubspotOpen(false)} />
+      <WordPressDashboard    open={wpOpen}      onClose={() => setWpOpen(false)} />
 
       {/* Slack Dashboard */}
       <SlackDashboard open={slackOpen} onClose={() => setSlackOpen(false)} />
