@@ -50,6 +50,17 @@ import {
   encryptInstallIntoConfig,
   type SlackConfig,
 } from "../lib/slack.js";
+import {
+  isStripeConnectConfigured,
+  buildOAuthUrl as buildStripeOAuthUrl,
+  validateOAuthState as validateStripeState,
+  extractTenantIdFromState as extractStripeTenantId,
+  exchangeCode as exchangeStripeCode,
+  getAccessToken as getStripeAccessToken,
+  fetchAccount as fetchStripeAccount,
+  encryptInstallIntoConfig as encryptStripeInstall,
+  type StripeConnectConfig,
+} from "../lib/stripe-connect.js";
 
 const TOKEN_PACKS = {
   starter: { label: "Starter",    tokens: 10_000,  price: 10  },
@@ -313,8 +324,8 @@ const KNOWN_INTEGRATIONS = [
   { name: "Google Calendar", label: "Google Calendar", available: true  },
   { name: "Google Sheets",   label: "Google Sheets",   available: true  },
   { name: "Slack",           label: "Slack",           available: true  },
+  { name: "Stripe",          label: "Stripe",          available: true  },
   { name: "Shopify",         label: "Shopify",         available: false },
-  { name: "Stripe",          label: "Stripe",          available: false },
   { name: "HubSpot",         label: "HubSpot",         available: false },
   { name: "Zapier",          label: "Zapier",          available: false },
 ] as const;
@@ -908,6 +919,198 @@ router.post("/integrations/slack/disconnect", async (req: AuthRequest, res: Resp
       eventType: "disconnect",
       status: "ok",
       message: "Slack disconnected",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Stripe Connect Routes ─────────────────────────────────────────────────────
+const STRIPE_NAME = "Stripe";
+
+function stripeRedirectUri(req: any): string {
+  const proto = (req.headers["x-forwarded-proto"] as string) ?? req.protocol ?? "https";
+  const host  = (req.headers["x-forwarded-host"] as string) ?? req.get("host") ?? "localhost";
+  return `${proto}://${host}/api/tenant/integrations/stripe/oauth/callback`;
+}
+
+router.get("/integrations/stripe/oauth/start", async (req: AuthRequest, res: Response) => {
+  try {
+    const configured = await isStripeConnectConfigured();
+    if (!configured) return res.redirect("/integrations?stripe=misconfigured");
+    const url = buildStripeOAuthUrl(req.tenant!.id, stripeRedirectUri(req));
+    res.redirect(url);
+  } catch (e: any) {
+    res.redirect(`/integrations?stripe=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/stripe/oauth/callback", async (req: any, res: Response) => {
+  const { code, state, error } = req.query as Record<string, string>;
+  const tenantId = state ? extractStripeTenantId(state) : null;
+  try {
+    if (error) throw new Error(`Stripe denied access: ${error}`);
+    if (!code || !state || !tenantId) throw new Error("Missing OAuth parameters");
+    if (!validateStripeState(state, tenantId)) throw new Error("Invalid or expired OAuth state");
+
+    const install = await exchangeStripeCode(code);
+    const accessToken = install.accessToken;
+
+    // Fetch account info while we have the fresh token
+    const account = await fetchStripeAccount(accessToken);
+
+    const existing = await storage.getTenantIntegration(tenantId, STRIPE_NAME);
+    const existingCfg = (existing?.config ?? {}) as StripeConnectConfig;
+    const newConfig: StripeConnectConfig = {
+      ...encryptStripeInstall(existingCfg, install),
+      business_name:    account.businessName ?? undefined,
+      account_email:    account.email ?? undefined,
+      charges_enabled:  account.chargesEnabled,
+      payouts_enabled:  account.payoutsEnabled,
+      default_currency: account.defaultCurrency,
+      country:          account.country ?? undefined,
+    };
+
+    await storage.setTenantIntegrationStatus(tenantId, STRIPE_NAME, true);
+    await storage.updateTenantIntegration(tenantId, STRIPE_NAME, {
+      config: newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId,
+      integrationName: STRIPE_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: `Connected Stripe account: ${account.businessName ?? install.stripeUserId} (${install.livemode ? "live" : "test"} mode)`,
+    });
+    res.redirect("/integrations?stripe=connected");
+  } catch (e: any) {
+    if (tenantId) {
+      await storage.addIntegrationLog({
+        tenantId,
+        integrationName: STRIPE_NAME,
+        eventType: "connect",
+        status: "error",
+        message: e.message,
+      }).catch(() => {});
+    }
+    res.redirect(`/integrations?stripe=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/stripe/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, STRIPE_NAME);
+    const cfg = (row?.config ?? {}) as StripeConnectConfig;
+    const configured = await isStripeConnectConfigured();
+    res.json({
+      connected:        row?.connected ?? false,
+      configured,
+      stripe_user_id:   cfg.stripe_user_id ?? null,
+      business_name:    cfg.business_name ?? null,
+      account_email:    cfg.account_email ?? null,
+      charges_enabled:  cfg.charges_enabled ?? null,
+      payouts_enabled:  cfg.payouts_enabled ?? null,
+      default_currency: cfg.default_currency ?? null,
+      country:          cfg.country ?? null,
+      livemode:         cfg.livemode ?? null,
+      payment_mode:     cfg.payment_mode ?? "test",
+      connectedAt:      row?.connectedAt ?? null,
+      lastSyncAt:       row?.lastSyncAt ?? null,
+      lastError:        row?.lastError ?? null,
+      errorCount:       row?.errorCount ?? 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/integrations/stripe/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, STRIPE_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const schema = z.object({
+      payment_mode: z.enum(["live", "test"]),
+    });
+    const body = schema.parse(req.body);
+    const cfg = (row.config ?? {}) as StripeConnectConfig;
+    await storage.updateTenantIntegration(req.tenant!.id, STRIPE_NAME, {
+      config: { ...cfg, payment_mode: body.payment_mode } as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: STRIPE_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Payment mode set to: ${body.payment_mode}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/stripe/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, STRIPE_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as StripeConnectConfig;
+    const token = getStripeAccessToken(cfg);
+    const account = await fetchStripeAccount(token);
+    const duration = Date.now() - t0;
+
+    // Refresh account metadata in config
+    const updatedCfg: StripeConnectConfig = {
+      ...cfg,
+      business_name:   account.businessName ?? cfg.business_name,
+      account_email:   account.email ?? cfg.account_email,
+      charges_enabled: account.chargesEnabled,
+      payouts_enabled: account.payoutsEnabled,
+    };
+    await storage.updateTenantIntegration(req.tenant!.id, STRIPE_NAME, {
+      config:     updatedCfg as Record<string, unknown>,
+      lastSyncAt: new Date(),
+      lastError:  null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: STRIPE_NAME,
+      eventType: "check",
+      status: "ok",
+      message: `OK — account "${account.businessName ?? account.id}" (charges: ${account.chargesEnabled ? "✓" : "✗"}, payouts: ${account.payoutsEnabled ? "✓" : "✗"})`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, account, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, STRIPE_NAME).catch(() => null);
+    await storage.updateTenantIntegration(req.tenant!.id, STRIPE_NAME, {
+      lastError:  e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: STRIPE_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/integrations/stripe/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, STRIPE_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, STRIPE_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: STRIPE_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "Stripe disconnected",
     });
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }

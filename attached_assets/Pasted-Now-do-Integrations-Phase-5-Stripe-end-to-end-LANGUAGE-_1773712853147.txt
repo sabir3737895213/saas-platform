@@ -1,0 +1,128 @@
+Now do Integrations Phase 5 — Stripe end-to-end.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Build only Stripe in this phase
+- Do NOT implement Shopify, WooCommerce, Zapier, Infomaniak, or HubSpot yet
+- Reuse the integrations foundation from Phase 1
+- Reuse the tenant-facing UX principle used for Google Calendar, Google Sheets, and Slack:
+  - tenants should never see platform app credentials/secrets
+  - only a normal connect/configure experience
+
+TARGET:
+- /integrations
+- Stripe integration detail/control flow
+- tenant-level connection/config/logging
+- safe future-ready payment context foundation
+
+CURRENT GOAL:
+Implement the next real provider end-to-end using the unified integrations foundation:
+Stripe.
+
+PRODUCT GOALS:
+A tenant should be able to:
+- connect Stripe safely
+- see connection status
+- see basic connected account/payment context
+- view recent activity/logs
+- make the integration useful for future payment and invoice workflows
+
+PHASE 5 REQUIREMENTS:
+
+1) REAL STRIPE CONNECTION FLOW
+Implement a real Stripe integration flow using the shared integrations foundation.
+
+At minimum support:
+- connect
+- disconnect
+- connection status
+- reconnect when needed
+
+Audit first which auth/connection approach is the correct professional Stripe option:
+- Stripe Connect OAuth if appropriate
+- or another safe Stripe-native connection method
+Choose the production-safe option for a multi-tenant SaaS.
+
+2) SAFE SECRET/TOKEN HANDLING
+Do NOT expose raw Stripe tokens or app secrets to the frontend.
+Reuse the correct separation:
+- platform-level Stripe app credentials handled by the SaaS/admin
+- tenant-level Stripe account connection handled through the correct Stripe auth flow
+- sensitive tenant tokens stored safely/encrypted
+- general settings/config separate from secrets
+
+3) BASIC STRIPE SETTINGS
+After connection, allow a very small useful settings layer, such as:
+- connected account summary
+- payment mode / usage mode if relevant
+- selected behavior flags only if clearly useful
+
+Do NOT overbuild.
+Keep this phase small and useful.
+
+4) STRIPE DASHBOARD
+When opening Stripe from /integrations, show a real provider dashboard with at minimum:
+- connection status
+- connected account/business name if available
+- account ID or safe identifier if appropriate
+- basic payment/account health info if safely available
+- last successful check if available
+- recent activity/logs
+- last error if any
+
+5) PROVIDER-AWARE TEST / CHECK
+Add a real provider-aware test/check flow for Stripe.
+It should verify that the tenant connection works and that Stripe account access is valid.
+
+6) FUTURE-READY FOUNDATION
+Do NOT over-implement payment flows yet.
+Do NOT implement checkout, refunds, payouts, advanced invoicing, or full webhook automation yet unless a tiny safe step is clearly necessary.
+
+But structure this so later we can support:
+- payment links
+- invoice payment status sync
+- facture/payment workflows
+- payment summaries for AI
+- Stripe-triggered SaaS actions
+
+7) LOGGING
+Use the shared integration log/run foundation from Phase 1.
+Stripe actions should write meaningful logs/events.
+
+8) KEEP IT SMALL AND SAFE
+This is not a full Stripe billing platform yet.
+This is only the Stripe integration foundation built properly on the shared architecture.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which parts of the existing integrations foundation will be reused
+3) which Stripe auth/connection approach you chose and why
+4) exact smallest safe secret-handling plan
+5) exact smallest safe Stripe settings plan
+6) exact smallest safe dashboard/log UI plan
+7) how this stays additive and does not affect other services
+
+AFTER EDITING:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how Stripe connection now works
+3) how tokens/secrets are stored safely
+4) what Stripe settings now exist
+5) how the Stripe dashboard/logs now work
+6) whether a provider-aware test/check was added
+7) confirmation that Google Calendar, Google Sheets, Slack, and other SaaS services remained untouched

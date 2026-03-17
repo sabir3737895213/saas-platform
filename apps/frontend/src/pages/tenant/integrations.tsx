@@ -78,6 +78,24 @@ interface SlackStatus {
 
 interface SlackChannel { id: string; name: string; isPrivate: boolean; memberCount: number }
 
+interface StripeStatus {
+  connected: boolean;
+  configured: boolean;
+  stripe_user_id: string | null;
+  business_name: string | null;
+  account_email: string | null;
+  charges_enabled: boolean | null;
+  payouts_enabled: boolean | null;
+  default_currency: string | null;
+  country: string | null;
+  livemode: boolean | null;
+  payment_mode: "live" | "test";
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  errorCount: number;
+}
+
 // ── Provider metadata ─────────────────────────────────────────────────────────
 const PROVIDER_META: Record<string, {
   Icon: React.ComponentType<{ className?: string }>;
@@ -796,6 +814,317 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
+// ── Stripe Dashboard Dialog ───────────────────────────────────────────────────
+function StripeDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const { data: status, isLoading: statusLoading } = useQuery<StripeStatus>({
+    queryKey: ["/api/tenant/integrations/stripe/status"],
+    queryFn: async () => {
+      const r = await fetch("/api/tenant/integrations/stripe/status", { credentials: "include" });
+      return r.json();
+    },
+    enabled: open,
+    refetchInterval: open ? 15000 : false,
+  });
+
+  const { data: logs = [], isLoading: logsLoading } = useQuery<IntegrationLog[]>({
+    queryKey: ["/api/tenant/integrations", "Stripe", "logs"],
+    queryFn: async () => {
+      const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("Stripe")}/logs`, { credentials: "include" });
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
+    },
+    enabled: open,
+  });
+
+  const checkMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/stripe/check");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Stripe verified", description: "Account is reachable and active." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/stripe/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Stripe", "logs"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+    },
+    onError: (e: any) => toast({ title: "Check failed", description: e.message, variant: "destructive" }),
+  });
+
+  const settingsMutation = useMutation({
+    mutationFn: async (body: { payment_mode: string }) => {
+      const r = await apiRequest("PATCH", "/api/tenant/integrations/stripe/settings", body);
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Settings saved" });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/stripe/status"] });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/stripe/disconnect");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Disconnected", description: "Stripe account has been disconnected." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/stripe/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Stripe", "logs"] });
+      onClose();
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const connectUrl = "/api/tenant/integrations/stripe/oauth/start";
+
+  const healthOk = status?.connected
+    && status.charges_enabled
+    && status.payouts_enabled;
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SiStripe className="w-5 h-5 text-violet-400" />
+            Stripe
+          </DialogTitle>
+        </DialogHeader>
+
+        {statusLoading ? (
+          <div className="space-y-3">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+        ) : !status?.configured ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center">
+              <SiStripe className="w-6 h-6 text-muted-foreground/50" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-sm">Stripe Connect is not configured</p>
+              <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
+                Stripe Connect has not been enabled on this platform. Contact support to get access.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <Tabs defaultValue="status">
+            <TabsList className="grid grid-cols-3 w-full">
+              <TabsTrigger value="status">Status</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status.connected}>Settings</TabsTrigger>
+              <TabsTrigger value="logs">Activity</TabsTrigger>
+            </TabsList>
+
+            {/* ── Status tab ─────────────────────────────────────────── */}
+            <TabsContent value="status" className="space-y-4 pt-2">
+              {status.connected ? (
+                <div className={`flex items-center gap-3 p-3 rounded-lg border ${
+                  healthOk
+                    ? "bg-emerald-500/10 border-emerald-500/25"
+                    : "bg-amber-500/10 border-amber-500/25"
+                }`}>
+                  <CheckCircle2 className={`w-5 h-5 shrink-0 ${healthOk ? "text-emerald-500" : "text-amber-500"}`} />
+                  <div className="flex-1">
+                    <p className={`text-sm font-medium ${healthOk ? "text-emerald-700" : "text-amber-700"}`}>
+                      {healthOk ? "Connected & Healthy" : "Connected — action may be needed"}
+                    </p>
+                    {status.business_name && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {status.business_name}
+                        {status.account_email && ` · ${status.account_email}`}
+                      </p>
+                    )}
+                  </div>
+                  <Badge className={`text-[10px] ${
+                    status.livemode
+                      ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                      : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                  }`}>
+                    {status.livemode ? "Live" : "Test"}
+                  </Badge>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/40 border border-border/50">
+                  <Unplug className="w-5 h-5 text-muted-foreground shrink-0" />
+                  <p className="text-sm text-muted-foreground">Not connected — click Connect to link your Stripe account.</p>
+                </div>
+              )}
+
+              {status.lastError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="text-red-500/80">{status.lastError}</p>
+                  </div>
+                </div>
+              )}
+
+              {status.connected && (
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: "Connected",      value: timeAgo(status.connectedAt),                                    icon: CheckCircle2 },
+                    { label: "Last verified",  value: timeAgo(status.lastSyncAt),                                     icon: ShieldCheck  },
+                    { label: "Charges",        value: status.charges_enabled ? "Enabled" : "Disabled",                icon: Zap,         ok: status.charges_enabled },
+                    { label: "Payouts",        value: status.payouts_enabled ? "Enabled" : "Disabled",                icon: Activity,    ok: status.payouts_enabled },
+                    { label: "Currency",       value: (status.default_currency ?? "—").toUpperCase(),                 icon: CalendarDays },
+                    { label: "Account ID",     value: status.stripe_user_id ?? "—",                                   icon: Info         },
+                  ].map(({ label, value, icon: Icon, ok }) => (
+                    <div key={label} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                      <Icon className={`w-3.5 h-3.5 shrink-0 ${
+                        ok === undefined ? "text-muted-foreground"
+                        : ok             ? "text-emerald-500"
+                        :                  "text-amber-500"
+                      }`} />
+                      <div>
+                        <p className="text-muted-foreground">{label}</p>
+                        <p className="font-medium truncate max-w-[120px]">{value}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <Separator />
+
+              <div className="flex flex-wrap gap-2">
+                {status.connected ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 text-xs"
+                      onClick={() => checkMutation.mutate()}
+                      disabled={checkMutation.isPending}
+                      data-testid="button-stripe-check"
+                    >
+                      {checkMutation.isPending
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Account</>}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-red-500 hover:bg-red-500/10 hover:text-red-600"
+                      onClick={() => disconnectMutation.mutate()}
+                      disabled={disconnectMutation.isPending}
+                      data-testid="button-stripe-disconnect"
+                    >
+                      {disconnectMutation.isPending
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="sm" className="flex-1 text-xs" asChild data-testid="button-stripe-connect">
+                    <a href={connectUrl}>
+                      <SiStripe className="w-3.5 h-3.5 mr-1.5" />
+                      Connect with Stripe
+                    </a>
+                  </Button>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* ── Settings tab ───────────────────────────────────────── */}
+            <TabsContent value="settings" className="space-y-4 pt-2">
+              <div>
+                <p className="text-sm font-medium mb-1">Payment Mode</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Indicates whether this Stripe account operates in live or test mode. This is set automatically when you connect.
+                </p>
+                <Select
+                  value={status?.payment_mode ?? "test"}
+                  onValueChange={(v) => settingsMutation.mutate({ payment_mode: v })}
+                >
+                  <SelectTrigger data-testid="select-stripe-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="live">Live — real payments accepted</SelectItem>
+                    <SelectItem value="test">Test — Stripe test mode</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {status?.stripe_user_id && (
+                <div className="space-y-2 p-3 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                  <p className="font-medium text-foreground">Connected account</p>
+                  {status.business_name && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Business name</span>
+                      <span className="font-medium">{status.business_name}</span>
+                    </div>
+                  )}
+                  {status.account_email && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Account email</span>
+                      <span className="font-medium">{status.account_email}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Account ID</span>
+                    <span className="font-mono text-[10px]">{status.stripe_user_id}</span>
+                  </div>
+                  {status.country && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Country</span>
+                      <span className="font-medium uppercase">{status.country}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs text-muted-foreground">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                Connected via Stripe Connect OAuth — your credentials are never stored in plaintext.
+              </div>
+            </TabsContent>
+
+            {/* ── Activity tab ────────────────────────────────────────── */}
+            <TabsContent value="logs" className="pt-2">
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                {logsLoading ? (
+                  <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+                ) : logs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
+                    <Activity className="w-8 h-8 text-muted-foreground/30" />
+                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                  </div>
+                ) : (
+                  logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs ${
+                        log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
+                      }`}
+                      data-testid={`stripe-log-${log.id}`}
+                    >
+                      <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                          <span className="font-medium capitalize">{log.eventType.replace(/_/g, " ")}</span>
+                          <Badge variant="outline" className="text-[9px] h-4 px-1">{log.status}</Badge>
+                          {log.durationMs != null && <span className="text-muted-foreground">{log.durationMs}ms</span>}
+                        </div>
+                        {log.message && <p className="text-muted-foreground truncate">{log.message}</p>}
+                      </div>
+                      <span className="text-muted-foreground/60 shrink-0">{timeAgo(log.createdAt)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Slack Dashboard Dialog ────────────────────────────────────────────────────
 function SlackDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { toast } = useToast();
@@ -1188,7 +1517,7 @@ function IntegrationCard({
   if (!meta) return null;
   const { Icon, color, desc, category } = meta;
   const hasError = status.errorCount > 0 && !!status.lastError;
-  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack"].includes(status.name);
+  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack", "Stripe"].includes(status.name);
 
   return (
     <Card
@@ -1335,6 +1664,7 @@ export default function Integrations() {
   const [gcalOpen, setGcalOpen]       = useState(false);
   const [gsheetsOpen, setGsheetsOpen] = useState(false);
   const [slackOpen, setSlackOpen]     = useState(false);
+  const [stripeOpen, setStripeOpen]   = useState(false);
   const [location, setLocation]       = useLocation();
   const { toast } = useToast();
 
@@ -1373,10 +1703,21 @@ export default function Integrations() {
       setSlackOpen(true);
     }
 
-    if (gcal || gsheets || slack) {
+    const stripe = url.searchParams.get("stripe");
+    if (stripe === "connected") {
+      toast({ title: "Stripe connected!", description: "Your Stripe account is now linked to WhatsDash." });
+      setStripeOpen(true);
+    } else if (stripe === "error") {
+      toast({ title: "Stripe error", description: msg ?? "Connection failed.", variant: "destructive" });
+    } else if (stripe === "misconfigured") {
+      setStripeOpen(true);
+    }
+
+    if (gcal || gsheets || slack || stripe) {
       url.searchParams.delete("gcal");
       url.searchParams.delete("gsheets");
       url.searchParams.delete("slack");
+      url.searchParams.delete("stripe");
       url.searchParams.delete("msg");
       window.history.replaceState({}, "", url.toString());
     }
@@ -1453,6 +1794,7 @@ export default function Integrations() {
                   s.name === "Google Calendar" ? () => setGcalOpen(true)
                   : s.name === "Google Sheets"  ? () => setGsheetsOpen(true)
                   : s.name === "Slack"          ? () => setSlackOpen(true)
+                  : s.name === "Stripe"         ? () => setStripeOpen(true)
                   : undefined
                 }
               />
@@ -1478,6 +1820,7 @@ export default function Integrations() {
                   s.name === "Google Calendar" ? () => setGcalOpen(true)
                   : s.name === "Google Sheets"  ? () => setGsheetsOpen(true)
                   : s.name === "Slack"          ? () => setSlackOpen(true)
+                  : s.name === "Stripe"         ? () => setStripeOpen(true)
                   : undefined
                 }
               />
@@ -1535,6 +1878,9 @@ export default function Integrations() {
 
       {/* Google Sheets Dashboard */}
       <GoogleSheetsDashboard open={gsheetsOpen} onClose={() => setGsheetsOpen(false)} />
+
+      {/* Stripe Dashboard */}
+      <StripeDashboard open={stripeOpen} onClose={() => setStripeOpen(false)} />
 
       {/* Slack Dashboard */}
       <SlackDashboard open={slackOpen} onClose={() => setSlackOpen(false)} />
