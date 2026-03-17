@@ -1,0 +1,122 @@
+Now do Integrations Phase 3 — Google Sheets end-to-end.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Build only Google Sheets in this phase
+- Do NOT implement Slack, Stripe, Shopify, WooCommerce, Zapier, or Infomaniak yet
+- Reuse the integrations foundation from Phase 1
+- Reuse the Google-style tenant UX principle from Google Calendar:
+  - tenants should never see platform OAuth/client secret setup
+  - only a normal connect/configure experience
+
+TARGET:
+- /integrations
+- Google Sheets integration detail/control flow
+- tenant-level connection/config/logging
+- safe future-ready Sheets data flow
+
+CURRENT GOAL:
+Implement the second real provider end-to-end using the unified integrations foundation:
+Google Sheets.
+
+PRODUCT GOALS:
+A tenant should be able to:
+- connect Google Sheets safely
+- see connection status
+- choose a spreadsheet / sheet if relevant
+- view recent activity/logs
+- make the integration useful for future import/export workflows
+
+PHASE 3 REQUIREMENTS:
+
+1) REAL GOOGLE SHEETS CONNECTION FLOW
+Implement a real Google Sheets integration flow using the shared integrations foundation.
+
+At minimum support:
+- connect
+- disconnect
+- connection status
+- reconnect when needed
+
+Audit first whether the existing Google OAuth setup from Calendar can be safely reused for Sheets scopes.
+Prefer the smallest safe reuse approach.
+
+2) SAFE SECRET/TOKEN HANDLING
+Do NOT expose raw tokens or credentials to the frontend.
+Reuse the correct separation:
+- platform-level Google OAuth credentials handled by the SaaS
+- tenant-level Google account connection handled through OAuth
+- sensitive tenant tokens stored safely/encrypted
+- general settings/config separate from secrets
+
+3) BASIC GOOGLE SHEETS SETTINGS
+After connection, allow a small useful settings layer, such as:
+- selected spreadsheet
+- selected sheet/tab
+- intended usage mode (read / export-ready / import-ready if safe)
+
+Do NOT overbuild.
+Keep this phase small and useful.
+
+4) GOOGLE SHEETS DASHBOARD
+When opening Google Sheets from /integrations, show a real provider dashboard with at minimum:
+- connection status
+- connected account if available
+- selected spreadsheet/sheet if configured
+- last sync/check time if available
+- recent activity/logs
+- last error if any
+
+5) PROVIDER-AWARE TEST / CHECK
+Add a real provider-aware test/check flow for Google Sheets.
+It should verify that the tenant connection works and that Sheets access is valid.
+
+6) FUTURE-READY FOUNDATION
+Do NOT over-implement import/export jobs yet unless a very small safe step is clearly worth it.
+But structure this so later we can support:
+- export customers to sheets
+- export orders/devis
+- import customer lists
+- sync reporting sheets
+
+7) LOGGING
+Use the shared integration log/run foundation from Phase 1.
+Google Sheets actions should write meaningful logs/events.
+
+8) KEEP IT SMALL AND SAFE
+This is not a full spreadsheet product.
+This is only the second real provider built properly on the shared foundation.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which parts of the existing integrations foundation will be reused
+3) whether Google OAuth from Calendar can be safely reused for Sheets
+4) exact smallest safe secret-handling plan
+5) exact smallest safe Google Sheets settings plan
+6) exact smallest safe dashboard/log UI plan
+7) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how Google Sheets connection now works
+3) how tokens/secrets are stored safely
+4) what Google Sheets settings now exist
+5) how the Google Sheets dashboard/logs now work
+6) whether a provider-aware test/check was added
+7) confirmation that Google Calendar and other SaaS services remained untouched

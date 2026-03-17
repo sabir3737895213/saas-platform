@@ -44,6 +44,23 @@ interface GCalStatus {
 
 interface GCalCalendar { id: string; summary: string; primary: boolean }
 
+interface GSheetsStatus {
+  connected: boolean;
+  configured: boolean;
+  account_email: string | null;
+  selected_spreadsheet_id: string | null;
+  selected_spreadsheet_name: string | null;
+  selected_sheet_name: string | null;
+  usage_mode: "read" | "export" | "import";
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  errorCount: number;
+}
+
+interface GSpreadsheet { id: string; name: string; modifiedTime: string | null }
+interface GSheet { sheetId: number; title: string; index: number }
+
 // ── Provider metadata ─────────────────────────────────────────────────────────
 const PROVIDER_META: Record<string, {
   Icon: React.ComponentType<{ className?: string }>;
@@ -394,6 +411,372 @@ function GoogleCalendarDashboard({ open, onClose }: { open: boolean; onClose: ()
   );
 }
 
+// ── Google Sheets Dashboard Dialog ───────────────────────────────────────────
+function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [selectedSheetId, setSelectedSheetId] = useState<string>("");
+
+  const { data: status, isLoading: statusLoading } = useQuery<GSheetsStatus>({
+    queryKey: ["/api/tenant/integrations/google-sheets/status"],
+    queryFn: async () => {
+      const r = await fetch("/api/tenant/integrations/google-sheets/status", { credentials: "include" });
+      return r.json();
+    },
+    enabled: open,
+    refetchInterval: open ? 15000 : false,
+  });
+
+  const { data: spreadsheets = [], isLoading: ssLoading } = useQuery<GSpreadsheet[]>({
+    queryKey: ["/api/tenant/integrations/google-sheets/spreadsheets"],
+    queryFn: async () => {
+      const r = await fetch("/api/tenant/integrations/google-sheets/spreadsheets", { credentials: "include" });
+      return r.json();
+    },
+    enabled: open && (status?.connected ?? false),
+  });
+
+  const currentSpreadsheetId = status?.selected_spreadsheet_id ?? selectedSheetId;
+
+  const { data: sheets = [], isLoading: sheetTabsLoading } = useQuery<GSheet[]>({
+    queryKey: ["/api/tenant/integrations/google-sheets/sheets", currentSpreadsheetId],
+    queryFn: async () => {
+      const r = await fetch(
+        `/api/tenant/integrations/google-sheets/sheets/${encodeURIComponent(currentSpreadsheetId)}`,
+        { credentials: "include" },
+      );
+      return r.json();
+    },
+    enabled: open && !!currentSpreadsheetId && (status?.connected ?? false),
+  });
+
+  const { data: logs = [], isLoading: logsLoading } = useQuery<IntegrationLog[]>({
+    queryKey: ["/api/tenant/integrations", "Google Sheets", "logs"],
+    queryFn: async () => {
+      const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("Google Sheets")}/logs`, { credentials: "include" });
+      return r.json();
+    },
+    enabled: open,
+  });
+
+  const checkMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/google-sheets/check");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Connection verified", description: "Google Sheets is reachable and tokens are valid." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/google-sheets/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Google Sheets", "logs"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+    },
+    onError: (e: any) => toast({ title: "Check failed", description: e.message, variant: "destructive" }),
+  });
+
+  const settingsMutation = useMutation({
+    mutationFn: async (body: {
+      selected_spreadsheet_id: string;
+      selected_spreadsheet_name?: string;
+      selected_sheet_name?: string;
+      usage_mode?: string;
+    }) => {
+      const r = await apiRequest("PATCH", "/api/tenant/integrations/google-sheets/settings", body);
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Settings saved" });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/google-sheets/status"] });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/google-sheets/disconnect");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Disconnected", description: "Google Sheets has been disconnected." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/google-sheets/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Google Sheets", "logs"] });
+      onClose();
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const connectUrl = "/api/tenant/integrations/google-sheets/oauth/start";
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SiGooglesheets className="w-5 h-5 text-green-400" />
+            Google Sheets
+          </DialogTitle>
+        </DialogHeader>
+
+        {statusLoading ? (
+          <div className="space-y-3">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+        ) : !status?.configured ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center">
+              <SiGooglesheets className="w-6 h-6 text-muted-foreground/50" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-sm">Google Sheets is not available yet</p>
+              <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
+                This integration is not enabled on your plan or platform. Contact support if you need access.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <Tabs defaultValue="status">
+            <TabsList className="grid grid-cols-3 w-full">
+              <TabsTrigger value="status">Status</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status.connected}>Settings</TabsTrigger>
+              <TabsTrigger value="logs">Activity</TabsTrigger>
+            </TabsList>
+
+            {/* ── Status tab ─────────────────────────────────────────── */}
+            <TabsContent value="status" className="space-y-4 pt-2">
+              {status.connected ? (
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-emerald-700">Connected</p>
+                    {status.account_email && (
+                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                        <Mail className="w-3 h-3" /> {status.account_email}
+                      </p>
+                    )}
+                  </div>
+                  <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px]">
+                    €{INTEGRATION_MONTHLY_EUR}/mo
+                  </Badge>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/40 border border-border/50">
+                  <Unplug className="w-5 h-5 text-muted-foreground shrink-0" />
+                  <p className="text-sm text-muted-foreground">Not connected — click Connect to link your Google account.</p>
+                </div>
+              )}
+
+              {status.lastError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="text-red-500/80">{status.lastError}</p>
+                  </div>
+                </div>
+              )}
+
+              {status.connected && (
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: "Connected",     value: timeAgo(status.connectedAt),                           icon: CheckCircle2 },
+                    { label: "Last verified", value: timeAgo(status.lastSyncAt),                            icon: ShieldCheck  },
+                    { label: "Spreadsheet",   value: status.selected_spreadsheet_name ?? "Not selected",    icon: SiGooglesheets as any },
+                    { label: "Sheet tab",     value: status.selected_sheet_name ?? "Not selected",          icon: CalendarDays },
+                  ].map(({ label, value, icon: Icon }) => (
+                    <div key={label} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                      <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      <div>
+                        <p className="text-muted-foreground">{label}</p>
+                        <p className="font-medium truncate max-w-[120px]">{value}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <Separator />
+
+              <div className="flex flex-wrap gap-2">
+                {status.connected ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 text-xs"
+                      onClick={() => checkMutation.mutate()}
+                      disabled={checkMutation.isPending}
+                      data-testid="button-gsheets-check"
+                    >
+                      {checkMutation.isPending
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Connection</>}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-red-500 hover:bg-red-500/10 hover:text-red-600"
+                      onClick={() => disconnectMutation.mutate()}
+                      disabled={disconnectMutation.isPending}
+                      data-testid="button-gsheets-disconnect"
+                    >
+                      {disconnectMutation.isPending
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Disconnect</>}
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="sm" className="flex-1 text-xs" asChild data-testid="button-gsheets-connect">
+                    <a href={connectUrl}>
+                      <SiGooglesheets className="w-3.5 h-3.5 mr-1.5" />
+                      Connect with Google
+                    </a>
+                  </Button>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* ── Settings tab ───────────────────────────────────────── */}
+            <TabsContent value="settings" className="space-y-4 pt-2">
+              {/* Spreadsheet picker */}
+              <div>
+                <p className="text-sm font-medium mb-1">Spreadsheet</p>
+                <p className="text-xs text-muted-foreground mb-2">Choose which spreadsheet WhatsDash will use.</p>
+                {ssLoading ? (
+                  <Skeleton className="h-9 w-full" />
+                ) : (
+                  <Select
+                    value={status?.selected_spreadsheet_id ?? ""}
+                    onValueChange={(id) => {
+                      setSelectedSheetId(id);
+                      const ss = spreadsheets.find((s) => s.id === id);
+                      settingsMutation.mutate({
+                        selected_spreadsheet_id: id,
+                        selected_spreadsheet_name: ss?.name ?? id,
+                      });
+                    }}
+                  >
+                    <SelectTrigger data-testid="select-gsheets-spreadsheet">
+                      <SelectValue placeholder="Choose a spreadsheet…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {spreadsheets.map((ss) => (
+                        <SelectItem key={ss.id} value={ss.id} data-testid={`option-ss-${ss.id}`}>
+                          {ss.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+
+              {/* Sheet tab picker (only if spreadsheet selected) */}
+              {currentSpreadsheetId && (
+                <div>
+                  <p className="text-sm font-medium mb-1">Sheet Tab</p>
+                  <p className="text-xs text-muted-foreground mb-2">Select the specific tab within that spreadsheet.</p>
+                  {sheetTabsLoading ? (
+                    <Skeleton className="h-9 w-full" />
+                  ) : (
+                    <Select
+                      value={status?.selected_sheet_name ?? ""}
+                      onValueChange={(title) => {
+                        settingsMutation.mutate({
+                          selected_spreadsheet_id: currentSpreadsheetId,
+                          selected_spreadsheet_name: status?.selected_spreadsheet_name ?? currentSpreadsheetId,
+                          selected_sheet_name: title,
+                        });
+                      }}
+                    >
+                      <SelectTrigger data-testid="select-gsheets-tab">
+                        <SelectValue placeholder="Choose a sheet tab…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sheets.map((s) => (
+                          <SelectItem key={s.sheetId} value={s.title} data-testid={`option-tab-${s.sheetId}`}>
+                            {s.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+              )}
+
+              {/* Usage mode */}
+              <div>
+                <p className="text-sm font-medium mb-1">Intended Use</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Describes how WhatsDash will use this sheet (informational — all access is read-only for now).
+                </p>
+                <Select
+                  value={status?.usage_mode ?? "read"}
+                  onValueChange={(mode) => {
+                    if (!currentSpreadsheetId) return;
+                    settingsMutation.mutate({
+                      selected_spreadsheet_id: currentSpreadsheetId,
+                      selected_spreadsheet_name: status?.selected_spreadsheet_name ?? undefined,
+                      selected_sheet_name: status?.selected_sheet_name ?? undefined,
+                      usage_mode: mode,
+                    });
+                  }}
+                >
+                  <SelectTrigger data-testid="select-gsheets-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="read">Read — import data from sheet</SelectItem>
+                    <SelectItem value="export">Export — write records to sheet</SelectItem>
+                    <SelectItem value="import">Import — sync both ways</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs text-muted-foreground">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                Current access: <span className="font-medium text-foreground ml-1">Read-only</span>
+                <span className="ml-auto">WhatsDash never writes to your sheets yet</span>
+              </div>
+            </TabsContent>
+
+            {/* ── Activity tab ────────────────────────────────────────── */}
+            <TabsContent value="logs" className="pt-2">
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                {logsLoading ? (
+                  <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+                ) : logs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
+                    <Activity className="w-8 h-8 text-muted-foreground/30" />
+                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                  </div>
+                ) : (
+                  logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs ${
+                        log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
+                      }`}
+                      data-testid={`gsheets-log-${log.id}`}
+                    >
+                      <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                          <span className="font-medium capitalize">{log.eventType.replace(/_/g, " ")}</span>
+                          <Badge variant="outline" className="text-[9px] h-4 px-1">{log.status}</Badge>
+                          {log.durationMs != null && <span className="text-muted-foreground">{log.durationMs}ms</span>}
+                        </div>
+                        {log.message && <p className="text-muted-foreground truncate">{log.message}</p>}
+                      </div>
+                      <span className="text-muted-foreground/60 shrink-0">{timeAgo(log.createdAt)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Generic Activity Log Dialog ───────────────────────────────────────────────
 function ActivityLogDialog({
   integration,
@@ -469,7 +852,9 @@ function IntegrationCard({
   if (!meta) return null;
   const { Icon, color, desc, category } = meta;
   const hasError = status.errorCount > 0 && !!status.lastError;
-  const isGcal = status.name === "Google Calendar";
+  const isGcal    = status.name === "Google Calendar";
+  const isGsheets = status.name === "Google Sheets";
+  const isGoogleProvider = isGcal || isGsheets;
 
   return (
     <Card
@@ -542,13 +927,13 @@ function IntegrationCard({
         {/* Actions */}
         <div className="flex items-center gap-2 pt-0.5">
           {status.connected ? (
-            isGcal && onConfigure ? (
+            isGoogleProvider && onConfigure ? (
               <Button
                 variant="outline"
                 size="sm"
                 className="flex-1 text-xs border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10"
                 onClick={onConfigure}
-                data-testid="button-gcal-configure"
+                data-testid={`button-configure-${status.name.toLowerCase().replace(/\s+/g, "-")}`}
               >
                 <Settings2 className="w-3.5 h-3.5 mr-1.5" />Configure
               </Button>
@@ -563,15 +948,15 @@ function IntegrationCard({
                 Connected
               </Button>
             )
-          ) : isGcal && onConfigure ? (
+          ) : isGoogleProvider && onConfigure ? (
             <Button
               variant="default"
               size="sm"
               className="flex-1 text-xs"
               onClick={onConfigure}
-              data-testid="button-gcal-open"
+              data-testid={`button-open-${status.name.toLowerCase().replace(/\s+/g, "-")}`}
             >
-              <SiGooglecalendar className="w-3.5 h-3.5 mr-1.5" />Connect
+              <Icon className={`w-3.5 h-3.5 mr-1.5 ${color}`} />Connect
             </Button>
           ) : status.available ? (
             <Button
@@ -614,14 +999,17 @@ function IntegrationCard({
 export default function Integrations() {
   const [logTarget, setLogTarget]     = useState<IntegrationStatus | null>(null);
   const [gcalOpen, setGcalOpen]       = useState(false);
+  const [gsheetsOpen, setGsheetsOpen] = useState(false);
   const [location, setLocation]       = useLocation();
   const { toast } = useToast();
 
   // Handle OAuth redirect result in query params
   useEffect(() => {
     const url = new URL(window.location.href);
-    const gcal = url.searchParams.get("gcal");
-    const msg  = url.searchParams.get("msg");
+    const gcal    = url.searchParams.get("gcal");
+    const gsheets = url.searchParams.get("gsheets");
+    const msg     = url.searchParams.get("msg");
+
     if (gcal === "connected") {
       toast({ title: "Google Calendar connected!", description: "Your calendar is now linked to WhatsDash." });
       setGcalOpen(true);
@@ -630,8 +1018,19 @@ export default function Integrations() {
     } else if (gcal === "misconfigured") {
       setGcalOpen(true);
     }
-    if (gcal) {
+
+    if (gsheets === "connected") {
+      toast({ title: "Google Sheets connected!", description: "Your Google account is now linked to WhatsDash." });
+      setGsheetsOpen(true);
+    } else if (gsheets === "error") {
+      toast({ title: "Google Sheets error", description: msg ?? "Connection failed.", variant: "destructive" });
+    } else if (gsheets === "misconfigured") {
+      setGsheetsOpen(true);
+    }
+
+    if (gcal || gsheets) {
       url.searchParams.delete("gcal");
+      url.searchParams.delete("gsheets");
       url.searchParams.delete("msg");
       window.history.replaceState({}, "", url.toString());
     }
@@ -704,7 +1103,11 @@ export default function Integrations() {
                 key={s.name}
                 status={s}
                 onViewLogs={() => setLogTarget(s)}
-                onConfigure={s.name === "Google Calendar" ? () => setGcalOpen(true) : undefined}
+                onConfigure={
+                  s.name === "Google Calendar" ? () => setGcalOpen(true)
+                  : s.name === "Google Sheets"  ? () => setGsheetsOpen(true)
+                  : undefined
+                }
               />
             ))}
           </div>
@@ -724,7 +1127,11 @@ export default function Integrations() {
                 key={s.name}
                 status={s}
                 onViewLogs={() => setLogTarget(s)}
-                onConfigure={s.name === "Google Calendar" ? () => setGcalOpen(true) : undefined}
+                onConfigure={
+                  s.name === "Google Calendar" ? () => setGcalOpen(true)
+                  : s.name === "Google Sheets"  ? () => setGsheetsOpen(true)
+                  : undefined
+                }
               />
             ))}
           </div>
@@ -777,6 +1184,9 @@ export default function Integrations() {
 
       {/* Google Calendar Dashboard */}
       <GoogleCalendarDashboard open={gcalOpen} onClose={() => setGcalOpen(false)} />
+
+      {/* Google Sheets Dashboard */}
+      <GoogleSheetsDashboard open={gsheetsOpen} onClose={() => setGsheetsOpen(false)} />
 
       {/* Generic Activity Log */}
       {logTarget && (

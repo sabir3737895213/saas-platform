@@ -25,6 +25,19 @@ import {
   encryptTokensIntoConfig,
   type GCalConfig,
 } from "../lib/google-calendar.js";
+import {
+  isGoogleConfigured as isSheetsConfigured,
+  buildOAuthUrl as buildSheetsOAuthUrl,
+  validateOAuthState as validateSheetsState,
+  extractTenantIdFromState as extractSheetstenantId,
+  exchangeCode as exchangeSheetsCode,
+  getValidAccessToken as getSheetsToken,
+  listSpreadsheets,
+  listSheets,
+  checkConnection as checkSheetsConnection,
+  encryptTokensIntoConfig as encryptSheetsTokens,
+  type GSheetsConfig,
+} from "../lib/google-sheets.js";
 
 const TOKEN_PACKS = {
   starter: { label: "Starter",    tokens: 10_000,  price: 10  },
@@ -286,11 +299,11 @@ const INTEGRATION_MONTHLY_EUR = 7;
 
 const KNOWN_INTEGRATIONS = [
   { name: "Google Calendar", label: "Google Calendar", available: true  },
+  { name: "Google Sheets",   label: "Google Sheets",   available: true  },
   { name: "Shopify",         label: "Shopify",         available: false },
   { name: "Stripe",          label: "Stripe",          available: false },
   { name: "Slack",           label: "Slack",           available: false },
   { name: "HubSpot",         label: "HubSpot",         available: false },
-  { name: "Google Sheets",   label: "Google Sheets",   available: false },
   { name: "Zapier",          label: "Zapier",          available: false },
 ] as const;
 
@@ -496,6 +509,208 @@ router.post("/integrations/google-calendar/disconnect", async (req: AuthRequest,
       eventType: "disconnect",
       status: "ok",
       message: "Google Calendar disconnected",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Google Sheets Routes ───────────────────────────────────────────────────────
+const GSHEETS_NAME = "Google Sheets";
+
+function gsheetsRedirectUri(req: any): string {
+  const proto = (req.headers["x-forwarded-proto"] as string) ?? req.protocol ?? "https";
+  const host  = (req.headers["x-forwarded-host"] as string) ?? req.get("host") ?? "localhost";
+  return `${proto}://${host}/api/tenant/integrations/google-sheets/oauth/callback`;
+}
+
+router.get("/integrations/google-sheets/oauth/start", async (req: AuthRequest, res: Response) => {
+  try {
+    if (!isSheetsConfigured()) return res.redirect("/integrations?gsheets=misconfigured");
+    const url = buildSheetsOAuthUrl(req.tenant!.id, gsheetsRedirectUri(req));
+    res.redirect(url);
+  } catch (e: any) {
+    res.redirect(`/integrations?gsheets=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/google-sheets/oauth/callback", async (req: any, res: Response) => {
+  const { code, state, error } = req.query as Record<string, string>;
+  const tenantId = state ? extractSheetstenantId(state) : null;
+  try {
+    if (error) throw new Error(`Google denied access: ${error}`);
+    if (!code || !state || !tenantId) throw new Error("Missing OAuth parameters");
+    if (!validateSheetsState(state, tenantId)) throw new Error("Invalid or expired OAuth state");
+
+    const redirectUri = gsheetsRedirectUri(req);
+    const tokens = await exchangeSheetsCode(code, redirectUri);
+
+    const existing = await storage.getTenantIntegration(tenantId, GSHEETS_NAME);
+    const existingConfig = (existing?.config ?? {}) as GSheetsConfig;
+    const newConfig = encryptSheetsTokens(existingConfig, tokens);
+
+    await storage.setTenantIntegrationStatus(tenantId, GSHEETS_NAME, true);
+    await storage.updateTenantIntegration(tenantId, GSHEETS_NAME, {
+      config: newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId,
+      integrationName: GSHEETS_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: `Connected Google Sheets for ${tokens.email}`,
+    });
+    res.redirect("/integrations?gsheets=connected");
+  } catch (e: any) {
+    if (tenantId) {
+      await storage.addIntegrationLog({
+        tenantId,
+        integrationName: GSHEETS_NAME,
+        eventType: "connect",
+        status: "error",
+        message: e.message,
+      }).catch(() => {});
+    }
+    res.redirect(`/integrations?gsheets=error&msg=${encodeURIComponent(e.message)}`);
+  }
+});
+
+router.get("/integrations/google-sheets/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GSHEETS_NAME);
+    const cfg = (row?.config ?? {}) as GSheetsConfig;
+    res.json({
+      connected:                  row?.connected ?? false,
+      configured:                 isSheetsConfigured(),
+      account_email:              cfg.account_email ?? null,
+      selected_spreadsheet_id:    cfg.selected_spreadsheet_id ?? null,
+      selected_spreadsheet_name:  cfg.selected_spreadsheet_name ?? null,
+      selected_sheet_name:        cfg.selected_sheet_name ?? null,
+      usage_mode:                 cfg.usage_mode ?? "read",
+      token_expiry_at:            cfg.token_expiry_at ?? null,
+      connectedAt:                row?.connectedAt ?? null,
+      lastSyncAt:                 row?.lastSyncAt ?? null,
+      lastError:                  row?.lastError ?? null,
+      errorCount:                 row?.errorCount ?? 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/integrations/google-sheets/spreadsheets", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GSHEETS_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as GSheetsConfig;
+    const accessToken = await getSheetsToken(cfg);
+    const spreadsheets = await listSpreadsheets(accessToken);
+    res.json(spreadsheets);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/integrations/google-sheets/sheets/:spreadsheetId", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GSHEETS_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as GSheetsConfig;
+    const accessToken = await getSheetsToken(cfg);
+    const sheets = await listSheets(accessToken, req.params.spreadsheetId);
+    res.json(sheets);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/integrations/google-sheets/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GSHEETS_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+
+    const schema = z.object({
+      selected_spreadsheet_id:   z.string().min(1),
+      selected_spreadsheet_name: z.string().optional(),
+      selected_sheet_name:       z.string().optional(),
+      usage_mode:                z.enum(["read", "export", "import"]).optional(),
+    });
+    const body = schema.parse(req.body);
+
+    const cfg = (row.config ?? {}) as GSheetsConfig;
+    const updatedConfig: GSheetsConfig = {
+      ...cfg,
+      selected_spreadsheet_id:   body.selected_spreadsheet_id,
+      selected_spreadsheet_name: body.selected_spreadsheet_name ?? body.selected_spreadsheet_id,
+      selected_sheet_name:       body.selected_sheet_name ?? cfg.selected_sheet_name,
+      usage_mode:                body.usage_mode ?? cfg.usage_mode ?? "read",
+    };
+    await storage.updateTenantIntegration(req.tenant!.id, GSHEETS_NAME, {
+      config: updatedConfig as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: GSHEETS_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Spreadsheet: ${body.selected_spreadsheet_name ?? body.selected_spreadsheet_id}${body.selected_sheet_name ? ` / ${body.selected_sheet_name}` : ""}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/google-sheets/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GSHEETS_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as GSheetsConfig;
+    const accessToken = await getSheetsToken(cfg);
+    const result = await checkSheetsConnection(accessToken, cfg.selected_spreadsheet_id);
+    const duration = Date.now() - t0;
+    await storage.updateTenantIntegration(req.tenant!.id, GSHEETS_NAME, {
+      lastSyncAt: new Date(),
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: GSHEETS_NAME,
+      eventType: "check",
+      status: "ok",
+      message: result.spreadsheetTitle
+        ? `OK — "${result.spreadsheetTitle}" (${result.sheetCount} sheet${result.sheetCount !== 1 ? "s" : ""})`
+        : `OK — ${result.sheetCount} spreadsheets accessible`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, result, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, GSHEETS_NAME).catch(() => null);
+    await storage.updateTenantIntegration(req.tenant!.id, GSHEETS_NAME, {
+      lastError: e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: GSHEETS_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/integrations/google-sheets/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, GSHEETS_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, GSHEETS_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: GSHEETS_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "Google Sheets disconnected",
     });
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }
