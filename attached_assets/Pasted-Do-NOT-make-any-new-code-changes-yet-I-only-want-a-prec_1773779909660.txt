@@ -1,0 +1,91 @@
+Do NOT make any new code changes yet.
+
+I only want a precise audit/report of the Admin Token Deduction Rules implementation that was just added.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Report/audit only
+- Do NOT modify code
+- Do NOT refactor anything
+- Do NOT add new features
+- Do NOT remove anything
+- Only explain clearly what was already implemented and how it behaves now
+
+GOAL:
+I need to verify exactly how the new admin billable action rules work before deciding whether one more micro-fix is needed.
+
+PLEASE REPORT CLEARLY:
+
+1) EXACT FILES TOUCHED
+List every file changed for this admin token deduction rules feature.
+
+2) EXACT BILLABLE ACTION LIST
+List every real billable action currently recognized by the code and shown in the admin table.
+
+3) EXACT BILLING BEHAVIOR
+This part is critical.
+Explain very clearly how deduction works now for each category:
+
+- AI/OpenRouter-based actions
+- upload-based actions
+- any other billable actions
+
+I want the exact logic:
+- if no override exists, what happens?
+- if an override exists, what happens?
+- does the override replace actual OpenRouter usage entirely?
+- or is it combined with actual usage somehow?
+- what is the final deducted token number in each case?
+
+4) SOURCE OF TRUTH
+Explain exactly what the current source of truth is now:
+- hardcoded defaults
+- billable_action_rules table
+- AI gateway logic
+- upload route logic
+- any other path involved
+
+5) PRODUCT/BUSINESS IMPLICATION
+Explain clearly whether the current implementation means this:
+
+A) admin override becomes the final billed token amount for that action
+OR
+B) actual OpenRouter cost is still preserved somehow
+
+Be explicit.
+Do not answer vaguely.
+
+6) RISK / EDGE CASE ANALYSIS
+Explain whether this creates the following business risk:
+- if actual provider cost is much higher than the override,
+  can the SaaS end up charging the tenant less than the real cost?
+
+If yes, say so explicitly.
+If no, explain why not.
+
+7) ADMIN UI CLARITY
+Explain exactly what the admin table currently shows per action:
+- label
+- description
+- fixed badge?
+- default badge?
+- any indication of "actual usage" vs "fixed override"?
+
+I want to know whether the current UI is fully clear, or whether a small UI clarification micro-fix is still recommended.
+
+8) FINAL STATUS
+Give a precise conclusion:
+- Is this feature technically complete and acceptable as-is?
+- Or is one last small micro-fix recommended for clarity/safety?
+
+OUTPUT FORMAT:
+- exact files touched
+- billable actions list
+- exact deduction behavior
+- source of truth
+- risk analysis
+- admin UI clarity
+- final status
