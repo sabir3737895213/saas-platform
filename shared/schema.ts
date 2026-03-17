@@ -424,6 +424,17 @@ export const tenantIntegrations = pgTable("tenant_integrations", {
 export type TenantIntegration = typeof tenantIntegrations.$inferSelect;
 
 // ── Integration Logs ──────────────────────────────────────────────────────────
+// ── Billable Action Rules ─────────────────────────────────────────────────────
+export const billableActionRules = pgTable("billable_action_rules", {
+  actionKey:  text("action_key").primaryKey(),
+  label:      text("label").notNull(),
+  description: text("description"),
+  tokenCost:  integer("token_cost"),
+  updatedAt:  timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type BillableActionRule = typeof billableActionRules.$inferSelect;
+
 export const integrationLogs = pgTable("integration_logs", {
   id:              varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId:        varchar("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),

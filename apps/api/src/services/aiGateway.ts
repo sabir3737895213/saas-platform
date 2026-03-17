@@ -47,11 +47,15 @@ export async function callOpenRouterForTenant(params: {
 
   if (usage.total_tokens > 0) {
     try {
+      const configuredCost = await storage.getBillableActionCost(purpose).catch(() => null);
+      const billedTokens = configuredCost != null && configuredCost >= 0
+        ? configuredCost
+        : usage.total_tokens;
       await storage.deductTokensAndLog(tenant.id, {
         model,
         promptTokens: usage.prompt_tokens ?? 0,
         completionTokens: usage.completion_tokens ?? 0,
-        totalTokens: usage.total_tokens,
+        totalTokens: billedTokens,
         requestId: response.data.id,
         purpose,
       });

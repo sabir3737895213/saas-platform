@@ -16,8 +16,9 @@ import {
   tenantEmailConfig as tenantEmailConfigTable,
   emailTemplates,
   integrationLogs,
+  billableActionRules,
 } from "@shared/schema";
-import type { ProviderSecret, TenantIntegration, IntegrationLog } from "@shared/schema";
+import type { ProviderSecret, TenantIntegration, IntegrationLog, BillableActionRule } from "@shared/schema";
 import type {
   Admin, InsertAdmin,
   Tenant, InsertTenant,
@@ -164,6 +165,10 @@ export interface IStorage {
   }): Promise<void>;
   getAdminSettings(): Promise<{ id: number; defaultModel: string; adminEmail: string; providerTokenCostPer1M: string | null; markupPct: string | null; sellTokenPricePer1M: string | null; currency: string | null; resendFromEmail: string | null; openrouterSiteUrl: string | null; tenantAiGlobalPrompt: string | null } | undefined>;
   updateAdminSettings(data: { defaultModel?: string; providerTokenCostPer1M?: string; markupPct?: string; sellTokenPricePer1M?: string; currency?: string; resendFromEmail?: string; openrouterSiteUrl?: string; tenantAiGlobalPrompt?: string }): Promise<void>;
+
+  getBillableActionRules(): Promise<BillableActionRule[]>;
+  upsertBillableActionRule(actionKey: string, tokenCost: number | null): Promise<void>;
+  getBillableActionCost(actionKey: string): Promise<number | null>;
 
   getTenantContext(tenantId: string): Promise<{
     tenant: Tenant | undefined;
@@ -801,6 +806,29 @@ export class DrizzleStorage implements IStorage {
       updates.updatedAt = new Date();
       await db.update(adminSettings).set(updates).where(eq(adminSettings.id, 1));
     }
+  }
+
+  async getBillableActionRules(): Promise<BillableActionRule[]> {
+    return db.select().from(billableActionRules).orderBy(billableActionRules.actionKey);
+  }
+
+  async upsertBillableActionRule(actionKey: string, tokenCost: number | null): Promise<void> {
+    await db
+      .insert(billableActionRules)
+      .values({ actionKey, label: actionKey, tokenCost, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: billableActionRules.actionKey,
+        set: { tokenCost, updatedAt: new Date() },
+      });
+  }
+
+  async getBillableActionCost(actionKey: string): Promise<number | null> {
+    const rows = await db
+      .select()
+      .from(billableActionRules)
+      .where(eq(billableActionRules.actionKey, actionKey));
+    const row = rows[0];
+    return row && row.tokenCost != null ? row.tokenCost : null;
   }
 
   async getTenantContext(tenantId: string) {

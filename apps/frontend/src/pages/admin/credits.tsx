@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminApiClient } from "@/services/api-client";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, RefreshCw, Zap, Search, ExternalLink, AlertCircle } from "lucide-react";
+import { Coins, RefreshCw, Zap, Search, ExternalLink, AlertCircle, Settings2 } from "lucide-react";
 import type { Tenant } from "@shared/schema";
 import { PLAN_LIMITS } from "@shared/schema";
 
@@ -29,6 +29,136 @@ interface OpenRouterBudget {
 
 function fmt$(n: number) {
   return `$${n.toFixed(4)}`;
+}
+
+interface BillableAction {
+  key: string;
+  label: string;
+  description: string;
+  defaultCost: string;
+  tokenCost: number | null;
+  updatedAt: string | null;
+}
+
+function BillableActionsSection() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [editCosts, setEditCosts] = useState<Record<string, string>>({});
+
+  const { data: actions, isLoading } = useQuery<BillableAction[]>({
+    queryKey: ["/api/admin/billable-actions"],
+    queryFn: async () => {
+      const r = await adminApiClient.get("/api/admin/billable-actions");
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
+    },
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async ({ key, tokenCost }: { key: string; tokenCost: number | null }) => {
+      const r = await adminApiClient.patch(`/api/admin/billable-actions/${key}`, { tokenCost });
+      return r.json();
+    },
+    onSuccess: (_data, { key }) => {
+      qc.invalidateQueries({ queryKey: ["/api/admin/billable-actions"] });
+      setEditCosts((prev) => { const next = { ...prev }; delete next[key]; return next; });
+      toast({ title: "Billing rule updated" });
+    },
+    onError: (e: any) => toast({ title: "Update failed", description: e.message, variant: "destructive" }),
+  });
+
+  function handleSave(key: string) {
+    const val = editCosts[key];
+    const cost = val === "" || val === undefined ? null : parseInt(val, 10);
+    if (val !== "" && val !== undefined && (isNaN(cost!) || cost! < 0)) {
+      toast({ title: "Invalid value", description: "Enter a non-negative integer or leave blank to reset to default.", variant: "destructive" });
+      return;
+    }
+    saveMutation.mutate({ key, tokenCost: cost });
+  }
+
+  function handleReset(key: string) {
+    saveMutation.mutate({ key, tokenCost: null });
+    setEditCosts((prev) => { const next = { ...prev }; delete next[key]; return next; });
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Settings2 className="w-4 h-4 text-muted-foreground" />
+          Token Billing Rules
+        </CardTitle>
+        <CardDescription className="text-xs mt-0.5">
+          Set a fixed token cost per action. Leave blank to charge actual AI usage (recommended for AI actions). Changes apply immediately.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+          </div>
+        ) : (
+          <div className="divide-y">
+            {(actions ?? []).map((action) => {
+              const isEditing = action.key in editCosts;
+              const displayVal = isEditing
+                ? editCosts[action.key]
+                : (action.tokenCost !== null ? String(action.tokenCost) : "");
+              const hasOverride = action.tokenCost !== null;
+              return (
+                <div key={action.key} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium" data-testid={`text-billing-label-${action.key}`}>{action.label}</span>
+                      {hasOverride ? (
+                        <Badge variant="secondary" className="text-[10px]">fixed: {action.tokenCost} tokens</Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px]">default: {action.defaultCost}</Badge>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">{action.description}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Input
+                      type="number"
+                      min={0}
+                      placeholder={action.defaultCost === "actual" ? "actual" : action.defaultCost}
+                      value={displayVal}
+                      onChange={(e) => setEditCosts((prev) => ({ ...prev, [action.key]: e.target.value }))}
+                      className="h-7 text-sm w-24 text-center"
+                      data-testid={`input-billing-rule-${action.key}`}
+                    />
+                    <Button
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => handleSave(action.key)}
+                      disabled={saveMutation.isPending || !isEditing}
+                      data-testid={`button-billing-save-${action.key}`}
+                    >
+                      Save
+                    </Button>
+                    {hasOverride && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs text-muted-foreground"
+                        onClick={() => handleReset(action.key)}
+                        disabled={saveMutation.isPending}
+                        data-testid={`button-billing-reset-${action.key}`}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 function TokenBar({ used, limit }: { used: number; limit: number }) {
@@ -308,6 +438,8 @@ export default function CreditsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <BillableActionsSection />
     </div>
   );
 }

@@ -1,0 +1,113 @@
+Now do a safe additive micro-fix for admin token deduction control.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole token system
+- Only extend the admin credits page with configurable token deduction rules
+
+TARGET:
+- /admin/credits
+- admin token/usage control system
+
+CURRENT GOAL:
+We want the admin to see all billable SaaS actions in one table and control how many tokens each action deducts.
+
+PRODUCT INTENT:
+Today, token deductions feel too rigid/hardcoded.
+We want a real admin control surface so token costs per action can be adjusted safely from the admin dashboard.
+
+REQUIREMENTS:
+
+1) BILLABLE ACTIONS TABLE
+On /admin/credits, add a new admin table showing all billable actions currently supported by the SaaS.
+
+Examples include the already-existing billable actions such as:
+- AI test
+- agent test
+- WhatsApp AI reply
+- devis generate
+- devis assistant
+- media upload
+- product upload
+- and any other real billable actions already present in the codebase
+
+Do NOT invent fake actions.
+Audit the real current billable action list from the code.
+
+2) ADMIN-EDITABLE TOKEN COST
+For each billable action, show:
+- action key
+- human-readable label/description
+- editable token cost input
+
+Admin must be able to change the token cost and save it.
+
+3) REAL SOURCE OF TRUTH
+Do not make this frontend-only.
+The token deduction rules must become a real backend-managed configuration source.
+
+Use the safest small additive design:
+- persistent storage for per-action token cost rules
+- deduction logic reads from that config
+- safe fallback to existing/default hardcoded values if no override exists yet
+
+4) SAFE VALIDATION
+Token costs must be validated:
+- non-negative
+- numeric/integer if appropriate
+- no invalid values
+- safe save/update behavior
+
+5) KEEP IT SMALL AND SAFE
+Do NOT redesign the whole credits system.
+Do NOT rebuild billing from scratch.
+Just add admin control over token deduction per billable action.
+
+6) FUTURE-READY
+Build this so later it can support:
+- per-plan overrides
+- per-tenant overrides
+- monthly pricing calibration
+- admin AI usage analysis against the rule table
+
+7) KEEP IT ADDITIVE
+Do NOT break:
+- current token tracking
+- current top-up logic
+- tenant balances
+- billing monitor
+- AI calls
+- uploads
+- existing billable action logging
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) exact current billable action list found in the code
+3) exact current token deduction flow/source of truth
+4) exact smallest safe persistent config model
+5) exact smallest safe /admin/credits UI plan
+6) how deduction logic will safely read overrides without breaking existing behavior
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) which billable actions are now visible in the admin table
+3) how admin can now control token deduction per action
+4) how the deduction logic now reads the configured values
+5) what fallback/default behavior exists
+6) confirmation that WhatsApp, conversations, devis, orders, and other SaaS services remained untouched

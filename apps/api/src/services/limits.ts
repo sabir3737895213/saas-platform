@@ -9,6 +9,7 @@ export const BILLABLE_PURPOSES = {
   WHATSAPP_REPLY:  "whatsapp_reply",
   MEDIA_UPLOAD:    "media_upload",
   PRODUCT_UPLOAD:  "product_upload",
+  OFFER_PARSE:     "offer_parse",
 } as const;
 
 export type BillablePurpose = typeof BILLABLE_PURPOSES[keyof typeof BILLABLE_PURPOSES];

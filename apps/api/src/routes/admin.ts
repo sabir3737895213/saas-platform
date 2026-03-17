@@ -794,6 +794,54 @@ router.delete("/resend-secrets", adminMiddleware(), async (req: AdminRequest, re
   }
 });
 
+// ── Billable Action Rules ─────────────────────────────────────────────────────
+const BILLABLE_ACTIONS_CATALOG: Array<{ key: string; label: string; description: string; defaultCost: string }> = [
+  { key: "whatsapp_reply",  label: "WhatsApp AI Reply",      description: "Token cost per WhatsApp message replied by AI (default: actual usage)",        defaultCost: "actual" },
+  { key: "devis_generate",  label: "Devis Generation",       description: "Token cost per AI-generated estimate (default: actual usage)",                  defaultCost: "actual" },
+  { key: "devis_assistant", label: "Devis Assistant Chat",   description: "Token cost per devis assistant message (default: actual usage)",                defaultCost: "actual" },
+  { key: "ai_test",         label: "AI Test",                description: "Token cost per admin AI test call (default: actual usage)",                     defaultCost: "actual" },
+  { key: "agent_test",      label: "Agent Test",             description: "Token cost per tenant AI agent test call (default: actual usage)",              defaultCost: "actual" },
+  { key: "support_chat",    label: "Support Chat",           description: "Token cost per support help chat message (default: actual usage)",              defaultCost: "actual" },
+  { key: "offer_parse",     label: "Offer / Product Parse",  description: "Token cost per AI offer parsing call (default: actual usage)",                  defaultCost: "actual" },
+  { key: "media_upload",    label: "Media Upload",           description: "Flat token cost per media file upload (default: 50 tokens)",                   defaultCost: "50" },
+  { key: "product_upload",  label: "Product Image Upload",   description: "Flat token cost per product image upload (default: 50 tokens)",                defaultCost: "50" },
+];
+
+router.get("/billable-actions", adminMiddleware(), async (_req: AdminRequest, res: Response) => {
+  try {
+    const dbRules = await storage.getBillableActionRules();
+    const rulesMap = new Map(dbRules.map((r) => [r.actionKey, r]));
+    const merged = BILLABLE_ACTIONS_CATALOG.map((c) => ({
+      ...c,
+      tokenCost: rulesMap.get(c.key)?.tokenCost ?? null,
+      updatedAt: rulesMap.get(c.key)?.updatedAt ?? null,
+    }));
+    res.json(merged);
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.patch("/billable-actions/:key", adminMiddleware(), async (req: AdminRequest, res: Response) => {
+  try {
+    const { key } = req.params;
+    if (!BILLABLE_ACTIONS_CATALOG.find((c) => c.key === key)) {
+      return res.status(404).json({ error: "Unknown action key" });
+    }
+    const { tokenCost } = req.body;
+    const cost = tokenCost === null || tokenCost === "" || tokenCost === undefined
+      ? null
+      : parseInt(String(tokenCost), 10);
+    if (cost !== null && (isNaN(cost) || cost < 0)) {
+      return res.status(400).json({ error: "tokenCost must be a non-negative integer or null" });
+    }
+    await storage.upsertBillableActionRule(key, cost);
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Resend Connection Test ────────────────────────────────────────────────────
 router.post("/test-resend", adminMiddleware(), async (req: AdminRequest, res: Response) => {
   try {

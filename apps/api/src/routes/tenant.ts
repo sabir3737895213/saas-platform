@@ -244,8 +244,9 @@ router.post("/products/upload-image", imageUpload.single("image"), async (req: A
   if (!req.file) return res.status(400).json({ error: "No image uploaded" });
   const diskPath = path.join(PRODUCT_UPLOADS_DIR, req.file.filename);
 
+  const productUploadCost = (await storage.getBillableActionCost(BILLABLE_PURPOSES.PRODUCT_UPLOAD).catch(() => null)) ?? FLAT_UPLOAD_TOKENS;
   const remaining = getRemainingTokens(req.tenant!);
-  if (remaining < FLAT_UPLOAD_TOKENS) {
+  if (remaining < productUploadCost) {
     try { fs.unlinkSync(diskPath); } catch {}
     return res.status(402).json({ error: "Insufficient token balance. Please top up to upload files." });
   }
@@ -255,7 +256,7 @@ router.post("/products/upload-image", imageUpload.single("image"), async (req: A
       model: "platform",
       promptTokens: 0,
       completionTokens: 0,
-      totalTokens: FLAT_UPLOAD_TOKENS,
+      totalTokens: productUploadCost,
       purpose: BILLABLE_PURPOSES.PRODUCT_UPLOAD,
     });
     const url = `/api/uploads/products/${req.file.filename}`;
@@ -309,8 +310,9 @@ router.post("/media/upload", (req: AuthRequest, res: Response) => {
 
     const diskPath = path.join(MEDIA_UPLOADS_DIR, req.file.filename);
 
+    const mediaUploadCost = (await storage.getBillableActionCost(BILLABLE_PURPOSES.MEDIA_UPLOAD).catch(() => null)) ?? FLAT_UPLOAD_TOKENS;
     const remaining = getRemainingTokens(req.tenant!);
-    if (remaining < FLAT_UPLOAD_TOKENS) {
+    if (remaining < mediaUploadCost) {
       try { fs.unlinkSync(diskPath); } catch {}
       return res.status(402).json({ error: "Insufficient token balance. Please top up to upload files." });
     }
@@ -337,7 +339,7 @@ router.post("/media/upload", (req: AuthRequest, res: Response) => {
         model: "platform",
         promptTokens: 0,
         completionTokens: 0,
-        totalTokens: FLAT_UPLOAD_TOKENS,
+        totalTokens: mediaUploadCost,
         purpose: BILLABLE_PURPOSES.MEDIA_UPLOAD,
       });
     } catch (e: any) {
