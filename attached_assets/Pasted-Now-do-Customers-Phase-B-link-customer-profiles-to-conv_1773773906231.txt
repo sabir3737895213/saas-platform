@@ -1,0 +1,117 @@
+Now do Customers Phase B — link customer profiles to conversations, devis/quotes, and orders.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole CRM/customer system
+- Build this as a small safe customer-detail upgrade only
+
+TARGET:
+- /customers
+- /customers/:id
+- customer detail page linked-record sections
+
+CURRENT GOAL:
+Customers already has:
+- richer customer model
+- scalable customer list
+- customer detail page
+- customer linking in devis
+
+Now we need the customer detail page to show the linked business activity for that customer:
+- conversations
+- devis/quotes
+- orders
+
+IMPORTANT PRODUCT DIRECTION:
+Do this as micro-fix style.
+Do NOT build a full CRM timeline engine yet.
+Do NOT overbuild.
+Only make the customer detail page more useful and professional.
+
+REQUIREMENTS:
+
+1) LINKED CONVERSATIONS
+Show conversations related to this customer, if available.
+
+At minimum:
+- conversation identifier/title if available
+- last activity / updated time
+- small status/context if already available
+- safe link/open action if the app already has a conversation detail route
+
+2) LINKED DEVIS / QUOTES
+Show devis/quotes related to this customer, if available.
+
+At minimum:
+- devis reference/title
+- date
+- amount/total if available
+- workflow stage/status if already available
+- safe open action
+
+3) LINKED ORDERS
+Show orders related to this customer, if available.
+
+At minimum:
+- order reference/title
+- date
+- amount/total if available
+- status if available
+- safe open action
+
+4) KEEP IT EFFICIENT
+Do NOT fetch unrelated data for all customers.
+Only fetch linked records for the currently opened customer detail page.
+
+5) KEEP IT SMALL
+Do NOT implement a full activity timeline yet.
+Simple professional linked-record sections/cards/tables are enough.
+
+6) KEEP IT FUTURE-READY
+Structure this so later we can add:
+- customer AI context
+- timeline/activity feed
+- quick actions
+- deeper CRM summaries
+
+7) KEEP IT ADDITIVE
+Do NOT break:
+- scalable /customers list
+- customer detail page
+- customer edit flow
+- devis/customer linking
+- orders
+- conversations
+- WhatsApp flows
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current customer detail data flow
+3) what linkage already exists in the DB/model for conversations, devis, and orders
+4) exact smallest safe implementation plan
+5) how this stays efficient for large datasets
+6) how this stays additive without affecting other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how conversations are now linked on the customer detail page
+3) how devis/orders are now linked on the customer detail page
+4) how the customer detail page is now more useful/professional
+5) confirmation that the scalable /customers list remained untouched
+6) confirmation that WhatsApp, conversations core flows, devis generation, and orders remained untouched

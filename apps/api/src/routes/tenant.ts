@@ -2378,6 +2378,33 @@ router.delete("/customers/:id", async (req: AuthRequest, res: Response) => {
   } catch (e: any) { res.status(500).json({ error: e.message }); }
 });
 
+router.get("/customers/:id/conversation", async (req: AuthRequest, res: Response) => {
+  try {
+    const customer = await storage.getCustomer(req.params.id);
+    if (!customer || customer.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Customer not found" });
+    const conv = await storage.getConversationByCustomer(req.tenant!.id, req.params.id);
+    res.json(conv ?? null);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/customers/:id/devis", async (req: AuthRequest, res: Response) => {
+  try {
+    const customer = await storage.getCustomer(req.params.id);
+    if (!customer || customer.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Customer not found" });
+    const list = await storage.getDevisByCustomer(req.tenant!.id, req.params.id);
+    res.json(list);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/customers/:id/orders", async (req: AuthRequest, res: Response) => {
+  try {
+    const customer = await storage.getCustomer(req.params.id);
+    if (!customer || customer.tenantId !== req.tenant!.id) return res.status(404).json({ error: "Customer not found" });
+    const list = await storage.getOrdersByCustomer(req.tenant!.id, req.params.id);
+    res.json(list);
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
 // ── Orders ────────────────────────────────────────────────────────────────────
 const VALID_ORDER_STATUSES = ["pending", "confirmed", "completed", "cancelled"] as const;
 

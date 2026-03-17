@@ -69,6 +69,7 @@ export interface IStorage {
   deleteCustomer(id: string): Promise<void>;
 
   getOrders(tenantId: string): Promise<Order[]>;
+  getOrdersByCustomer(tenantId: string, customerId: string): Promise<Order[]>;
   getOrder(id: string): Promise<Order | undefined>;
   createOrder(data: InsertOrder): Promise<Order>;
   updateOrderStatus(id: string, status: string): Promise<Order>;
@@ -197,6 +198,7 @@ export interface IStorage {
   getDevisSettings(tenantId: string): Promise<DevisSettings | undefined>;
   upsertDevisSettings(data: InsertDevisSettings): Promise<DevisSettings>;
   getDevisList(tenantId: string): Promise<Array<Devis & { customerName?: string | null; customerCompanyName?: string | null }>>;
+  getDevisByCustomer(tenantId: string, customerId: string): Promise<Array<Devis & { customerName?: string | null; customerCompanyName?: string | null }>>;
   getDevis(id: string): Promise<Devis | undefined>;
   createDevis(data: InsertDevis): Promise<Devis>;
   updateDevis(id: string, data: Partial<InsertDevis>): Promise<Devis>;
@@ -393,6 +395,12 @@ export class DrizzleStorage implements IStorage {
   // ── Orders ─────────────────────────────────────────────────────────────────
   async getOrders(tenantId: string) {
     return db.select().from(orders).where(eq(orders.tenantId, tenantId)).orderBy(desc(orders.createdAt)) as Promise<Order[]>;
+  }
+
+  async getOrdersByCustomer(tenantId: string, customerId: string) {
+    return db.select().from(orders)
+      .where(and(eq(orders.tenantId, tenantId), eq(orders.customerId, customerId)))
+      .orderBy(desc(orders.createdAt)) as Promise<Order[]>;
   }
 
   async getOrder(id: string) {
@@ -1015,6 +1023,45 @@ export class DrizzleStorage implements IStorage {
       .from(devisTable)
       .leftJoin(customers, eq(devisTable.customerId, customers.id))
       .where(eq(devisTable.tenantId, tenantId))
+      .orderBy(desc(devisTable.createdAt));
+    return rows as Array<Devis & { customerName?: string | null; customerCompanyName?: string | null }>;
+  }
+
+  async getDevisByCustomer(tenantId: string, customerId: string) {
+    const rows = await db
+      .select({
+        id: devisTable.id,
+        tenantId: devisTable.tenantId,
+        title: devisTable.title,
+        countryCode: devisTable.countryCode,
+        currency: devisTable.currency,
+        language: devisTable.language,
+        vatRate: devisTable.vatRate,
+        items: devisTable.items,
+        globalAssumptions: devisTable.globalAssumptions,
+        clientQuestions: devisTable.clientQuestions,
+        exclusions: devisTable.exclusions,
+        pricingNotes: devisTable.pricingNotes,
+        subtotal: devisTable.subtotal,
+        vatAmount: devisTable.vatAmount,
+        total: devisTable.total,
+        userRequest: devisTable.userRequest,
+        status: devisTable.status,
+        city: devisTable.city,
+        marginPct: devisTable.marginPct,
+        tradeTypes: devisTable.tradeTypes,
+        estimateNumber: devisTable.estimateNumber,
+        description: devisTable.description,
+        customerId: devisTable.customerId,
+        workflowStage: devisTable.workflowStage,
+        createdAt: devisTable.createdAt,
+        updatedAt: devisTable.updatedAt,
+        customerName: customers.name,
+        customerCompanyName: customers.companyName,
+      })
+      .from(devisTable)
+      .leftJoin(customers, eq(devisTable.customerId, customers.id))
+      .where(and(eq(devisTable.tenantId, tenantId), eq(devisTable.customerId, customerId)))
       .orderBy(desc(devisTable.createdAt));
     return rows as Array<Devis & { customerName?: string | null; customerCompanyName?: string | null }>;
   }
