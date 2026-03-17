@@ -13,7 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import {
   Plug, Info, CheckCircle2, AlertTriangle, Clock, RefreshCw,
   Activity, ChevronRight, Zap, Calendar, Mail, ExternalLink,
-  Settings2, Unplug, ShieldCheck, CalendarDays, Loader2,
+  Settings2, Unplug, ShieldCheck, CalendarDays, Loader2, Copy, RotateCcw,
 } from "lucide-react";
 import { SiShopify, SiStripe, SiSlack, SiHubspot, SiGooglesheets, SiZapier, SiGooglecalendar, SiWoocommerce } from "react-icons/si";
 import { useToast } from "@/hooks/use-toast";
@@ -78,6 +78,20 @@ interface SlackStatus {
 }
 
 interface SlackChannel { id: string; name: string; isPrivate: boolean; memberCount: number }
+
+interface ZapierStatus {
+  connected: boolean;
+  configured: boolean;
+  webhook_url: string | null;
+  mode: "receive" | "send" | "both";
+  outbound_url: string | null;
+  last_payload_at: string | null;
+  zap_count: number;
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  errorCount: number;
+}
 
 interface WooCommerceStatus {
   connected: boolean;
@@ -827,6 +841,361 @@ function GoogleSheetsDashboard({ open, onClose }: { open: boolean; onClose: () =
                         log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
                       }`}
                       data-testid={`gsheets-log-${log.id}`}
+                    >
+                      <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                          <span className="font-medium capitalize">{log.eventType.replace(/_/g, " ")}</span>
+                          <Badge variant="outline" className="text-[9px] h-4 px-1">{log.status}</Badge>
+                          {log.durationMs != null && <span className="text-muted-foreground">{log.durationMs}ms</span>}
+                        </div>
+                        {log.message && <p className="text-muted-foreground truncate">{log.message}</p>}
+                      </div>
+                      <span className="text-muted-foreground/60 shrink-0">{timeAgo(log.createdAt)}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Zapier Dashboard Dialog ───────────────────────────────────────────────────
+function ZapierDashboard({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [outboundInput, setOutboundInput] = useState("");
+
+  const { data: status, isLoading: statusLoading } = useQuery<ZapierStatus>({
+    queryKey: ["/api/tenant/integrations/zapier/status"],
+    queryFn: async () => {
+      const r = await fetch("/api/tenant/integrations/zapier/status", { credentials: "include" });
+      return r.json();
+    },
+    enabled: open,
+    refetchInterval: open ? 15000 : false,
+  });
+
+  const { data: logs = [], isLoading: logsLoading } = useQuery<IntegrationLog[]>({
+    queryKey: ["/api/tenant/integrations", "Zapier", "logs"],
+    queryFn: async () => {
+      const r = await fetch(`/api/tenant/integrations/${encodeURIComponent("Zapier")}/logs`, { credentials: "include" });
+      const d = await r.json();
+      return Array.isArray(d) ? d : [];
+    },
+    enabled: open,
+  });
+
+  const connectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/zapier/connect");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Zapier activated!", description: "Your webhook URL is ready to use in Zaps." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/zapier/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Zapier", "logs"] });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const rotateMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/zapier/rotate-token");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Token rotated", description: "Update the URL in all your Zaps." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/zapier/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Zapier", "logs"] });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const checkMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/zapier/check");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Webhook verified", description: "Endpoint is reachable and responding." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/zapier/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Zapier", "logs"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+    },
+    onError: (e: any) => toast({ title: "Check failed", description: e.message, variant: "destructive" }),
+  });
+
+  const settingsMutation = useMutation({
+    mutationFn: async (body: { mode?: string; outbound_url?: string }) => {
+      const r = await apiRequest("PATCH", "/api/tenant/integrations/zapier/settings", body);
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Settings saved" });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/zapier/status"] });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest("POST", "/api/tenant/integrations/zapier/disconnect");
+      return r.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Disconnected", description: "Zapier webhook deactivated." });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/zapier/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations/status"] });
+      qc.invalidateQueries({ queryKey: ["/api/tenant/integrations", "Zapier", "logs"] });
+      onClose();
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const copyUrl = () => {
+    if (status?.webhook_url) {
+      navigator.clipboard.writeText(status.webhook_url);
+      toast({ title: "Copied!", description: "Webhook URL copied to clipboard." });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <SiZapier className="w-5 h-5 text-orange-500" />
+            Zapier
+          </DialogTitle>
+        </DialogHeader>
+
+        {statusLoading ? (
+          <div className="space-y-3">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+        ) : (
+          <Tabs defaultValue="status">
+            <TabsList className="grid grid-cols-3 w-full">
+              <TabsTrigger value="status">Status</TabsTrigger>
+              <TabsTrigger value="settings" disabled={!status?.connected}>Settings</TabsTrigger>
+              <TabsTrigger value="logs">Activity</TabsTrigger>
+            </TabsList>
+
+            {/* ── Status tab ─────────────────────────────────────────── */}
+            <TabsContent value="status" className="space-y-4 pt-2">
+              {!status?.connected ? (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2.5 p-3 rounded-lg bg-muted/40 border border-border/50 text-xs text-muted-foreground">
+                    <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-orange-400" />
+                    <div>
+                      <p className="font-medium text-foreground mb-1">How Zapier works here</p>
+                      <p>Click Activate to generate a unique webhook URL. Paste it as a <strong>Catch Hook</strong> trigger in any Zap — no extra Zapier app or credentials needed.</p>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full text-xs"
+                    onClick={() => connectMutation.mutate()}
+                    disabled={connectMutation.isPending}
+                    data-testid="button-zapier-activate"
+                  >
+                    {connectMutation.isPending
+                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Activating…</>
+                      : <><SiZapier className="w-3.5 h-3.5 mr-1.5" />Activate Zapier Webhook</>}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-emerald-700">Active</p>
+                      <p className="text-xs text-muted-foreground">
+                        {status.zap_count > 0
+                          ? `${status.zap_count} payload${status.zap_count > 1 ? "s" : ""} received`
+                          : "No payloads received yet — paste the URL below into your Zap"}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] capitalize">{status.mode}</Badge>
+                  </div>
+
+                  {/* Webhook URL copy box */}
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium">Your Webhook URL</p>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 bg-muted/40 border border-border/50 rounded-lg px-3 py-2 text-[11px] font-mono truncate text-muted-foreground">
+                        {status.webhook_url ?? "—"}
+                      </div>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="shrink-0 h-8 w-8"
+                        onClick={copyUrl}
+                        title="Copy URL"
+                        data-testid="button-zapier-copy-url"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">
+                      Use this URL as a <strong>Catch Hook</strong> trigger in Zapier. Keep it private.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { label: "Activated",    value: timeAgo(status.connectedAt),    icon: CheckCircle2 },
+                      { label: "Last verified",value: timeAgo(status.lastSyncAt),     icon: ShieldCheck  },
+                      { label: "Last payload", value: timeAgo(status.last_payload_at),icon: Activity     },
+                      { label: "Total payloads",value: String(status.zap_count),      icon: Zap          },
+                    ].map(({ label, value, icon: Icon }) => (
+                      <div key={label} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs">
+                        <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <div>
+                          <p className="text-muted-foreground">{label}</p>
+                          <p className="font-medium">{value}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {status?.lastError && (
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/5 border border-red-500/15 text-xs text-red-600">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium mb-0.5">Last error</p>
+                    <p className="text-red-500/80">{status.lastError}</p>
+                  </div>
+                </div>
+              )}
+
+              {status?.connected && (
+                <>
+                  <Separator />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 text-xs"
+                      onClick={() => checkMutation.mutate()}
+                      disabled={checkMutation.isPending}
+                      data-testid="button-zapier-check"
+                    >
+                      {checkMutation.isPending
+                        ? <><Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />Checking…</>
+                        : <><ShieldCheck className="w-3.5 h-3.5 mr-1.5" />Verify Endpoint</>}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs"
+                      onClick={() => rotateMutation.mutate()}
+                      disabled={rotateMutation.isPending}
+                      title="Rotate webhook token (invalidates old URL)"
+                      data-testid="button-zapier-rotate"
+                    >
+                      {rotateMutation.isPending
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <RotateCcw className="w-3.5 h-3.5" />}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-red-500 hover:bg-red-500/10 hover:text-red-600"
+                      onClick={() => disconnectMutation.mutate()}
+                      disabled={disconnectMutation.isPending}
+                      data-testid="button-zapier-disconnect"
+                    >
+                      {disconnectMutation.isPending
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <><Unplug className="w-3.5 h-3.5 mr-1" />Deactivate</>}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </TabsContent>
+
+            {/* ── Settings tab ───────────────────────────────────────── */}
+            <TabsContent value="settings" className="space-y-4 pt-2">
+              <div>
+                <p className="text-sm font-medium mb-1">Webhook Mode</p>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Choose how Zapier and WhatsDash exchange data.
+                </p>
+                <Select
+                  value={status?.mode ?? "receive"}
+                  onValueChange={(v) => settingsMutation.mutate({ mode: v })}
+                >
+                  <SelectTrigger data-testid="select-zapier-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="receive">Receive — Zapier sends data to WhatsDash</SelectItem>
+                    <SelectItem value="send">Send — WhatsDash triggers Zapier automations</SelectItem>
+                    <SelectItem value="both">Both — bidirectional automation</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium">Outbound Webhook URL (optional)</p>
+                <p className="text-xs text-muted-foreground">
+                  For <strong>Send</strong> or <strong>Both</strong> modes — paste your Zapier Catch Hook URL here so WhatsDash can trigger your Zaps.
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    value={outboundInput !== "" ? outboundInput : (status?.outbound_url ?? "")}
+                    onChange={(e) => setOutboundInput(e.target.value)}
+                    placeholder="https://hooks.zapier.com/hooks/catch/…"
+                    className="text-sm h-9 font-mono text-xs"
+                    data-testid="input-zapier-outbound-url"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 text-xs"
+                    onClick={() => {
+                      settingsMutation.mutate({ outbound_url: outboundInput });
+                      setOutboundInput("");
+                    }}
+                    disabled={!outboundInput || settingsMutation.isPending}
+                    data-testid="button-zapier-save-outbound"
+                  >
+                    Save
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/30 border border-border/40 text-xs text-muted-foreground">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                Your webhook URL is unique and private — treat it like a password.
+              </div>
+            </TabsContent>
+
+            {/* ── Activity tab ────────────────────────────────────────── */}
+            <TabsContent value="logs" className="pt-2">
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                {logsLoading ? (
+                  <div className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+                ) : logs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
+                    <Activity className="w-8 h-8 text-muted-foreground/30" />
+                    <p className="text-sm text-muted-foreground">No activity yet</p>
+                  </div>
+                ) : (
+                  logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs ${
+                        log.status === "error" ? "border-red-500/20 bg-red-500/5" : "border-border/40 bg-muted/20"
+                      }`}
+                      data-testid={`zapier-log-${log.id}`}
                     >
                       <div className={`w-2 h-2 rounded-full mt-1 shrink-0 ${log.status === "error" ? "bg-red-500" : "bg-emerald-500"}`} />
                       <div className="flex-1 min-w-0">
@@ -2223,7 +2592,7 @@ function IntegrationCard({
   if (!meta) return null;
   const { Icon, color, desc, category } = meta;
   const hasError = status.errorCount > 0 && !!status.lastError;
-  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack", "Stripe", "Shopify", "WooCommerce"].includes(status.name);
+  const isRealProvider = ["Google Calendar", "Google Sheets", "Slack", "Stripe", "Shopify", "WooCommerce", "Zapier"].includes(status.name);
 
   return (
     <Card
@@ -2373,6 +2742,7 @@ export default function Integrations() {
   const [stripeOpen, setStripeOpen]   = useState(false);
   const [shopifyOpen, setShopifyOpen] = useState(false);
   const [wooOpen, setWooOpen]         = useState(false);
+  const [zapierOpen, setZapierOpen]   = useState(false);
   const [location, setLocation]       = useLocation();
   const { toast } = useToast();
 
@@ -2516,6 +2886,7 @@ export default function Integrations() {
                   : s.name === "Stripe"         ? () => setStripeOpen(true)
                   : s.name === "Shopify"        ? () => setShopifyOpen(true)
                   : s.name === "WooCommerce"   ? () => setWooOpen(true)
+                  : s.name === "Zapier"        ? () => setZapierOpen(true)
                   : undefined
                 }
               />
@@ -2544,6 +2915,7 @@ export default function Integrations() {
                   : s.name === "Stripe"         ? () => setStripeOpen(true)
                   : s.name === "Shopify"        ? () => setShopifyOpen(true)
                   : s.name === "WooCommerce"   ? () => setWooOpen(true)
+                  : s.name === "Zapier"        ? () => setZapierOpen(true)
                   : undefined
                 }
               />
@@ -2605,7 +2977,8 @@ export default function Integrations() {
       {/* Stripe Dashboard */}
       <StripeDashboard  open={stripeOpen}  onClose={() => setStripeOpen(false)}  />
       <ShopifyDashboard    open={shopifyOpen} onClose={() => setShopifyOpen(false)} />
-      <WooCommerceDashboard open={wooOpen}    onClose={() => setWooOpen(false)} />
+      <WooCommerceDashboard open={wooOpen}      onClose={() => setWooOpen(false)} />
+      <ZapierDashboard      open={zapierOpen}  onClose={() => setZapierOpen(false)} />
 
       {/* Slack Dashboard */}
       <SlackDashboard open={slackOpen} onClose={() => setSlackOpen(false)} />

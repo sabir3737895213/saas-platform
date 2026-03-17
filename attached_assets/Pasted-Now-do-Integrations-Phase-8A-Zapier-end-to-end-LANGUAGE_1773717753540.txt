@@ -1,0 +1,130 @@
+Now do Integrations Phase 8A — Zapier end-to-end.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Build only Zapier in this phase
+- Do NOT implement Infomaniak yet
+- Reuse the integrations foundation from Phase 1
+- Reuse the tenant-facing UX principle used for Google Calendar, Google Sheets, Slack, Stripe, Shopify, and WooCommerce:
+  - tenants should never see platform app credentials/secrets
+  - only a normal connect/configure experience
+
+TARGET:
+- /integrations
+- Zapier integration detail/control flow
+- tenant-level connection/config/logging
+- safe future-ready automation foundation
+
+CURRENT GOAL:
+Implement the next real provider end-to-end using the unified integrations foundation:
+Zapier.
+
+IMPORTANT PRODUCT NOTE:
+Zapier is not like Google Calendar or Shopify.
+It is an automation connector layer.
+So this phase should focus on a clean, realistic Zapier foundation — not on building a huge automation engine.
+
+PHASE 8A REQUIREMENTS:
+
+1) REAL ZAPIER CONNECTION MODEL
+Audit the safest realistic way to support Zapier for this SaaS.
+Choose the smallest production-safe approach.
+
+Possible directions:
+- Zapier webhook/catch hook foundation
+- Zapier app/API key style connection
+- or another realistic Zapier-compatible pattern
+
+Pick the most professional small foundation and explain why.
+
+2) SAFE SECRET / CONFIG HANDLING
+Do NOT expose raw secrets/tokens to the frontend.
+Use the correct separation:
+- platform-level Zapier app/webhook configuration handled by the SaaS/admin where needed
+- tenant-level Zapier connection/config handled cleanly in the UI
+- sensitive values stored safely/encrypted if needed
+- general settings/config separate from secrets
+
+3) TENANT-FACING CONNECT / CONFIG UX
+The tenant should get a professional, simple setup experience.
+No developer-style confusion.
+
+At minimum, after this phase the tenant should be able to:
+- open Zapier from /integrations
+- understand whether it is configured
+- configure the smallest safe Zapier connection/foundation
+- verify/check it
+- disconnect/reset if needed
+
+4) BASIC ZAPIER SETTINGS
+Allow only the smallest useful settings layer, such as:
+- webhook or endpoint info if that is the chosen model
+- usage mode / automation mode if useful
+- safe config summary
+
+Do NOT overbuild.
+
+5) ZAPIER DASHBOARD
+When opening Zapier from /integrations, show a real provider dashboard with at minimum:
+- connection/configuration status
+- setup summary
+- last successful check if available
+- recent activity/logs
+- last error if any
+
+6) PROVIDER-AWARE TEST / CHECK
+Add a real provider-aware check/test flow for Zapier.
+It should verify that the chosen Zapier setup/foundation is valid.
+
+7) FUTURE-READY FOUNDATION
+Do NOT build the full automation engine yet.
+Do NOT implement all trigger/action workflows yet.
+
+But structure this so later we can support:
+- Zapier-triggered SaaS actions
+- outbound webhooks
+- automation recipes
+- event-based integrations
+- AI-readable automation summaries
+
+8) LOGGING
+Use the shared integration log/run foundation from Phase 1.
+Zapier actions should write meaningful logs/events.
+
+9) KEEP IT SMALL AND SAFE
+This is not a full automation platform yet.
+This is only the Zapier integration foundation built properly on the shared architecture.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) which parts of the existing integrations foundation will be reused
+3) which Zapier connection approach you chose and why
+4) exact smallest safe secret-handling plan
+5) exact smallest safe settings plan
+6) exact smallest safe dashboard/log UI plan
+7) how this stays additive and does not affect other services
+
+AFTER EDITING:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how Zapier setup/connection now works
+3) how any secrets/config are stored safely
+4) what Zapier settings now exist
+5) how the Zapier dashboard/logs now work
+6) whether a provider-aware test/check was added
+7) confirmation that Google Calendar, Google Sheets, Slack, Stripe, Shopify, WooCommerce, and other SaaS services remained untouched

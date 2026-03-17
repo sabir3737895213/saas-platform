@@ -62,6 +62,12 @@ import {
   type StripeConnectConfig,
 } from "../lib/stripe-connect.js";
 import {
+  isZapierConfigured,
+  generateWebhookToken,
+  buildWebhookUrl,
+  type ZapierConfig,
+} from "../lib/zapier.js";
+import {
   isWooCommerceConfigured,
   normalizeSiteUrl as normalizeWooUrl,
   isValidSiteUrl as isValidWooUrl,
@@ -351,7 +357,7 @@ const KNOWN_INTEGRATIONS = [
   { name: "Shopify",         label: "Shopify",         available: true  },
   { name: "WooCommerce",     label: "WooCommerce",     available: true  },
   { name: "HubSpot",         label: "HubSpot",         available: false },
-  { name: "Zapier",          label: "Zapier",          available: false },
+  { name: "Zapier",          label: "Zapier",          available: true  },
 ] as const;
 
 const GCAL_NAME = "Google Calendar";
@@ -1509,6 +1515,182 @@ router.post("/integrations/woocommerce/disconnect", async (req: AuthRequest, res
       eventType: "disconnect",
       status: "ok",
       message: "WooCommerce disconnected",
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Zapier Routes ─────────────────────────────────────────────────────────────
+const ZAPIER_NAME = "Zapier";
+
+router.post("/integrations/zapier/connect", async (req: AuthRequest, res: Response) => {
+  try {
+    const existing = await storage.getTenantIntegration(req.tenant!.id, ZAPIER_NAME);
+    const existingCfg = (existing?.config ?? {}) as ZapierConfig;
+    // Keep existing token if already connected — regenerate only if requested or not present
+    const token = existingCfg.webhook_token ?? generateWebhookToken();
+    const webhookUrl = buildWebhookUrl(token, req as any);
+    const newConfig: ZapierConfig = {
+      ...existingCfg,
+      webhook_token: token,
+      mode: existingCfg.mode ?? "receive",
+    };
+    await storage.setTenantIntegrationStatus(req.tenant!.id, ZAPIER_NAME, true);
+    await storage.updateTenantIntegration(req.tenant!.id, ZAPIER_NAME, {
+      config: newConfig as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: ZAPIER_NAME,
+      eventType: "connect",
+      status: "ok",
+      message: "Zapier webhook endpoint activated",
+    });
+    res.json({ ok: true, webhookUrl });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/zapier/rotate-token", async (req: AuthRequest, res: Response) => {
+  try {
+    const existing = await storage.getTenantIntegration(req.tenant!.id, ZAPIER_NAME);
+    if (!existing?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (existing.config ?? {}) as ZapierConfig;
+    const newToken = generateWebhookToken();
+    const webhookUrl = buildWebhookUrl(newToken, req as any);
+    await storage.updateTenantIntegration(req.tenant!.id, ZAPIER_NAME, {
+      config: { ...cfg, webhook_token: newToken } as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: ZAPIER_NAME,
+      eventType: "rotate_token",
+      status: "ok",
+      message: "Webhook token rotated — update your Zap URL",
+    });
+    res.json({ ok: true, webhookUrl });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.get("/integrations/zapier/status", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, ZAPIER_NAME);
+    const cfg = (row?.config ?? {}) as ZapierConfig;
+    const webhookUrl = cfg.webhook_token ? buildWebhookUrl(cfg.webhook_token, req as any) : null;
+    res.json({
+      connected:        row?.connected ?? false,
+      configured:       isZapierConfigured(),
+      webhook_url:      webhookUrl,
+      mode:             cfg.mode ?? "receive",
+      outbound_url:     cfg.outbound_url ?? null,
+      last_payload_at:  cfg.last_payload_at ?? null,
+      zap_count:        cfg.zap_count ?? 0,
+      connectedAt:      row?.connectedAt ?? null,
+      lastSyncAt:       row?.lastSyncAt ?? null,
+      lastError:        row?.lastError ?? null,
+      errorCount:       row?.errorCount ?? 0,
+    });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.patch("/integrations/zapier/settings", async (req: AuthRequest, res: Response) => {
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, ZAPIER_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const schema = z.object({
+      mode:         z.enum(["receive", "send", "both"]).optional(),
+      outbound_url: z.string().url().optional().or(z.literal("")),
+    });
+    const body = schema.parse(req.body);
+    const cfg = (row.config ?? {}) as ZapierConfig;
+    await storage.updateTenantIntegration(req.tenant!.id, ZAPIER_NAME, {
+      config: {
+        ...cfg,
+        ...(body.mode         !== undefined ? { mode: body.mode }                     : {}),
+        ...(body.outbound_url !== undefined ? { outbound_url: body.outbound_url || undefined } : {}),
+      } as Record<string, unknown>,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: ZAPIER_NAME,
+      eventType: "settings_update",
+      status: "ok",
+      message: `Settings updated: mode=${body.mode ?? cfg.mode}`,
+    });
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e.message }); }
+});
+
+router.post("/integrations/zapier/check", async (req: AuthRequest, res: Response) => {
+  const t0 = Date.now();
+  try {
+    const row = await storage.getTenantIntegration(req.tenant!.id, ZAPIER_NAME);
+    if (!row?.connected) return res.status(400).json({ error: "Not connected" });
+    const cfg = (row.config ?? {}) as ZapierConfig;
+    if (!cfg.webhook_token) return res.status(400).json({ error: "No webhook token found — please reconnect." });
+
+    const webhookUrl = buildWebhookUrl(cfg.webhook_token, req as any);
+    // Self-ping: verify the webhook endpoint is reachable and returns 200
+    const testPayload = { event: "test", source: "whatsdash", timestamp: new Date().toISOString() };
+    const pingResp = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Zapier-Test": "1" },
+      body: JSON.stringify(testPayload),
+      signal: AbortSignal.timeout(8_000),
+    });
+    const duration = Date.now() - t0;
+
+    if (!pingResp.ok) {
+      throw new Error(`Webhook endpoint returned ${pingResp.status}`);
+    }
+
+    await storage.updateTenantIntegration(req.tenant!.id, ZAPIER_NAME, {
+      lastSyncAt: new Date(),
+      lastError:  null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: ZAPIER_NAME,
+      eventType: "check",
+      status: "ok",
+      message: `Webhook endpoint reachable (${pingResp.status}) — self-ping OK`,
+      durationMs: duration,
+    });
+    res.json({ ok: true, status: pingResp.status, duration });
+  } catch (e: any) {
+    const row = await storage.getTenantIntegration(req.tenant!.id, ZAPIER_NAME).catch(() => null);
+    await storage.updateTenantIntegration(req.tenant!.id, ZAPIER_NAME, {
+      lastError:  e.message,
+      errorCount: (row?.errorCount ?? 0) + 1,
+    }).catch(() => {});
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: ZAPIER_NAME,
+      eventType: "check",
+      status: "error",
+      message: e.message,
+      durationMs: Date.now() - t0,
+    }).catch(() => {});
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.post("/integrations/zapier/disconnect", async (req: AuthRequest, res: Response) => {
+  try {
+    await storage.setTenantIntegrationStatus(req.tenant!.id, ZAPIER_NAME, false);
+    await storage.updateTenantIntegration(req.tenant!.id, ZAPIER_NAME, {
+      config: {} as Record<string, unknown>,
+      lastError: null,
+      errorCount: 0,
+    });
+    await storage.addIntegrationLog({
+      tenantId: req.tenant!.id,
+      integrationName: ZAPIER_NAME,
+      eventType: "disconnect",
+      status: "ok",
+      message: "Zapier webhook disconnected — old URL is now invalid",
     });
     res.json({ ok: true });
   } catch (e: any) { res.status(500).json({ error: e.message }); }

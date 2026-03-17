@@ -215,6 +215,7 @@ export interface IStorage {
   deleteMediaItem(id: string): Promise<void>;
 
   getTenantIntegrations(tenantId: string): Promise<TenantIntegration[]>;
+  findIntegrationByZapierToken(token: string): Promise<TenantIntegration | null>;
   setTenantIntegrationStatus(tenantId: string, integrationName: string, connected: boolean): Promise<TenantIntegration>;
 
   // ── Password Reset ─────────────────────────────────────────────────────────
@@ -1111,6 +1112,20 @@ export class DrizzleStorage implements IStorage {
       .select()
       .from(tenantIntegrations)
       .where(eq(tenantIntegrations.tenantId, tenantId));
+  }
+
+  async findIntegrationByZapierToken(token: string): Promise<TenantIntegration | null> {
+    const rows = await db
+      .select()
+      .from(tenantIntegrations)
+      .where(
+        and(
+          eq(tenantIntegrations.integrationName, "Zapier"),
+          sql`${tenantIntegrations.config}->>'webhook_token' = ${token}`,
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
   }
 
   async getTenantIntegration(tenantId: string, integrationName: string): Promise<TenantIntegration | null> {

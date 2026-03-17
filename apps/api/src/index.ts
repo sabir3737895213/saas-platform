@@ -53,6 +53,42 @@ app.use("/api/webhooks", express.raw({ type: "application/json" }), webhookRoute
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
+// ── Public Zapier webhook receiver ────────────────────────────────────────────
+app.post("/api/zapier/:token", async (req: Request, res: Response) => {
+  const { token } = req.params;
+  if (!token || token.length < 32) return res.status(400).json({ error: "Invalid token" });
+  try {
+    const row = await storage.findIntegrationByZapierToken(token);
+    if (!row || !row.connected) return res.status(404).json({ error: "Unknown or inactive webhook" });
+    const cfg = (row.config ?? {}) as Record<string, any>;
+    const payload = req.body ?? {};
+    const isTest = req.headers["x-zapier-test"] === "1";
+
+    if (!isTest) {
+      const updatedCfg = {
+        ...cfg,
+        last_payload_at: new Date().toISOString(),
+        zap_count: ((cfg.zap_count as number) ?? 0) + 1,
+      };
+      await storage.updateTenantIntegration(row.tenantId, "Zapier", {
+        config: updatedCfg,
+        lastSyncAt: new Date(),
+      });
+      await storage.addIntegrationLog({
+        tenantId: row.tenantId,
+        integrationName: "Zapier",
+        eventType: "webhook_received",
+        status: "ok",
+        message: `Zapier payload received — keys: ${Object.keys(payload).join(", ") || "(empty)"}`,
+      });
+    }
+    res.json({ received: true, test: isTest });
+  } catch (e: any) {
+    console.error("Zapier webhook error:", e.message);
+    res.status(500).json({ error: "Internal error" });
+  }
+});
+
 // ── Request logger ─────────────────────────────────────────────────────────────
 app.use((req, res, next) => {
   const start = Date.now();
