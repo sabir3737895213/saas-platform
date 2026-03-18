@@ -316,7 +316,11 @@
     "viewCustomer": "عرض العميل",
     "aiActive": "الذكاء الاصطناعي نشط",
     "today": "اليوم",
-    "yesterday": "أمس"
+    "yesterday": "أمس",
+    "customerSince": "عميل منذ",
+    "newDevis": "تسعيرة جديدة",
+    "typeCompany": "شركة",
+    "typeIndividual": "فرد"
   },
   "common": {
     "loading": "جارٍ التحميل…",

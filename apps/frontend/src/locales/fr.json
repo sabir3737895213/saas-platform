@@ -316,7 +316,11 @@
     "viewCustomer": "Voir le client",
     "aiActive": "IA Active",
     "today": "Aujourd'hui",
-    "yesterday": "Hier"
+    "yesterday": "Hier",
+    "customerSince": "Client depuis",
+    "newDevis": "Nouveau Devis",
+    "typeCompany": "Entreprise",
+    "typeIndividual": "Particulier"
   },
   "common": {
     "loading": "Chargement…",

@@ -1,0 +1,115 @@
+Now do Conversations Phase 2 — customer context + quick actions polish.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations core logic
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole conversations system
+- Build this as a small safe customer-context and operator quick-actions polish pass only
+
+TARGET:
+- /conversations
+- active conversation header / thread context area
+- operator-facing customer context visibility and quick actions
+
+CURRENT GOAL:
+Conversations Phase 1 improved general operator UX.
+Now we want the active conversation view to give the operator better customer context and clearer quick actions, without changing the conversation architecture.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this in micro-fix style.
+Do NOT overbuild.
+Do NOT create a full support desk or CRM sidebar.
+Only improve the existing conversation experience with safe linked context visibility.
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT ACTIVE CONVERSATION CONTEXT
+Before editing, audit:
+- what is already shown in the active conversation header
+- what customer context is already available in memory/response
+- what safe linked data/actions already exist and can be surfaced
+- whether linked customer/devis/order access already exists or not
+
+2) CUSTOMER CONTEXT POLISH
+Improve how the current customer context is shown in the active conversation.
+
+Examples of safe improvements:
+- clearer customer identity block
+- phone visibility
+- company/customer type if already available
+- small secondary context line
+- better grouping of the header information
+
+Do NOT invent data that is not already available.
+
+3) QUICK ACTIONS POLISH
+Improve safe quick actions around the active conversation.
+
+Examples:
+- clearer "View Customer"
+- safe open to customer detail
+- safe open/create related action if already supported
+- better placement of existing actions
+
+Do NOT invent fake actions that are not supported by the app.
+
+4) KEEP IT SMALL AND SAFE
+Do NOT redesign the messaging architecture.
+Do NOT add backend-heavy CRM timelines.
+Do NOT modify webhook/message logic.
+Do NOT rebuild the AI assistant.
+
+5) KEEP IT EFFICIENT
+Do not introduce heavy linked-data loading if not necessary.
+Reuse what already exists where possible.
+If any additional lookup is needed, keep it scoped to the active conversation only.
+
+6) FUTURE-READY
+Structure this so later we can add:
+- linked devis/orders inline cards
+- operator notes
+- handoff tools
+- richer CRM context
+- action shortcuts
+
+7) KEEP IT ADDITIVE
+Do NOT break:
+- WhatsApp session logic
+- send/receive message flow
+- AI reply flow
+- conversation selection
+- customer linking
+- devis
+- orders
+- billing
+- AI
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current active conversation data/context flow
+3) what linked customer context/actions already exist
+4) exact smallest safe implementation plan
+5) what will be improved now vs deferred later
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how customer context is now clearer in the active conversation
+3) what quick actions are now easier to use
+4) what still remains for later Conversations phases
+5) confirmation that WhatsApp, conversations core logic, devis, and orders remained untouched

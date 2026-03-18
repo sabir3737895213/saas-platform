@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { type Message } from "@shared/schema";
-import { MessageSquare, Send, Bot, User, Search, Plus, ExternalLink } from "lucide-react";
+import { MessageSquare, Send, Bot, User, Search, Plus, ExternalLink, Mail, MapPin, CalendarDays, Building2, FileText } from "lucide-react";
 import { formatDistanceToNow, format, isToday, isYesterday } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
@@ -27,7 +27,17 @@ interface ConversationWithCustomer {
   customerId: string;
   updatedAt: string;
   createdAt: string;
-  customer: { id: string; name: string | null; phone: string };
+  customer: {
+    id: string;
+    name: string | null;
+    phone: string;
+    companyName: string | null;
+    customerType: string | null;
+    email: string | null;
+    city: string | null;
+    country: string | null;
+    createdAt: string | null;
+  };
   lastMessage?: { sender: string; content: string; createdAt: string };
 }
 
@@ -248,25 +258,81 @@ export default function Conversations() {
         ) : (
           <>
             {/* Header */}
-            <div className="flex items-center gap-3 px-5 py-3 border-b bg-card/50">
-              <Avatar className="w-9 h-9 flex-shrink-0">
-                <AvatarFallback className="text-sm font-semibold bg-primary/10 text-primary">
-                  {getInitials(selectedConv.customer.name, selectedConv.customer.phone)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm">{selectedConv.customer.name ?? selectedConv.customer.phone}</p>
-                <p className="text-xs text-muted-foreground">{selectedConv.customer.phone}</p>
+            <div className="border-b bg-card/50">
+              {/* Identity row */}
+              <div className="flex items-center gap-3 px-5 py-3">
+                <Avatar className="w-10 h-10 flex-shrink-0">
+                  <AvatarFallback className="text-sm font-semibold bg-primary/10 text-primary">
+                    {getInitials(selectedConv.customer.companyName ?? selectedConv.customer.name, selectedConv.customer.phone)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  {/* Primary identity line */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-semibold text-sm leading-tight">
+                      {selectedConv.customer.companyName ?? selectedConv.customer.name ?? selectedConv.customer.phone}
+                    </p>
+                    {selectedConv.customer.customerType && (
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 font-normal text-muted-foreground">
+                        {selectedConv.customer.customerType === "company"
+                          ? t("conversations.typeCompany")
+                          : t("conversations.typeIndividual")}
+                      </Badge>
+                    )}
+                  </div>
+                  {/* Secondary lines */}
+                  <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                    {selectedConv.customer.companyName && selectedConv.customer.name && (
+                      <span className="text-xs text-muted-foreground truncate">
+                        {selectedConv.customer.name}
+                      </span>
+                    )}
+                    <span className="text-xs text-muted-foreground">{selectedConv.customer.phone}</span>
+                    {selectedConv.customer.email && (
+                      <span className="text-xs text-muted-foreground flex items-center gap-1 truncate">
+                        <Mail className="w-3 h-3 flex-shrink-0" />
+                        {selectedConv.customer.email}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <Link href={`/customers/${selectedConv.customer.id}`}>
+                    <Button variant="ghost" size="sm" className="text-xs gap-1.5 h-7 px-2.5" data-testid="button-view-customer">
+                      <ExternalLink className="w-3 h-3" />
+                      {t("conversations.viewCustomer")}
+                    </Button>
+                  </Link>
+                  <Badge variant="secondary" className="text-xs">
+                    <Bot className="w-3 h-3 mr-1" /> {t("conversations.aiActive")}
+                  </Badge>
+                </div>
               </div>
-              <Link href={`/customers/${selectedConv.customer.id}`}>
-                <Button variant="ghost" size="sm" className="text-xs gap-1.5 h-7 px-2.5" data-testid="button-view-customer">
-                  <ExternalLink className="w-3 h-3" />
-                  {t("conversations.viewCustomer")}
-                </Button>
-              </Link>
-              <Badge variant="secondary" className="text-xs">
-                <Bot className="w-3 h-3 mr-1" /> {t("conversations.aiActive")}
-              </Badge>
+
+              {/* Context strip — always shown */}
+              <div className="flex items-center gap-2 px-5 pb-2.5 flex-wrap">
+                {(selectedConv.customer.city || selectedConv.customer.country) && (
+                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground bg-muted rounded-full px-2 py-0.5">
+                    <MapPin className="w-3 h-3" />
+                    {[selectedConv.customer.city, selectedConv.customer.country].filter(Boolean).join(", ")}
+                  </span>
+                )}
+                {selectedConv.customer.createdAt && (
+                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground bg-muted rounded-full px-2 py-0.5">
+                    <CalendarDays className="w-3 h-3" />
+                    {t("conversations.customerSince")} {format(new Date(selectedConv.customer.createdAt), "MMM yyyy")}
+                  </span>
+                )}
+                <Link href="/devis-builder">
+                  <button
+                    className="flex items-center gap-1 text-[11px] text-primary bg-primary/10 hover:bg-primary/20 rounded-full px-2 py-0.5 transition-colors"
+                    data-testid="button-new-devis-shortcut"
+                  >
+                    <FileText className="w-3 h-3" />
+                    {t("conversations.newDevis")}
+                  </button>
+                </Link>
+              </div>
             </div>
 
             {/* Messages */}

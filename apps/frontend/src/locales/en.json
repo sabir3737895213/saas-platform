@@ -316,7 +316,11 @@
     "viewCustomer": "View Customer",
     "aiActive": "AI Active",
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "customerSince": "Customer since",
+    "newDevis": "New Devis",
+    "typeCompany": "Company",
+    "typeIndividual": "Individual"
   },
   "common": {
     "loading": "Loading…",
