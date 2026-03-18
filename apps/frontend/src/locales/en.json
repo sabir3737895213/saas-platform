@@ -320,7 +320,10 @@
     "customerSince": "Customer since",
     "newDevis": "New Devis",
     "typeCompany": "Company",
-    "typeIndividual": "Individual"
+    "typeIndividual": "Individual",
+    "recentOrders": "Orders",
+    "recentDevis": "Devis",
+    "viewAll": "View all"
   },
   "common": {
     "loading": "Loading…",

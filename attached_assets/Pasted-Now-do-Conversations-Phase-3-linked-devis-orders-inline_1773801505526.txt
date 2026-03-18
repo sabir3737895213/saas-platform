@@ -1,0 +1,123 @@
+Now do Conversations Phase 3 — linked devis/orders inline context.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations core logic
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole conversations system
+- Build this as a small safe linked-context upgrade only
+
+TARGET:
+- /conversations
+- active conversation header/context area
+- safe inline visibility of linked devis/orders for the active customer
+
+CURRENT GOAL:
+Conversations Phase 1 improved operator UX.
+Conversations Phase 2 improved customer context and quick actions.
+Now we want the active conversation to show the most useful linked business context:
+- linked devis/quotes
+- linked orders
+
+IMPORTANT PRODUCT DIRECTION:
+Do this in micro-fix style.
+Do NOT overbuild.
+Do NOT create a full CRM timeline.
+Only surface safe linked business records that already exist and are useful to the operator.
+
+REQUIREMENTS:
+
+1) AUDIT EXISTING LINKAGE FIRST
+Before editing, audit:
+- whether the active conversation/customer can already be linked safely to devis
+- whether the active conversation/customer can already be linked safely to orders
+- what routes/storage methods already exist
+- what data can be fetched efficiently for only the active conversation/customer
+
+2) INLINE LINKED CONTEXT
+If the active conversation has a known customer, show a small inline linked-context section for that customer.
+
+At minimum, if supported by current model/routes:
+- recent devis/quotes
+- recent orders
+
+Keep it compact and operator-friendly.
+
+Examples of safe display:
+- count badge
+- latest 1–3 records
+- reference/title
+- amount/total
+- status/workflow badge
+- date
+- open/view action
+
+Do NOT invent fake links if the model does not support them.
+
+3) KEEP IT EFFICIENT
+Do not fetch linked data for every conversation row.
+Only fetch linked context for the currently active conversation/customer.
+
+4) KEEP IT SMALL AND SAFE
+Do NOT redesign messaging architecture.
+Do NOT add backend-heavy CRM timeline logic.
+Do NOT change send/receive flow.
+Do NOT rebuild AI.
+Only add a compact linked-record context block.
+
+5) QUICK ACTION VALUE
+If safe and already supported, make it easy for operators to:
+- open a linked devis
+- open orders page
+- or view related customer record
+
+Do NOT invent unsupported quick actions.
+
+6) FUTURE-READY
+Structure this so later we can add:
+- linked facture visibility
+- richer customer timeline
+- operator notes
+- handoff tools
+- prefilled actions from conversation
+
+7) KEEP IT ADDITIVE
+Do NOT break:
+- WhatsApp session logic
+- send/receive message flow
+- AI reply flow
+- conversation selection
+- customer linking
+- devis
+- orders
+- billing
+- AI
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current active conversation/customer data flow
+3) what linked devis/orders data already exists and how it can be queried safely
+4) exact smallest safe implementation plan
+5) what will be improved now vs deferred later
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how linked devis/orders are now visible in the active conversation
+3) how the operator can use the new linked context
+4) what still remains for later Conversations phases
+5) confirmation that WhatsApp, conversations core logic, devis, and orders remained untouched

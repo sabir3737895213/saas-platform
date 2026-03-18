@@ -69,6 +69,40 @@ function groupMessagesByDate(messages: Message[], todayStr: string, yesterdayStr
   return groups;
 }
 
+interface OrderItem {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+}
+
+interface DevisItem {
+  id: string;
+  title: string;
+  estimateNumber: string | null;
+  total: number | null;
+  currency: string;
+  status: string;
+  workflowStage: string;
+  createdAt: string;
+}
+
+const ORDER_STATUS_DOT: Record<string, string> = {
+  pending: "bg-amber-400",
+  confirmed: "bg-blue-500",
+  completed: "bg-green-500",
+  cancelled: "bg-red-400",
+};
+
+const DEVIS_STATUS_DOT: Record<string, string> = {
+  DRAFT: "bg-muted-foreground/60",
+  SENT: "bg-blue-500",
+  APPROVED: "bg-green-500",
+  REJECTED: "bg-red-400",
+  CONVERTED: "bg-violet-500",
+};
+
 export default function Conversations() {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -122,6 +156,29 @@ export default function Conversations() {
   }, [messages]);
 
   const selectedConv = conversations?.find(c => c.id === selectedId);
+  const activeCustomerId = selectedConv?.customer.id ?? "";
+
+  const { data: customerOrders } = useQuery<OrderItem[]>({
+    queryKey: ["/api/tenant/customers", activeCustomerId, "orders"],
+    queryFn: async () => {
+      if (!activeCustomerId) return [];
+      const r = await fetch(`/api/tenant/customers/${activeCustomerId}/orders`, { credentials: "include" });
+      const d = await r.json();
+      return Array.isArray(d) ? d.slice(0, 3) : [];
+    },
+    enabled: !!activeCustomerId,
+  });
+
+  const { data: customerDevis } = useQuery<DevisItem[]>({
+    queryKey: ["/api/tenant/customers", activeCustomerId, "devis"],
+    queryFn: async () => {
+      if (!activeCustomerId) return [];
+      const r = await fetch(`/api/tenant/customers/${activeCustomerId}/devis`, { credentials: "include" });
+      const d = await r.json();
+      return Array.isArray(d) ? d.slice(0, 3) : [];
+    },
+    enabled: !!activeCustomerId,
+  });
 
   const sendMutation = useMutation({
     mutationFn: async () => {
@@ -333,6 +390,52 @@ export default function Conversations() {
                   </button>
                 </Link>
               </div>
+
+              {/* Linked records strip — shown only when data exists */}
+              {((customerOrders?.length ?? 0) > 0 || (customerDevis?.length ?? 0) > 0) && (
+                <div className="flex flex-col gap-1.5 px-5 pb-2.5 border-t pt-2">
+                  {(customerOrders?.length ?? 0) > 0 && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground w-12 flex-shrink-0">
+                        {t("conversations.recentOrders")}
+                      </span>
+                      {customerOrders!.map(o => (
+                        <span key={o.id} className="flex items-center gap-1.5 text-[10px] bg-muted rounded-full px-2 py-0.5 whitespace-nowrap">
+                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${ORDER_STATUS_DOT[o.status] ?? "bg-muted-foreground"}`} />
+                          {o.amount.toFixed(0)} {o.currency}
+                          <span className="text-muted-foreground">· {format(new Date(o.createdAt), "MMM d")}</span>
+                        </span>
+                      ))}
+                      <Link href="/orders">
+                        <span className="text-[10px] text-primary hover:underline cursor-pointer whitespace-nowrap" data-testid="link-view-all-orders">
+                          {t("conversations.viewAll")} →
+                        </span>
+                      </Link>
+                    </div>
+                  )}
+                  {(customerDevis?.length ?? 0) > 0 && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground w-12 flex-shrink-0">
+                        {t("conversations.recentDevis")}
+                      </span>
+                      {customerDevis!.map(d => (
+                        <span key={d.id} className="flex items-center gap-1.5 text-[10px] bg-muted rounded-full px-2 py-0.5 whitespace-nowrap">
+                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${DEVIS_STATUS_DOT[d.status] ?? "bg-muted-foreground/60"}`} />
+                          {d.estimateNumber ?? d.title.slice(0, 18)}
+                          {d.total != null && (
+                            <span className="text-muted-foreground">· {d.total.toFixed(0)} {d.currency}</span>
+                          )}
+                        </span>
+                      ))}
+                      <Link href="/devis/downloads">
+                        <span className="text-[10px] text-primary hover:underline cursor-pointer whitespace-nowrap" data-testid="link-view-all-devis">
+                          {t("conversations.viewAll")} →
+                        </span>
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Messages */}

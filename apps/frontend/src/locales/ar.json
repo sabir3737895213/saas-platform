@@ -320,7 +320,10 @@
     "customerSince": "عميل منذ",
     "newDevis": "تسعيرة جديدة",
     "typeCompany": "شركة",
-    "typeIndividual": "فرد"
+    "typeIndividual": "فرد",
+    "recentOrders": "الطلبات",
+    "recentDevis": "التسعيرات",
+    "viewAll": "عرض الكل"
   },
   "common": {
     "loading": "جارٍ التحميل…",

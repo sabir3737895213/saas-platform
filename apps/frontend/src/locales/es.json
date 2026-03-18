@@ -320,7 +320,10 @@
     "customerSince": "Cliente desde",
     "newDevis": "Nuevo Devis",
     "typeCompany": "Empresa",
-    "typeIndividual": "Particular"
+    "typeIndividual": "Particular",
+    "recentOrders": "Pedidos",
+    "recentDevis": "Presupuestos",
+    "viewAll": "Ver todo"
   },
   "common": {
     "loading": "Cargando…",
