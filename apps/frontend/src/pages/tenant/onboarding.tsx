@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Smartphone, User, HelpCircle, Package, Zap,
-  CheckCircle2, Plus, Trash2, Loader2, ChevronRight, ChevronLeft,
+  CheckCircle2, Plus, Trash2, Loader2, ChevronRight, ChevronLeft, KeyRound, Copy,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -42,6 +42,22 @@ export default function Onboarding() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [productName, setProductName] = useState("");
   const [productPrice, setProductPrice] = useState("");
+
+  // ── Pairing code (onboarding) ─────────────────────────────────────────────
+  const [obPairingMode, setObPairingMode] = useState(false);
+  const [obPairingPhone, setObPairingPhone] = useState("");
+  const [obPairingCode, setObPairingCode] = useState<string | null>(null);
+
+  const obPairingMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/tenant/whatsapp/request-pairing-code", { phoneNumber: obPairingPhone });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((body as any).error ?? "Failed to get pairing code");
+      return body as { code: string };
+    },
+    onSuccess: (data) => { setObPairingCode(data.code); },
+    onError: (e: any) => toast({ title: "Pairing code failed", description: e.message, variant: "destructive" }),
+  });
 
   const current = STEPS[step];
 
@@ -183,26 +199,107 @@ export default function Onboarding() {
               <div className="space-y-4 text-center">
                 <h2 className="text-lg font-semibold">{t("onboarding.whatsapp.heading")}</h2>
                 <p className="text-sm text-muted-foreground">{t("onboarding.whatsapp.desc")}</p>
-                <div className="mx-auto w-52 h-52 bg-muted rounded-xl flex items-center justify-center border-2 border-dashed border-border overflow-hidden">
-                  {qrQuery.data?.qrDataUrl ? (
-                    <img
-                      src={qrQuery.data.qrDataUrl}
-                      alt="WhatsApp QR Code"
-                      className="w-48 h-48 rounded-md"
-                      data-testid="img-whatsapp-qr"
-                    />
-                  ) : (
-                    <div className="space-y-2 text-center">
-                      <Loader2 className="w-8 h-8 mx-auto animate-spin text-muted-foreground" />
-                      <p className="text-xs text-muted-foreground">{t("onboarding.whatsapp.scanning")}</p>
-                    </div>
-                  )}
-                </div>
+
+                {/* QR mode (default) */}
+                {!obPairingMode && !obPairingCode && (
+                  <div className="mx-auto w-52 h-52 bg-muted rounded-xl flex items-center justify-center border-2 border-dashed border-border overflow-hidden">
+                    {qrQuery.data?.qrDataUrl ? (
+                      <img
+                        src={qrQuery.data.qrDataUrl}
+                        alt="WhatsApp QR Code"
+                        className="w-48 h-48 rounded-md"
+                        data-testid="img-whatsapp-qr"
+                      />
+                    ) : (
+                      <div className="space-y-2 text-center">
+                        <Loader2 className="w-8 h-8 mx-auto animate-spin text-muted-foreground" />
+                        <p className="text-xs text-muted-foreground">{t("onboarding.whatsapp.scanning")}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Connected status */}
                 {qrQuery.data?.status === "CONNECTED" && (
                   <p className="text-sm text-emerald-600 font-medium flex items-center justify-center gap-2" data-testid="status-whatsapp-connected">
                     <CheckCircle2 className="w-4 h-4" /> WhatsApp connected!
                   </p>
                 )}
+
+                {/* Pairing code input */}
+                {obPairingMode && !obPairingCode && (
+                  <div className="space-y-3 text-left" data-testid="section-ob-pairing-input">
+                    <div className="flex gap-2">
+                      <Input
+                        type="tel"
+                        placeholder="Phone with country code — e.g. 15551234567"
+                        value={obPairingPhone}
+                        onChange={(e) => setObPairingPhone(e.target.value)}
+                        className="flex-1"
+                        data-testid="input-ob-pairing-phone"
+                      />
+                      <Button
+                        onClick={() => obPairingMutation.mutate()}
+                        disabled={obPairingMutation.isPending || !obPairingPhone.trim()}
+                        size="sm"
+                        data-testid="button-ob-get-code"
+                      >
+                        {obPairingMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+                        <span className="ml-1">Get Code</span>
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground text-center">
+                      We'll give you an 8-digit code to enter in WhatsApp → Settings → Linked Devices → Link with phone number instead
+                    </p>
+                    <button
+                      className="text-xs text-muted-foreground underline underline-offset-2 w-full text-center"
+                      onClick={() => setObPairingMode(false)}
+                      data-testid="button-ob-back-qr"
+                    >
+                      ← Back to QR scan
+                    </button>
+                  </div>
+                )}
+
+                {/* Pairing code display */}
+                {obPairingCode && (
+                  <div className="space-y-3" data-testid="section-ob-pairing-code">
+                    <p className="text-sm font-medium">Enter this code in WhatsApp</p>
+                    <div className="flex items-center justify-center gap-2">
+                      <span className="text-3xl font-mono font-bold tracking-[0.25em] text-primary select-all" data-testid="text-ob-pairing-code">
+                        {obPairingCode}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => { navigator.clipboard.writeText(obPairingCode); toast({ title: "Code copied" }); }}
+                        data-testid="button-ob-copy-code"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Waiting for pairing… page will update when connected.</p>
+                    <button
+                      className="text-xs text-muted-foreground underline underline-offset-2"
+                      onClick={() => { setObPairingCode(null); setObPairingPhone(""); setObPairingMode(false); }}
+                      data-testid="button-ob-reset-pairing"
+                    >
+                      Start over
+                    </button>
+                  </div>
+                )}
+
+                {/* Switch to pairing mode (only in QR mode, not connected) */}
+                {!obPairingMode && !obPairingCode && qrQuery.data?.status !== "CONNECTED" && (
+                  <button
+                    className="text-xs text-muted-foreground underline underline-offset-2"
+                    onClick={() => setObPairingMode(true)}
+                    data-testid="button-ob-use-pairing"
+                  >
+                    Use pairing code instead (recommended on Replit)
+                  </button>
+                )}
+
                 <p className="text-xs text-muted-foreground">
                   You can also connect WhatsApp later from the WhatsApp page.
                 </p>

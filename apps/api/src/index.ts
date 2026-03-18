@@ -32,7 +32,7 @@ import { startEmailWorker } from "./workers/email.worker.js";
 import { enqueueEmailCampaign } from "./lib/emailQueue.js";
 import { getResendFromEmail } from "./lib/resend-client.js";
 import { insertProductSchema } from "@shared/schema";
-import { getOrCreateSession } from "@whatsdash/whatsapp";
+import { getOrCreateSession, getSocketManager } from "@whatsdash/whatsapp";
 
 const app = express();
 const httpServer = createServer(app);
@@ -159,6 +159,18 @@ app.post("/api/tenant/whatsapp/session/connect", jwtOnly(), (req: AuthRequest, r
     res.json({ connecting: true, status: manager.getStatus() });
   } catch {
     res.json({ connecting: false, error: "Failed to start session" });
+  }
+});
+
+app.post("/api/tenant/whatsapp/request-pairing-code", jwtOnly(), async (req: AuthRequest, res: Response) => {
+  const { phoneNumber } = req.body as { phoneNumber?: string };
+  if (!phoneNumber) return res.status(400).json({ error: "phoneNumber is required" });
+  try {
+    const manager = getSocketManager(req.tenant!.id);
+    const code = await manager.requestPairingCode(phoneNumber);
+    res.json({ code });
+  } catch (e: any) {
+    res.status(400).json({ error: e.message });
   }
 });
 

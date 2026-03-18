@@ -1,0 +1,110 @@
+Now do a focused additive feature:
+WhatsApp Phase 3 — pairing code support for real connections on Replit
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp core logic
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT remove the existing QR flow
+- Do NOT redesign the whole WhatsApp system
+- Build this as a focused pairing-code addition only
+
+CURRENT SITUATION:
+The audit confirmed that QR-based WhatsApp connection is blocked on Replit because WhatsApp Web WebSocket is rejected from datacenter IPs.
+The likely working path on Replit is pairing code authentication instead of QR.
+
+GOAL:
+Add WhatsApp pairing code support as an alternative connection method, while keeping the existing QR flow intact.
+
+PRODUCT REQUIREMENTS:
+- tenant should be able to enter their phone number
+- system should request a WhatsApp pairing code from Baileys
+- UI should show the code clearly
+- tenant should enter that code inside WhatsApp on their phone
+- once connected, the normal session lifecycle should continue as before
+- existing QR flow should remain available as fallback / alternative
+- onboarding should be able to use the pairing flow too if safe
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT BAILEYS CAPABILITY FIRST
+Before editing, show:
+- exact files involved
+- where the current Baileys socket is created
+- how requestPairingCode would fit into the current socket/session lifecycle
+- how this can be added without breaking QR
+
+2) ADD PAIRING CODE BACKEND SUPPORT
+Add the smallest safe backend support needed for pairing code generation.
+
+At minimum:
+- an endpoint to request pairing code for a given phone number
+- proper tenant/session binding
+- safe behavior if session already exists or is already connected
+- no duplicate session starts
+
+3) ADD PAIRING CODE UI
+In WhatsApp UI (and onboarding too if safe), add a clear alternative flow:
+- phone number input
+- "Get pairing code" action
+- display the code clearly
+- short instructions for how to use it in WhatsApp
+
+Keep the UI small and practical.
+Do NOT redesign the page.
+
+4) KEEP QR FLOW INTACT
+Do NOT remove QR.
+Do NOT break QR polling/status logic.
+Pairing code is an additive alternative, not a replacement.
+
+5) SESSION SAFETY
+Be explicit and safe about:
+- already CONNECTED sessions
+- reconnect attempts
+- repeated code requests
+- duplicate session start prevention
+- onboarding re-entry / page refresh behavior
+
+6) KEEP IT SMALL AND SAFE
+Do NOT rewrite the WhatsApp engine.
+Do NOT rebuild persistence.
+Do NOT change conversations/send/receive logic.
+Only add pairing code support cleanly.
+
+7) FUTURE-READY
+Structure this so later we can add:
+- better connection method selection
+- session recovery helpers
+- production-only connection mode hints
+- diagnostics between QR and pairing paths
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current socket/session flow
+3) exact smallest safe pairing-code integration plan
+4) how QR will remain untouched
+5) how duplicate sessions/reconnect issues will be avoided
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how pairing code flow now works
+3) how onboarding / whatsapp-connect use it
+4) how existing QR flow remains intact
+5) how session safety/reuse is handled
+6) confirmation that conversations, devis, orders, billing, and AI flows remained untouched

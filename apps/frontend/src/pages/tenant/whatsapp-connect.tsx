@@ -4,7 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Smartphone, Wifi, WifiOff, RefreshCw, CheckCircle, Loader2, Server, HardDrive, AlertTriangle, Info } from "lucide-react";
+import { Smartphone, Wifi, WifiOff, RefreshCw, CheckCircle, Loader2, Server, HardDrive, AlertTriangle, Info, Phone, KeyRound, Copy } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
@@ -81,6 +82,26 @@ export default function WhatsApp() {
   const isReconnecting = status === "RECONNECTING";
   const isSimulated = statusData?.simulated === true;
   const [simCountdown, setSimCountdown] = useState<number | null>(null);
+
+  // ── Pairing code state ──────────────────────────────────────────────────────
+  const [pairingMode, setPairingMode] = useState(false);
+  const [pairingPhone, setPairingPhone] = useState("");
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
+
+  const pairingMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/tenant/whatsapp/request-pairing-code", { phoneNumber: pairingPhone });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((body as any).error ?? "Failed to get pairing code");
+      return body as { code: string };
+    },
+    onSuccess: (data) => {
+      setPairingCode(data.code);
+      setActive(true);
+      queryClient.invalidateQueries({ queryKey: ["/api/tenant/whatsapp/status"] });
+    },
+    onError: (e: any) => toast({ title: "Pairing code failed", description: e.message, variant: "destructive" }),
+  });
 
   const { data: qrData } = useQuery<QrResponse>({
     queryKey: ["/api/tenant/whatsapp/qr"],
@@ -291,60 +312,162 @@ export default function WhatsApp() {
               </div>
             )}
 
-            {/* QR Code panel — shown while waiting for scan */}
+            {/* Connection panel — QR or pairing code, shown while not connected */}
             {active && !isConnected && (
               <div className="flex flex-col items-center py-6 gap-4 border rounded-xl bg-muted/20">
                 {isSimulated && (
                   <div className="w-full px-4">
                     <div className="rounded-lg border border-amber-400/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-center space-y-1" data-testid="banner-dev-sim">
                       <p className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-widest">⚠ DEV SIMULATION</p>
-                      <p className="text-xs text-amber-700/80 dark:text-amber-400/80">Real WhatsApp QR is not available in this environment. A real server with a non-datacenter IP is required in production.</p>
+                      <p className="text-xs text-amber-700/80 dark:text-amber-400/80">Real WhatsApp QR is not available in this environment. Use <strong>Pairing Code</strong> for a real connection on Replit.</p>
                     </div>
                   </div>
                 )}
-                {qrData?.qrDataUrl ? (
+
+                {/* Mode toggle — only shown before pairing code is received */}
+                {!pairingCode && (
+                  <div className="flex rounded-lg border overflow-hidden" data-testid="toggle-connection-mode">
+                    <button
+                      onClick={() => setPairingMode(false)}
+                      className={`px-4 py-1.5 text-sm font-medium transition-colors ${!pairingMode ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:bg-muted"}`}
+                      data-testid="button-mode-qr"
+                    >
+                      QR Code
+                    </button>
+                    <button
+                      onClick={() => { setPairingMode(true); setPairingCode(null); }}
+                      className={`px-4 py-1.5 text-sm font-medium transition-colors ${pairingMode ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground hover:bg-muted"}`}
+                      data-testid="button-mode-pairing"
+                    >
+                      Pairing Code
+                    </button>
+                  </div>
+                )}
+
+                {/* ── QR mode ── */}
+                {!pairingMode && !pairingCode && (
                   <>
-                    {isSimulated ? (
-                      <p className="text-sm font-medium text-muted-foreground">Simulated QR — for UI testing only</p>
-                    ) : (
-                      <div className="w-full px-4 space-y-1.5" data-testid="scan-steps">
-                        {([
-                          t("whatsapp.scanStep1"),
-                          t("whatsapp.scanStep2"),
-                          t("whatsapp.scanStep3"),
-                          t("whatsapp.scanStep4"),
-                        ] as string[]).map((step, i) => (
-                          <div key={i} className="flex items-center gap-2.5">
-                            <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center flex-shrink-0">
-                              {i + 1}
-                            </span>
-                            <p className="text-sm text-muted-foreground">{step}</p>
+                    {qrData?.qrDataUrl ? (
+                      <>
+                        {isSimulated ? (
+                          <p className="text-sm font-medium text-muted-foreground">Simulated QR — for UI testing only</p>
+                        ) : (
+                          <div className="w-full px-4 space-y-1.5" data-testid="scan-steps">
+                            {([
+                              t("whatsapp.scanStep1"),
+                              t("whatsapp.scanStep2"),
+                              t("whatsapp.scanStep3"),
+                              t("whatsapp.scanStep4"),
+                            ] as string[]).map((step, i) => (
+                              <div key={i} className="flex items-center gap-2.5">
+                                <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center flex-shrink-0">
+                                  {i + 1}
+                                </span>
+                                <p className="text-sm text-muted-foreground">{step}</p>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    )}
-                    <img
-                      src={qrData.qrDataUrl}
-                      alt="WhatsApp QR Code"
-                      className={`w-48 h-48 rounded-lg border bg-white p-2 ${isSimulated ? "border-amber-400 opacity-60" : "border-border"}`}
-                      data-testid="img-wa-qr"
-                    />
-                    {isSimulated ? (
-                      <p className="text-xs text-muted-foreground">{`Simulated connection in ${simCountdown ?? "…"}s…`}</p>
+                        )}
+                        <img
+                          src={qrData.qrDataUrl}
+                          alt="WhatsApp QR Code"
+                          className={`w-48 h-48 rounded-lg border bg-white p-2 ${isSimulated ? "border-amber-400 opacity-60" : "border-border"}`}
+                          data-testid="img-wa-qr"
+                        />
+                        {isSimulated ? (
+                          <p className="text-xs text-muted-foreground">{`Simulated connection in ${simCountdown ?? "…"}s…`}</p>
+                        ) : (
+                          <div className="text-center space-y-0.5">
+                            <p className="text-xs text-muted-foreground">{t("whatsapp.qrRefreshes")}</p>
+                            <p className="text-xs text-muted-foreground/60 italic" data-testid="text-qr-expiry">{t("whatsapp.qrExpiryHint")}</p>
+                          </div>
+                        )}
+                      </>
                     ) : (
-                      <div className="text-center space-y-0.5">
-                        <p className="text-xs text-muted-foreground">{t("whatsapp.qrRefreshes")}</p>
-                        <p className="text-xs text-muted-foreground/60 italic" data-testid="text-qr-expiry">{t("whatsapp.qrExpiryHint")}</p>
-                      </div>
+                      <>
+                        <Loader2 className="w-8 h-8 text-muted-foreground animate-spin" />
+                        <p className="text-sm text-muted-foreground">
+                          {isSimulated ? "Starting dev simulator…" : t("whatsapp.generatingQr")}
+                        </p>
+                      </>
                     )}
                   </>
-                ) : (
-                  <>
-                    <Loader2 className="w-8 h-8 text-muted-foreground animate-spin" />
-                    <p className="text-sm text-muted-foreground">
-                      {isSimulated ? "Starting dev simulator…" : t("whatsapp.generatingQr")}
-                    </p>
-                  </>
+                )}
+
+                {/* ── Pairing code mode ── */}
+                {pairingMode && !pairingCode && (
+                  <div className="w-full px-4 space-y-4" data-testid="section-pairing-input">
+                    <div className="space-y-1.5">
+                      <p className="text-sm font-medium">Your WhatsApp phone number</p>
+                      <p className="text-xs text-muted-foreground">Include country code, digits only — e.g. <span className="font-mono">15551234567</span></p>
+                      <div className="flex gap-2">
+                        <Input
+                          type="tel"
+                          placeholder="15551234567"
+                          value={pairingPhone}
+                          onChange={(e) => setPairingPhone(e.target.value)}
+                          className="flex-1"
+                          data-testid="input-pairing-phone"
+                        />
+                        <Button
+                          onClick={() => pairingMutation.mutate()}
+                          disabled={pairingMutation.isPending || !pairingPhone.trim()}
+                          data-testid="button-get-pairing-code"
+                        >
+                          {pairingMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+                          <span className="ml-1.5">{pairingMutation.isPending ? "Requesting…" : "Get Code"}</span>
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-muted/40 border px-4 py-3 space-y-1.5">
+                      <p className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">How to use</p>
+                      {[
+                        "Open WhatsApp on your phone",
+                        "Go to Settings → Linked Devices → Link a Device",
+                        'Tap "Link with phone number instead"',
+                        "Enter the 8-digit code shown here",
+                      ].map((step, i) => (
+                        <div key={i} className="flex items-start gap-2">
+                          <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
+                          <p className="text-xs text-muted-foreground">{step}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* ── Pairing code display ── */}
+                {pairingCode && (
+                  <div className="w-full px-4 space-y-4 text-center" data-testid="section-pairing-code">
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium">Enter this code in WhatsApp</p>
+                      <p className="text-xs text-muted-foreground">Settings → Linked Devices → Link a Device → Link with phone number instead</p>
+                    </div>
+                    <div className="flex items-center justify-center gap-3">
+                      <span
+                        className="text-4xl font-mono font-bold tracking-[0.3em] text-primary select-all"
+                        data-testid="text-pairing-code"
+                      >
+                        {pairingCode}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => { navigator.clipboard.writeText(pairingCode); toast({ title: "Code copied" }); }}
+                        data-testid="button-copy-code"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Waiting for you to enter the code in WhatsApp…</p>
+                    <button
+                      className="text-xs text-muted-foreground underline underline-offset-2"
+                      onClick={() => { setPairingCode(null); setPairingPhone(""); }}
+                      data-testid="button-request-new-code"
+                    >
+                      Request a new code
+                    </button>
+                  </div>
                 )}
               </div>
             )}

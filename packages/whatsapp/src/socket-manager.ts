@@ -180,6 +180,46 @@ export class WhatsAppSocketManager extends EventEmitter {
     }
   }
 
+  /**
+   * Requests a WhatsApp pairing code for the given phone number.
+   * - Starts a session if none is active (idempotent with connect())
+   * - Polls up to 15s for the Baileys socket to be created
+   * - Calls socket.requestPairingCode(digits) — Baileys handles WS readiness internally
+   * - Returns the 8-character code string (e.g. "ABCD-1234")
+   * - Throws if already CONNECTED or socket never becomes ready
+   */
+  async requestPairingCode(phoneNumber: string): Promise<string> {
+    if (this.state.connected) {
+      throw new Error("Already connected — disconnect first to re-pair");
+    }
+
+    const digits = phoneNumber.replace(/[^\d]/g, "");
+    if (!digits || digits.length < 7) {
+      throw new Error("Invalid phone number — include country code, digits only (e.g. 15551234567)");
+    }
+
+    // Start a session if not already in progress
+    if (!this.socket && !this.connecting && !this.simulating) {
+      this.connect().catch((err: any) =>
+        console.error(`[WhatsApp] requestPairingCode connect error:`, err.message)
+      );
+    }
+
+    // Poll up to 15s for Baileys socket to be assigned inside connect()
+    const deadline = Date.now() + 15_000;
+    while (!this.socket) {
+      if (Date.now() > deadline) {
+        throw new Error("Socket not ready — check your connection and try again");
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+
+    // Baileys handles WS readiness internally in requestPairingCode
+    const code: string = await this.socket.requestPairingCode(digits);
+    console.log(`[WhatsApp] Tenant ${this.tenantId} — pairing code issued for ${digits}`);
+    return code;
+  }
+
   async disconnect(): Promise<void> {
     rawQrCodes.delete(this.tenantId);
     this.connecting = false;
