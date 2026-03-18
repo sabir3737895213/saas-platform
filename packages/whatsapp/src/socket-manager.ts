@@ -189,6 +189,13 @@ export class WhatsAppSocketManager extends EventEmitter {
    * - Throws if already CONNECTED or socket never becomes ready
    */
   async requestPairingCode(phoneNumber: string): Promise<string> {
+    // A simulated session has no real Baileys socket — only state flags.
+    // Safely clear it so a real pairing attempt can proceed.
+    // Real connected sessions (simulated === false) are NOT cleared here.
+    if (this.state.connected && this.state.simulated) {
+      await this.disconnect();
+    }
+
     if (this.state.connected) {
       throw new Error("Already connected — disconnect first to re-pair");
     }

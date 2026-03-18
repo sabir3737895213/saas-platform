@@ -1,0 +1,90 @@
+Now do a focused audit + tiny corrective micro-fix:
+WhatsApp pairing code blocked by simulated-connected state
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Audit first
+- Do NOT rewrite the architecture in this step
+- Only apply a tiny safe fix if a real one exists
+
+CURRENT BUG:
+The tenant UI clearly shows:
+- Dev Simulation
+- No real WhatsApp number connected — simulation only
+
+But when requesting a pairing code, the UI returns:
+- 400: Already connected — disconnect first to re-pair
+
+This is contradictory.
+A simulated/dev session should not block a real pairing attempt as if it were a real connected WhatsApp session.
+
+GOAL:
+Find the exact cause and apply the smallest safe fix so simulated-connected state does not incorrectly block pairing code flow.
+
+REQUIREMENTS:
+
+1) AUDIT THE PAIRING STATE LOGIC
+Before editing, show:
+- exact files involved
+- where "Already connected" is thrown
+- what session state/flags are checked before requestPairingCode
+- whether simulated sessions are being treated as real connected sessions
+- whether disconnect/reconnect is incorrectly required in DEV simulation mode
+
+2) IDENTIFY THE ROOT CAUSE
+Be explicit:
+- is the simulated state stored as connected=true in a way that blocks pairing?
+- is the UI calling pairing on the wrong manager state?
+- is the backend refusing pairing because creds.registered/simulated/socket state are mixed?
+- is this only a frontend message issue, or a real backend block?
+
+3) APPLY ONLY THE SMALLEST SAFE FIX
+If the issue is that simulated-connected is being treated like real-connected:
+- allow pairing code request when the current session is simulated
+OR
+- safely clear/reset only the simulated state before requesting pairing
+OR
+- another tiny safe fix if that is the correct solution
+
+Do NOT do a broad rewrite.
+
+4) KEEP REAL SESSION SAFETY
+A truly real connected session should still be protected from accidental re-pair.
+Only simulated/dev-connected state should stop blocking real pairing attempts incorrectly.
+
+5) KEEP IT SMALL AND SAFE
+Do NOT rewrite the WhatsApp engine.
+Do NOT rewrite session persistence.
+Do NOT change conversations/send/receive logic.
+Only fix the simulated-vs-real connected check for pairing.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current pairing/state flow
+3) exact root cause
+4) exact smallest safe corrective plan
+5) how real connected sessions remain protected
+6) how this stays additive and does not affect other services
+
+AFTER:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what the exact root cause was
+3) how simulated-connected state now behaves
+4) how pairing code now works after the fix
+5) confirmation that WhatsApp core logic, conversations, devis, orders, billing, and AI flows remained untouched
