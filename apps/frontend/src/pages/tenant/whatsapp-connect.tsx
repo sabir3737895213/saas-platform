@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Smartphone, Wifi, WifiOff, RefreshCw, CheckCircle, Loader2, Server, HardDrive, AlertTriangle } from "lucide-react";
+import { Smartphone, Wifi, WifiOff, RefreshCw, CheckCircle, Loader2, Server, HardDrive, AlertTriangle, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
@@ -273,12 +273,23 @@ export default function WhatsApp() {
                 ) : isScanning ? (
                   <p className="text-sm text-muted-foreground">{t("whatsapp.connectDesc")}</p>
                 ) : isReconnecting ? (
-                  <p className="text-sm text-muted-foreground">{t("whatsapp.connectingDesc")}</p>
+                  <div className="space-y-0.5">
+                    <p className="text-sm text-muted-foreground">{t("whatsapp.connectingDesc")}</p>
+                    <p className="text-xs text-muted-foreground/70 italic" data-testid="text-reconnect-hint">{t("whatsapp.stuckReconnectHint")}</p>
+                  </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">{t("whatsapp.noSession")}</p>
                 )}
               </div>
             </div>
+
+            {/* Disconnected recovery hint — shown only when fully disconnected and not yet started */}
+            {!active && !isConnected && (
+              <div className="flex items-start gap-2.5 rounded-lg border bg-muted/30 px-4 py-3" data-testid="banner-disconnected-hint">
+                <Info className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-muted-foreground">{t("whatsapp.disconnectedHint")}</p>
+              </div>
+            )}
 
             {/* QR Code panel — shown while waiting for scan */}
             {active && !isConnected && (
@@ -293,20 +304,39 @@ export default function WhatsApp() {
                 )}
                 {qrData?.qrDataUrl ? (
                   <>
-                    <p className="text-sm font-medium text-muted-foreground">
-                      {isSimulated ? "Simulated QR — for UI testing only" : t("whatsapp.scanHint")}
-                    </p>
+                    {isSimulated ? (
+                      <p className="text-sm font-medium text-muted-foreground">Simulated QR — for UI testing only</p>
+                    ) : (
+                      <div className="w-full px-4 space-y-1.5" data-testid="scan-steps">
+                        {([
+                          t("whatsapp.scanStep1"),
+                          t("whatsapp.scanStep2"),
+                          t("whatsapp.scanStep3"),
+                          t("whatsapp.scanStep4"),
+                        ] as string[]).map((step, i) => (
+                          <div key={i} className="flex items-center gap-2.5">
+                            <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center flex-shrink-0">
+                              {i + 1}
+                            </span>
+                            <p className="text-sm text-muted-foreground">{step}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <img
                       src={qrData.qrDataUrl}
                       alt="WhatsApp QR Code"
                       className={`w-48 h-48 rounded-lg border bg-white p-2 ${isSimulated ? "border-amber-400 opacity-60" : "border-border"}`}
                       data-testid="img-wa-qr"
                     />
-                    <p className="text-xs text-muted-foreground">
-                      {isSimulated
-                        ? `Simulated connection in ${simCountdown ?? "…"}s…`
-                        : t("whatsapp.qrRefreshes")}
-                    </p>
+                    {isSimulated ? (
+                      <p className="text-xs text-muted-foreground">{`Simulated connection in ${simCountdown ?? "…"}s…`}</p>
+                    ) : (
+                      <div className="text-center space-y-0.5">
+                        <p className="text-xs text-muted-foreground">{t("whatsapp.qrRefreshes")}</p>
+                        <p className="text-xs text-muted-foreground/60 italic" data-testid="text-qr-expiry">{t("whatsapp.qrExpiryHint")}</p>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <>
@@ -439,9 +469,12 @@ export default function WhatsApp() {
         <CardContent className="space-y-4">
           {/* Worker health warning */}
           {healthData && !healthData.ok && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 dark:bg-red-950/20 dark:border-red-800 px-3 py-2" data-testid="banner-worker-health-warning">
-              <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0" />
-              <p className="text-sm text-red-700 dark:text-red-400">{t("whatsapp.workerHealthWarning")}</p>
+            <div className="flex items-start gap-2.5 rounded-lg border border-red-300 bg-red-50 dark:bg-red-950/20 dark:border-red-800 px-3 py-3" data-testid="banner-worker-health-warning">
+              <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-red-700 dark:text-red-400">{t("whatsapp.workerHealthWarning")}</p>
+                <p className="text-xs text-red-600/80 dark:text-red-400/70" data-testid="text-worker-health-action">{t("whatsapp.workerHealthAction")}</p>
+              </div>
             </div>
           )}
 

@@ -1,0 +1,120 @@
+Now do WhatsApp Phase 2 — reconnection helper + troubleshooting polish.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp core connection/session logic
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole WhatsApp system
+- Build this as a small safe troubleshooting/reconnection UX pass only
+
+TARGET:
+- /whatsapp-connect
+- WhatsApp status/reconnect/troubleshooting UI
+- operator-facing recovery clarity
+
+CURRENT GOAL:
+WhatsApp Phase 1 improved translation and general clarity.
+Now we want the WhatsApp page to be more helpful when the session is disconnected, unhealthy, or needs operator action.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this in micro-fix style.
+Do NOT overbuild.
+Do NOT rebuild the WhatsApp engine.
+Only improve operator troubleshooting and reconnection clarity around the existing flow.
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT RECOVERY UX FIRST
+Before editing, audit:
+- what happens when status is DISCONNECTED
+- what happens when status is CONNECTING
+- what happens when status is QR_READY / waiting for scan
+- what happens when worker health is unhealthy
+- what recovery guidance/actions already exist
+- what is still unclear or too passive for the operator
+
+2) RECONNECTION HELPER / TROUBLESHOOTING POLISH
+Improve the most useful operator-facing recovery experience.
+
+Examples of safe improvements:
+- clearer reconnect guidance when disconnected
+- clearer "what to do next" messaging for QR / scan states
+- clearer warning when worker health is bad
+- clearer distinction between:
+  - waiting for scan
+  - connecting
+  - disconnected
+  - worker unhealthy
+- better grouping of available recovery actions
+- small troubleshooting checklist/callout if safe
+
+Do NOT invent unsupported backend actions.
+
+3) SAFE OPERATOR ACTIONS ONLY
+Reuse existing actions if already present:
+- Connect WhatsApp
+- Refresh QR
+- Disconnect
+- Backup/restore controls
+- health/session visibility
+
+Do NOT add fake repair actions if they do not exist in the backend.
+
+4) KEEP IT SMALL AND SAFE
+Do NOT modify webhook/core session architecture.
+Do NOT change send/receive logic.
+Do NOT rebuild QR/session backend logic.
+Do NOT modify AI behavior.
+
+5) KEEP IT EFFICIENT
+No heavy new polling patterns.
+Reuse current status/health/session queries.
+If you add derived UI state, keep it frontend-only and light.
+
+6) FUTURE-READY
+Structure this so later we can add:
+- session event history
+- reconnection countdown
+- auto-retry visibility
+- richer worker diagnostics
+- admin WhatsApp fleet monitoring
+
+7) KEEP IT ADDITIVE
+Do NOT break:
+- WhatsApp connection/session logic
+- QR flow
+- conversations
+- AI reply flow
+- devis
+- orders
+- billing
+- customer linking
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current WhatsApp recovery/status flow
+3) what is currently unclear for operators
+4) exact smallest safe implementation plan
+5) what will be improved now vs deferred later
+6) how this stays additive and does not affect other services
+
+AFTER EDITING:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how reconnection/troubleshooting is now clearer for the operator
+3) what recovery/status context is now easier to understand
+4) what still remains for later WhatsApp phases
+5) confirmation that WhatsApp core logic, conversations, devis, and orders remained untouched

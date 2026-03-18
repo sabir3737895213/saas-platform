@@ -297,7 +297,15 @@
     "backupSize": "Size",
     "online": "Online",
     "offline": "Offline",
-    "scanning": "Scanning"
+    "scanning": "Scanning",
+    "disconnectedHint": "Click Connect to start a new session, or restore a previous one below",
+    "scanStep1": "Open WhatsApp on your phone",
+    "scanStep2": "Go to Settings → Linked Devices",
+    "scanStep3": "Tap \"Link a Device\"",
+    "scanStep4": "Point your phone at the QR code above",
+    "qrExpiryHint": "QR expires in ~60s — click Refresh QR if it stops working",
+    "stuckReconnectHint": "Taking too long? Click Disconnect and try again.",
+    "workerHealthAction": "Try restoring your session using the controls below"
   },
   "profile": {
     "title": "Business Profile",

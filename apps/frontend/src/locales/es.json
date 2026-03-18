@@ -297,7 +297,15 @@
     "backupSize": "Tamaño",
     "online": "En línea",
     "offline": "Sin conexión",
-    "scanning": "Escaneando"
+    "scanning": "Escaneando",
+    "disconnectedHint": "Haz clic en Conectar para iniciar una nueva sesión, o restaura una anterior abajo",
+    "scanStep1": "Abre WhatsApp en tu teléfono",
+    "scanStep2": "Ve a Configuración → Dispositivos vinculados",
+    "scanStep3": "Toca \"Vincular dispositivo\"",
+    "scanStep4": "Apunta tu teléfono al código QR de arriba",
+    "qrExpiryHint": "El QR expira en ~60s — haz clic en Actualizar QR si deja de funcionar",
+    "stuckReconnectHint": "¿Tarda demasiado? Haz clic en Desconectar e inténtalo de nuevo.",
+    "workerHealthAction": "Intenta restaurar tu sesión con los controles de abajo"
   },
   "profile": {
     "title": "Perfil comercial",
