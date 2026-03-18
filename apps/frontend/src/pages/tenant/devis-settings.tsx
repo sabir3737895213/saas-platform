@@ -36,6 +36,39 @@ const PARENT_TRADES = [
 
 const ALL_PARENT_KEYS = PARENT_TRADES.map((t) => t.key);
 
+// ── Static service catalogs for non-construction niches ────────────────────
+// Same structure as PARENT_TRADES so they render with the same toggle UI.
+const NICHE_TRADE_CATALOGS: Partial<Record<string, { key: string; label: string; unit: string; group: string }[]>> = {
+  digital: [
+    { key: "digital_website",    label: "Site web",     unit: "project", group: "digital" },
+    { key: "digital_seo",        label: "SEO",          unit: "month",   group: "digital" },
+    { key: "digital_ads",        label: "Ads",          unit: "month",   group: "digital" },
+    { key: "digital_social",     label: "Social media", unit: "month",   group: "digital" },
+    { key: "digital_automation", label: "Automation",   unit: "project", group: "digital" },
+  ],
+  logistics: [
+    { key: "logistics_local",    label: "Transport local",    unit: "unit",  group: "logistics" },
+    { key: "logistics_national", label: "Transport national", unit: "km",    group: "logistics" },
+    { key: "logistics_express",  label: "Express",            unit: "unit",  group: "logistics" },
+    { key: "logistics_moving",   label: "Déménagement",       unit: "day",   group: "logistics" },
+    { key: "logistics_storage",  label: "Stockage",           unit: "month", group: "logistics" },
+  ],
+  facility: [
+    { key: "facility_office",    label: "Nettoyage bureaux", unit: "hour",  group: "facility" },
+    { key: "facility_site",      label: "Fin chantier",      unit: "hour",  group: "facility" },
+    { key: "facility_gardening", label: "Jardinage",         unit: "day",   group: "facility" },
+    { key: "facility_disinfect", label: "Désinfection",      unit: "unit",  group: "facility" },
+    { key: "facility_maint",     label: "Maintenance",       unit: "hour",  group: "facility" },
+  ],
+  event: [
+    { key: "event_sound",        label: "Sonorisation", unit: "event", group: "event" },
+    { key: "event_lighting",     label: "Éclairage",    unit: "event", group: "event" },
+    { key: "event_furniture",    label: "Mobilier",     unit: "day",   group: "event" },
+    { key: "event_decoration",   label: "Décoration",   unit: "event", group: "event" },
+    { key: "event_capture",      label: "Captation",    unit: "event", group: "event" },
+  ],
+};
+
 const GROUP_LABELS: Record<string, string> = {
   // Construction (original)
   interior:  "Interior",
@@ -241,11 +274,16 @@ export default function DevisSettingsPage() {
     enabledTrades.length === 0 || enabledTrades.includes(key);
 
   const toggleTrade = (key: string, on: boolean) => {
+    // For non-construction niches use the static niche keys; otherwise construction keys.
+    const allKeys =
+      selectedNiche === "construction" || !selectedNiche
+        ? ALL_PARENT_KEYS
+        : (NICHE_TRADE_CATALOGS[selectedNiche] ?? []).map((t) => t.key);
     if (on) {
       const next = [...enabledTrades.filter((k) => k !== key), key];
-      setEnabledTrades(next.length === ALL_PARENT_KEYS.length ? [] : next);
+      setEnabledTrades(next.length === allKeys.length ? [] : next);
     } else {
-      const base = enabledTrades.length === 0 ? ALL_PARENT_KEYS : enabledTrades;
+      const base = enabledTrades.length === 0 ? allKeys : enabledTrades;
       setEnabledTrades(base.filter((k) => k !== key));
     }
   };
@@ -688,26 +726,49 @@ export default function DevisSettingsPage() {
                 );
               })
             ) : (
-              // ── Non-construction view: render catalogServices grouped by their actual niche group ──
+              // ── Non-construction view: static niche trades (same toggle UI as construction) ──
               (() => {
-                const seenGroups = Array.from(new Set(catalogServices.map((cs) => cs.group)));
-                if (seenGroups.length === 0) {
-                  return (
-                    <p className="text-sm text-muted-foreground py-4 text-center" data-testid="text-empty-catalog">
-                      No services added yet. Seed the starter catalog above or add services manually below.
-                    </p>
-                  );
-                }
-                return seenGroups.map((group) => {
-                  const inGroup = catalogServices.filter((cs) => cs.group === group);
-                  if (inGroup.length === 0) return null;
+                const nicheStaticTrades = NICHE_TRADE_CATALOGS[selectedNiche] ?? [];
+                const nicheGroups = Array.from(new Set(nicheStaticTrades.map((t) => t.group)));
+                // Extra catalog-only services added manually (not in the static list)
+                const staticKeys = new Set(nicheStaticTrades.map((t) => t.key));
+                const extraCatalogServices = catalogServices.filter((cs) => !staticKeys.has(cs.key));
+                const extraGroups = Array.from(new Set(extraCatalogServices.map((cs) => cs.group)));
+                const allGroups = Array.from(new Set([...nicheGroups, ...extraGroups]));
+
+                return allGroups.map((group) => {
+                  const staticInGroup  = nicheStaticTrades.filter((t) => t.group === group);
+                  const customInGroup  = extraCatalogServices.filter((cs) => cs.group === group);
+                  if (staticInGroup.length === 0 && customInGroup.length === 0) return null;
                   return (
                     <div key={group}>
                       <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
                         {GROUP_LABELS[group] ?? group}
                       </p>
                       <div className="space-y-1.5">
-                        {inGroup.map((cs) => (
+                        {/* Static niche trades — same toggle row as construction */}
+                        {staticInGroup.map((trade) => {
+                          const enabled = isTradeEnabled(trade.key);
+                          return (
+                            <div
+                              key={trade.key}
+                              className={`flex items-center gap-3 border rounded-lg px-3 py-2.5 transition-colors ${
+                                enabled ? "border-border/60 bg-background" : "border-border/30 opacity-50"
+                              }`}
+                              data-testid={`trade-row-${trade.key}`}
+                            >
+                              <Switch
+                                checked={enabled}
+                                onCheckedChange={(v) => toggleTrade(trade.key, v)}
+                                data-testid={`toggle-trade-${trade.key}`}
+                              />
+                              <span className="text-sm font-medium flex-1">{trade.label}</span>
+                              <Badge variant="outline" className="text-xs">{trade.unit}</Badge>
+                            </div>
+                          );
+                        })}
+                        {/* Manually added extras — keep deletable "catalog" row style */}
+                        {customInGroup.map((cs) => (
                           <div
                             key={cs.key}
                             className="flex items-center gap-3 border border-teal-500/30 rounded-lg px-3 py-2.5 bg-teal-500/5"
@@ -718,7 +779,7 @@ export default function DevisSettingsPage() {
                             </div>
                             <span className="text-sm font-medium flex-1">{cs.label}</span>
                             <Badge variant="outline" className="text-xs">{cs.unit}</Badge>
-                            <Badge variant="secondary" className="text-xs">catalog</Badge>
+                            <Badge variant="secondary" className="text-xs">custom</Badge>
                             <Button type="button" variant="ghost" size="icon"
                               className="h-6 w-6 text-muted-foreground hover:text-destructive flex-shrink-0"
                               onClick={() => removeCatalogService(cs.key)}

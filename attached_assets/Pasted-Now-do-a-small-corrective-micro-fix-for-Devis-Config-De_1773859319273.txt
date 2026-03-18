@@ -1,0 +1,144 @@
+Now do a small corrective micro-fix for Devis Config:
+Devis Config Phase 2C — unified Trade Catalog UI for all niches.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis generation
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole devis system
+- Do NOT change the current visual design/layout of the Trade Catalog
+- Build this as a focused catalog-content/rendering micro-fix only
+
+CURRENT ISSUE:
+Construction currently has a proper visible Trade Catalog with the correct UI structure:
+- grouped sections
+- toggle rows
+- unit pills
+- same visual design
+
+But other niches still do not feel equivalent enough in the visible catalog experience.
+
+GOAL:
+Keep the exact same Trade Catalog design and layout,
+but make the visible catalog content for non-construction niches feel like a real equivalent catalog using the same UI structure.
+
+IMPORTANT PRODUCT DIRECTION:
+Do NOT change the design.
+Do NOT create a different UI for other niches.
+Keep the same catalog look and behavior as construction.
+Only replace the catalog content per niche.
+
+TARGET NICHES / REQUIRED STARTER SERVICES:
+
+1) Digital
+- Site web
+- SEO
+- Ads
+- Social media
+- Automation
+
+2) Logistics
+- Transport local
+- Transport national
+- Express
+- Déménagement
+- Stockage
+
+3) Facility
+- Nettoyage bureaux
+- Fin chantier
+- Jardinage
+- Désinfection
+- Maintenance
+
+4) Event
+- Sonorisation
+- Éclairage
+- Mobilier
+- Décoration
+- Captation
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT TRADE CATALOG RENDERING
+Before editing, show:
+- how construction currently renders correctly
+- how non-construction currently renders
+- why the visible non-construction catalog still does not feel equivalent enough
+- what smallest safe rendering/content fix will solve this
+
+2) KEEP THE SAME TRADE CATALOG DESIGN
+The catalog should still look like the screenshot/pattern used by construction:
+- grouped sections
+- toggle rows
+- unit pill on the right
+- same card structure
+- same row spacing
+- same visual hierarchy
+
+No redesign.
+
+3) MAKE NON-CONSTRUCTION NICHES FEEL LIKE REAL CATALOGS
+For each non-construction niche, use the same catalog UI with the niche services listed above.
+
+The user should feel:
+- "this is my actual service catalog"
+not:
+- "this is a fallback or temporary list"
+
+4) SAFE GROUPING
+Choose the smallest safe grouping structure for these niches while keeping the same grouped-catalog feel.
+For example:
+- Digital → DIGITAL
+- Logistics → LOGISTICS
+- Facility → FACILITY
+- Event → EVENT
+
+Or another small safe grouped structure if needed.
+But keep it visually aligned with the construction catalog.
+
+5) KEEP CUSTOM SERVICES INTACT
+The tenant must still be able to add any missing service manually below.
+Do NOT remove or weaken the current “Add a Service” / custom services flexibility.
+
+6) PRESERVE CONSTRUCTION EXACTLY
+Construction catalog must remain exactly as it is today.
+No regressions.
+No changes to its current visible structure/content unless absolutely necessary.
+
+7) SAFE DATA BEHAVIOR
+Do NOT wipe seeded catalogs.
+Do NOT wipe custom trades.
+Do NOT silently overwrite existing tenant configuration.
+Only improve how the catalog is represented/rendered so the non-construction niches have a proper visible catalog experience.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current Trade Catalog rendering/data flow
+3) exact root cause of the current UX gap
+4) exact smallest safe implementation plan
+5) how construction remains untouched
+6) how non-construction niches will now get the same catalog UI quality
+7) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how the Trade Catalog now behaves visually for each niche
+3) how construction remains untouched
+4) how Digital / Logistics / Facility / Event now show proper catalog content in the same UI style
+5) how custom services remain intact
+6) confirmation that WhatsApp, conversations, devis generation, orders, and billing remained untouched
