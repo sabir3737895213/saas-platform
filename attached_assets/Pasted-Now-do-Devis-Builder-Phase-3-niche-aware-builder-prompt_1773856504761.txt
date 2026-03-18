@@ -1,0 +1,130 @@
+Now do Devis Builder Phase 3 — niche-aware builder / prompt context.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis generation
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole devis system
+- Do NOT weaken the current construction/renovation flow
+- Build this as a small safe niche-aware builder/context upgrade only
+
+TARGET:
+- /devis-builder
+- existing devis generation context
+- niche-aware prompt/config usage
+- safe builder UX adaptation where needed
+
+CURRENT GOAL:
+Devis Config now has:
+- niche foundation
+- niche presets / catalog seeds
+
+Now the Devis Builder and AI prompt context must become aware of the selected niche, so the quote generation flow works better for non-construction service businesses too.
+
+IMPORTANT PRODUCT DIRECTION:
+Keep current construction behavior fully intact.
+Add niche-awareness carefully so the builder and AI can understand which business domain the tenant belongs to, without breaking existing quote generation.
+
+TARGET NICHES:
+1. Construction / rénovation
+2. Services digitaux
+3. Logistique / transport
+4. Facility services / maintenance
+5. Event / rental / on-site services
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT BUILDER / GENERATION FLOW
+Before editing, audit:
+- how /devis-builder currently reads settings
+- how it builds the generation payload
+- where the AI prompt/system context is assembled
+- how trades/pricing/catalog context is currently passed
+- which parts are still construction-specific in the builder/generation flow
+
+2) NICHE-AWARE BUILDER CONTEXT
+Add the smallest safe niche-aware layer to the builder/generation flow.
+
+At minimum:
+- the selected tenant niche should be available in the builder
+- niche should be passed into the generation request/context
+- AI/system prompt context should know which niche/domain is active
+- catalog/trade vocabulary should be interpreted with niche awareness
+
+3) KEEP CURRENT CONSTRUCTION EXACTLY SAFE
+If tenant niche is construction (or empty/default), current behavior should remain effectively unchanged.
+No regressions.
+No pricing surprises.
+No hidden logic changes for existing construction tenants.
+
+4) SMALL SAFE BUILDER UX ADAPTATION
+If needed, make only very small UX adjustments in /devis-builder to reflect niche context.
+Examples:
+- subtle niche label
+- niche-aware helper text
+- small wording improvement
+- safe placeholders
+
+Do NOT redesign the builder UI.
+
+5) NO FULL MULTI-NICHE ENGINE YET
+Do NOT attempt to fully rebuild all prompt logic for every niche in one pass.
+Do NOT rebuild pricing intelligence.
+Do NOT rebuild PDFs.
+This phase is only about making the builder/generation context niche-aware and future-ready.
+
+6) AI FUTURE-READINESS
+Structure this so later we can add:
+- niche-specific prompt blocks
+- niche-specific service suggestions
+- niche-specific PDF wording
+- niche-specific pricing heuristics
+- smarter parsing of custom trades/services
+
+7) KEEP IT SMALL AND SAFE
+No schema redesign unless a tiny additive field is absolutely necessary
+No big API redesign
+No heavy frontend rebuild
+No destructive migration behavior
+
+8) KEEP IT ADDITIVE
+Do NOT break:
+- existing devis builder flow
+- current generation endpoint
+- construction niche behavior
+- WhatsApp
+- conversations
+- orders
+- billing
+- AI core flows
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current devis-builder / generation data flow
+3) which parts are still construction-specific today
+4) exact smallest safe niche-aware implementation plan
+5) how construction backward compatibility will be preserved
+6) what will be improved now vs deferred later
+7) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how niche is now used in Devis Builder / generation context
+3) how current construction users remain unaffected
+4) what small UX/context improvements were added
+5) what still remains for later Devis phases
+6) confirmation that WhatsApp, conversations, devis generation safety, orders, and billing remained untouched

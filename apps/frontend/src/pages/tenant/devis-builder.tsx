@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 
 interface Country { code: string; name: string; currency: string; vatRate: number; languages: string[] }
-interface DevisSettings { country: string; city: string | null; defaultMarginPct: number; vatRateDefault: number; locale: string }
+interface DevisSettings { country: string; city: string | null; defaultMarginPct: number; vatRateDefault: number; locale: string; niche?: string | null }
 interface CustomTrade { key: string; label: string; unit: string; group: string; cheap: number; standard: number; pro: number }
 interface CompanyPricing { enabledTrades: string[]; priceBook: Record<string, any>; customTrades: CustomTrade[] }
 interface RatePreview {
@@ -274,6 +274,14 @@ export default function DevisBuilderPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {settings?.niche && settings.niche !== "construction" && (
+            <div
+              data-testid="badge-niche-context"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-500/10 border border-teal-500/30 text-[11px] font-medium text-teal-400 capitalize"
+            >
+              {settings.niche}
+            </div>
+          )}
           <div
             data-testid="badge-pricing-context"
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/60 border border-white/10 text-[11px] font-mono"

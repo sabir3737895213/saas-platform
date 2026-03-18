@@ -14,6 +14,15 @@ import { drawPdfHeader, drawTotalsBlock, drawPdfFooter, ensureSpace, drawLineIte
 
 const router = Router();
 
+// Niche-aware domain labels for the AI identity line
+const NICHE_DOMAIN_LABELS: Record<string, string> = {
+  construction: "construction estimator for European and Moroccan markets",
+  digital:      "professional service estimator specialising in digital / IT services",
+  logistics:    "professional service estimator specialising in logistics and transport",
+  facility:     "professional service estimator specialising in facility management and maintenance",
+  event:        "professional service estimator specialising in events, rentals, and on-site services",
+};
+
 function buildSystemPrompt(
   language: string,
   countryPriceProfileJson: string,
@@ -21,15 +30,20 @@ function buildSystemPrompt(
   tenantCatalogJson: string,
   tenantGuidelinesText: string,
   tenantSpecialtyTradesText: string,
-  userRequestJson: string
+  userRequestJson: string,
+  niche: string = "construction"
 ) {
-  return `You are "Devis Builder", a professional construction estimator for European and Moroccan markets.
+  const domainLabel = NICHE_DOMAIN_LABELS[niche] ?? NICHE_DOMAIN_LABELS.construction;
+  const isConstruction = !niche || niche === "construction";
+  return `You are "Devis Builder", a ${domainLabel}.
 You MUST return ONLY valid JSON. No markdown. No commentary. No extra keys.
 If you cannot comply, return: {"error":"reason"}.
 
 GOAL:
-Generate a detailed, realistic construction estimate for a contractor based on the user inputs.
-Pricing must reflect the specific country, city, and quality level provided.
+${isConstruction
+  ? "Generate a detailed, realistic construction estimate for a contractor based on the user inputs. Pricing must reflect the specific country, city, and quality level provided."
+  : `Generate a detailed, realistic professional service quote for a ${domainLabel}. Pricing must reflect the specific country and quality level provided. Use service-appropriate units (hour, day, project, month, item, km, event) rather than forcing m2 or construction-specific units on non-physical work.`
+}
 
 STRICT RULES:
 1) OUTPUT FORMAT: JSON only, matching the exact schema below — no deviations.
@@ -37,11 +51,11 @@ STRICT RULES:
 3) NO HALLUCINATED PRICES: If a unit price is genuinely unknown (trade not in matrix), set unitPrice to null and add a clear written assumption explaining why.
 4) MARGIN: The margin percentage is already applied to the adjusted rates in the TradePricingMatrix — do NOT double-apply it.
 5) VAT: Use vatRate from CountryPriceProfile unless the user explicitly requests VAT-excluded pricing.
-6) SEPARATION: Always separate labor and materials into distinct line items where the matrix provides both.
-7) UNITS: Use local common units — m2 for flooring/tiling/paint, unit for electrical points, hour for plumbing/carpentry.
+6) SEPARATION: ${isConstruction ? "Always separate labor and materials into distinct line items where the matrix provides both." : "Separate line items logically by service type. For service niches, labor and deliverables may be combined if no distinct material cost exists."}
+7) UNITS: ${isConstruction ? "Use local common units — m2 for flooring/tiling/paint, unit for electrical points, hour for plumbing/carpentry." : "Use appropriate units for the service type — hour/day for time-based work, project/event for fixed deliverables, km for transport, item for discrete outputs."}
 8) LANGUAGE: All text fields must be written in {LANGUAGE}.
 9) SAFETY: Professional, legal, ethical advice only.
-10) TITLES: Line item titles must be professional construction-standard: 3–8 words, starting with a work verb. Good examples: "Supply & Install Underfloor Heating Mat", "Apply Two-Coat Matte Finish", "Remove and Dispose Existing Screed", "Commission EV Charger & Test". Bad examples: "Underfloor heating", "Painting walls", "Electrical work".
+10) TITLES: Line item titles must be professional-standard: 3–8 words, starting with a work verb. ${isConstruction ? 'Good examples: "Supply & Install Underfloor Heating Mat", "Apply Two-Coat Matte Finish", "Remove and Dispose Existing Screed". Bad examples: "Underfloor heating", "Painting walls".' : 'Good examples: "Develop & Deploy Landing Page", "Manage Monthly Google Ads Campaign", "Deliver Goods — Paris to Lyon". Bad examples: "Website", "Ads", "Transport".'}
 11) SPECIALTY TRADES: If TENANT SPECIALTY TRADES are listed below, you MUST use those exact trade keys and their rates for any relevant line items. These are the contractor's actual service catalog — they override generic base-rate entries. Only fall back to base matrix rates for work types not covered by specialty trades. Matrix entries with _source="custom" have a single "unitRate" — generate ONE combined line item per custom trade using that unitRate as the unitPrice. Do NOT split custom trade entries into separate labor and materials items.
 
 COUNTRY PRICE PROFILE:
@@ -296,7 +310,10 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       ? JSON.stringify(ctx.products.map((p) => ({ name: p.name, price: p.price, description: p.description })), null, 2)
       : "No catalog provided.";
 
+    const niche = (settings as any)?.niche ?? "construction";
+
     const tenantGuidelinesText = [
+      `Business niche: ${niche}`,
       ctx.profile ? `Profession: ${ctx.profile.profession}` : "",
       ctx.profile ? `Description: ${ctx.profile.description}` : "",
       ctx.profile?.guidelines ? `Guidelines: ${ctx.profile.guidelines}` : "",
@@ -340,12 +357,15 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       notes: selectedCustomer.notes ?? undefined,
     } : undefined;
 
+    const isConstruction = !niche || niche === "construction";
+
     const userRequestJson = JSON.stringify({
       countryCode: countryCode.toUpperCase(),
       city: resolvedCity ?? "Not specified",
       language: resolvedLanguage,
       qualityLevel,
       pricingPlan: resolvedPlan,
+      businessNiche: niche,
       tradesRequested: selectedTrades.length > 0 ? selectedTrades : "all applicable",
       preferredTradeKeys: customTrades.length > 0 ? customTrades.map((ct) => ct.key) : [],
       projectDescription: projectDesc,
@@ -362,14 +382,19 @@ router.post("/generate", async (req: AuthRequest, res: Response) => {
       tenantCatalogJson,
       tenantGuidelinesText,
       tenantSpecialtyTradesText,
-      userRequestJson
+      userRequestJson,
+      niche,
     );
+
+    const generateUserMessage = isConstruction
+      ? "Generate the construction estimate now."
+      : `Generate the professional service quote now. Business niche: ${niche}.`;
 
     const { replyText } = await callOpenRouterForTenant({
       tenant,
       messages: [
         { role: "system", content: systemPrompt },
-        { role: "user", content: "Generate the construction estimate now." },
+        { role: "user", content: generateUserMessage },
       ],
       purpose: "devis_generate",
     });
