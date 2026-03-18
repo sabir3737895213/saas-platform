@@ -299,6 +299,25 @@
     "status": "Estado",
     "search": "Buscar inquilinos…"
   },
+  "conversations": {
+    "title": "Conversaciones",
+    "noConversations": "Sin conversaciones aún",
+    "noResults": "Sin resultados",
+    "selectConversation": "Selecciona una conversación",
+    "selectConversationHint": "Elige una conversación a la izquierda para ver los mensajes",
+    "noMessages": "Sin mensajes aún — inicia la conversación",
+    "sendingAs": "Enviando como Bot · Shift+Enter para nueva línea",
+    "messagePlaceholder": "Escribe un mensaje… (Enter para enviar)",
+    "selectCustomer": "Seleccionar cliente",
+    "startConversation": "Iniciar conversación",
+    "chooseCustomer": "Elige un cliente…",
+    "senderBot": "Bot",
+    "senderCustomer": "Cliente",
+    "viewCustomer": "Ver cliente",
+    "aiActive": "IA Activa",
+    "today": "Hoy",
+    "yesterday": "Ayer"
+  },
   "common": {
     "loading": "Cargando…",
     "success": "Éxito",

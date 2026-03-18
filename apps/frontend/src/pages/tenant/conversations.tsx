@@ -11,9 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { type Message } from "@shared/schema";
-import { MessageSquare, Send, Bot, User, Search, Plus } from "lucide-react";
-import { formatDistanceToNow, format } from "date-fns";
+import { MessageSquare, Send, Bot, User, Search, Plus, ExternalLink } from "lucide-react";
+import { formatDistanceToNow, format, isToday, isYesterday } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { Link } from "wouter";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
@@ -35,6 +36,27 @@ interface Customer { id: string; name: string | null; phone: string; }
 function getInitials(name: string | null | undefined, phone: string) {
   const src = name ?? phone;
   return src.replace(/\D/g, "").charAt(0) || src.charAt(0).toUpperCase();
+}
+
+function getMsgDateLabel(iso: string, todayStr: string, yesterdayStr: string): string {
+  const d = new Date(iso);
+  if (isToday(d)) return todayStr;
+  if (isYesterday(d)) return yesterdayStr;
+  return format(d, "MMM d, yyyy");
+}
+
+function groupMessagesByDate(messages: Message[], todayStr: string, yesterdayStr: string) {
+  const groups: { label: string; msgs: Message[] }[] = [];
+  for (const msg of messages) {
+    const label = msg.createdAt ? getMsgDateLabel(msg.createdAt, todayStr, yesterdayStr) : "";
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) {
+      last.msgs.push(msg);
+    } else {
+      groups.push({ label, msgs: [msg] });
+    }
+  }
+  return groups;
 }
 
 export default function Conversations() {
@@ -140,7 +162,12 @@ export default function Conversations() {
       <div className="w-80 flex-shrink-0 border-r flex flex-col bg-background">
         <div className="p-3 border-b">
           <div className="flex items-center gap-2 mb-3">
-            <h2 className="font-semibold flex-1">Conversations</h2>
+            <h2 className="font-semibold flex-1">{t("conversations.title")}</h2>
+            {filtered.length > 0 && (
+              <span className="text-[10px] font-semibold bg-muted text-muted-foreground rounded-full px-2 py-0.5 tabular-nums">
+                {filtered.length}
+              </span>
+            )}
             <Button size="icon" variant="ghost" onClick={() => setNewConvOpen(true)} data-testid="button-new-conversation">
               <Plus className="w-4 h-4" />
             </Button>
@@ -149,7 +176,7 @@ export default function Conversations() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
             <Input
               className="pl-8 h-8 text-sm"
-              placeholder="Search…"
+              placeholder={t("common.search")}
               value={search}
               onChange={e => setSearch(e.target.value)}
               data-testid="input-search-conversations"
@@ -165,7 +192,7 @@ export default function Conversations() {
           ) : !filtered.length ? (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground px-4 text-center">
               <MessageSquare className="w-8 h-8 mb-2 opacity-30" />
-              <p className="text-sm">{search ? "No results" : "No conversations yet"}</p>
+              <p className="text-sm">{search ? t("conversations.noResults") : t("conversations.noConversations")}</p>
             </div>
           ) : (
             filtered.map(c => {
@@ -173,8 +200,10 @@ export default function Conversations() {
               return (
                 <button
                   key={c.id}
-                  className={`w-full flex items-start gap-3 px-4 py-3 border-b text-left transition-colors ${
-                    isSelected ? "bg-sidebar-accent" : "hover:bg-muted/50"
+                  className={`w-full flex items-start gap-3 px-4 py-3 border-b text-left transition-colors border-l-2 ${
+                    isSelected
+                      ? "bg-sidebar-accent border-l-primary"
+                      : "border-l-transparent hover:bg-muted/50"
                   }`}
                   onClick={() => setSelectedId(c.id)}
                   data-testid={`conv-item-${c.id}`}
@@ -213,8 +242,8 @@ export default function Conversations() {
         {!selectedId || !selectedConv ? (
           <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
             <MessageSquare className="w-16 h-16 mb-4 opacity-20" />
-            <p className="text-lg font-medium">Select a conversation</p>
-            <p className="text-sm mt-1">Choose a conversation from the left to view messages</p>
+            <p className="text-lg font-medium">{t("conversations.selectConversation")}</p>
+            <p className="text-sm mt-1">{t("conversations.selectConversationHint")}</p>
           </div>
         ) : (
           <>
@@ -229,8 +258,14 @@ export default function Conversations() {
                 <p className="font-semibold text-sm">{selectedConv.customer.name ?? selectedConv.customer.phone}</p>
                 <p className="text-xs text-muted-foreground">{selectedConv.customer.phone}</p>
               </div>
+              <Link href={`/customers/${selectedConv.customer.id}`}>
+                <Button variant="ghost" size="sm" className="text-xs gap-1.5 h-7 px-2.5" data-testid="button-view-customer">
+                  <ExternalLink className="w-3 h-3" />
+                  {t("conversations.viewCustomer")}
+                </Button>
+              </Link>
               <Badge variant="secondary" className="text-xs">
-                <Bot className="w-3 h-3 mr-1" /> AI Active
+                <Bot className="w-3 h-3 mr-1" /> {t("conversations.aiActive")}
               </Badge>
             </div>
 
@@ -242,31 +277,45 @@ export default function Conversations() {
                 </div>
               ) : !messages?.length ? (
                 <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-                  <p className="text-sm">No messages yet — start the conversation</p>
+                  <p className="text-sm">{t("conversations.noMessages")}</p>
                 </div>
               ) : (
-                messages.map(msg => {
-                  const isBot = msg.sender === "BOT";
-                  return (
-                    <div key={msg.id} className={`flex gap-3 ${isBot ? "flex-row-reverse" : "flex-row"}`} data-testid={`msg-${msg.id}`}>
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isBot ? "bg-primary" : "bg-muted"}`}>
-                        {isBot ? <Bot className="w-3.5 h-3.5 text-primary-foreground" /> : <User className="w-3.5 h-3.5" />}
-                      </div>
-                      <div className={`max-w-[70%] flex flex-col ${isBot ? "items-end" : "items-start"}`}>
-                        <div className={`px-4 py-2.5 rounded-xl text-sm whitespace-pre-wrap leading-relaxed ${
-                          isBot
-                            ? "bg-primary text-primary-foreground rounded-tr-sm"
-                            : "bg-muted rounded-tl-sm"
-                        }`}>
-                          {msg.content}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1 px-1">
-                          {isBot ? "Bot" : "Customer"} · {msg.createdAt ? format(new Date(msg.createdAt), "h:mm a") : ""}
-                        </p>
-                      </div>
+                groupMessagesByDate(messages, t("conversations.today"), t("conversations.yesterday")).map(group => (
+                  <div key={group.label}>
+                    {/* Date separator */}
+                    <div className="flex items-center gap-3 my-3">
+                      <div className="flex-1 h-px bg-border" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-1 select-none">
+                        {group.label}
+                      </span>
+                      <div className="flex-1 h-px bg-border" />
                     </div>
-                  );
-                })
+                    <div className="space-y-4">
+                      {group.msgs.map(msg => {
+                        const isBot = msg.sender === "BOT";
+                        return (
+                          <div key={msg.id} className={`flex gap-3 ${isBot ? "flex-row-reverse" : "flex-row"}`} data-testid={`msg-${msg.id}`}>
+                            <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${isBot ? "bg-primary" : "bg-muted"}`}>
+                              {isBot ? <Bot className="w-3.5 h-3.5 text-primary-foreground" /> : <User className="w-3.5 h-3.5" />}
+                            </div>
+                            <div className={`max-w-[70%] flex flex-col ${isBot ? "items-end" : "items-start"}`}>
+                              <div className={`px-4 py-2.5 rounded-xl text-sm whitespace-pre-wrap leading-relaxed ${
+                                isBot
+                                  ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                  : "bg-muted rounded-tl-sm"
+                              }`}>
+                                {msg.content}
+                              </div>
+                              <p className="text-xs text-muted-foreground mt-1 px-1">
+                                {isBot ? t("conversations.senderBot") : t("conversations.senderCustomer")} · {msg.createdAt ? format(new Date(msg.createdAt), "h:mm a") : ""}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
               )}
               <div ref={bottomRef} />
             </div>
@@ -276,7 +325,7 @@ export default function Conversations() {
               <div className="flex items-end gap-2">
                 <Textarea
                   className="resize-none text-sm flex-1"
-                  placeholder="Type a message… (Enter to send)"
+                  placeholder={t("conversations.messagePlaceholder")}
                   rows={2}
                   value={newMsg}
                   onChange={e => setNewMsg(e.target.value)}
@@ -292,7 +341,7 @@ export default function Conversations() {
                   <Send className="w-4 h-4" />
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground mt-1.5">Sending as <strong>Bot</strong> · Press Shift+Enter for new line</p>
+              <p className="text-xs text-muted-foreground mt-1.5">{t("conversations.sendingAs")}</p>
             </div>
           </>
         )}
@@ -307,10 +356,10 @@ export default function Conversations() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <label className="text-sm font-medium mb-2 block">Select Customer</label>
+              <label className="text-sm font-medium mb-2 block">{t("conversations.selectCustomer")}</label>
               <Select value={newConvCustomer} onValueChange={setNewConvCustomer}>
                 <SelectTrigger data-testid="select-new-conv-customer">
-                  <SelectValue placeholder="Choose a customer…" />
+                  <SelectValue placeholder={t("conversations.chooseCustomer")} />
                 </SelectTrigger>
                 <SelectContent>
                   {customers?.map(c => (
@@ -329,7 +378,7 @@ export default function Conversations() {
               onClick={() => createConvMutation.mutate()}
               data-testid="button-create-conversation"
             >
-              Start Conversation
+              {t("conversations.startConversation")}
             </Button>
           </DialogFooter>
         </DialogContent>

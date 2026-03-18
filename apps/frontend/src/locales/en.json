@@ -299,6 +299,25 @@
     "status": "Status",
     "search": "Search tenants…"
   },
+  "conversations": {
+    "title": "Conversations",
+    "noConversations": "No conversations yet",
+    "noResults": "No results",
+    "selectConversation": "Select a conversation",
+    "selectConversationHint": "Choose a conversation from the left to view messages",
+    "noMessages": "No messages yet — start the conversation",
+    "sendingAs": "Sending as Bot · Shift+Enter for new line",
+    "messagePlaceholder": "Type a message… (Enter to send)",
+    "selectCustomer": "Select Customer",
+    "startConversation": "Start Conversation",
+    "chooseCustomer": "Choose a customer…",
+    "senderBot": "Bot",
+    "senderCustomer": "Customer",
+    "viewCustomer": "View Customer",
+    "aiActive": "AI Active",
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
   "common": {
     "loading": "Loading…",
     "save": "Save",

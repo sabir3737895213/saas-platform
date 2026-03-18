@@ -299,6 +299,25 @@
     "status": "الحالة",
     "search": "بحث عن مستأجرين…"
   },
+  "conversations": {
+    "title": "المحادثات",
+    "noConversations": "لا توجد محادثات بعد",
+    "noResults": "لا توجد نتائج",
+    "selectConversation": "اختر محادثة",
+    "selectConversationHint": "اختر محادثة من اليسار لعرض الرسائل",
+    "noMessages": "لا توجد رسائل بعد — ابدأ المحادثة",
+    "sendingAs": "الإرسال كـ Bot · Shift+Enter لسطر جديد",
+    "messagePlaceholder": "اكتب رسالة… (Enter للإرسال)",
+    "selectCustomer": "اختر عميلاً",
+    "startConversation": "بدء المحادثة",
+    "chooseCustomer": "اختر عميلاً…",
+    "senderBot": "بوت",
+    "senderCustomer": "العميل",
+    "viewCustomer": "عرض العميل",
+    "aiActive": "الذكاء الاصطناعي نشط",
+    "today": "اليوم",
+    "yesterday": "أمس"
+  },
   "common": {
     "loading": "جارٍ التحميل…",
     "success": "نجاح",

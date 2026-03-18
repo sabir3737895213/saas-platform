@@ -299,6 +299,25 @@
     "status": "Statut",
     "search": "Rechercher des locataires…"
   },
+  "conversations": {
+    "title": "Conversations",
+    "noConversations": "Aucune conversation",
+    "noResults": "Aucun résultat",
+    "selectConversation": "Sélectionnez une conversation",
+    "selectConversationHint": "Choisissez une conversation à gauche pour voir les messages",
+    "noMessages": "Aucun message — démarrez la conversation",
+    "sendingAs": "Envoi en tant que Bot · Maj+Entrée pour nouvelle ligne",
+    "messagePlaceholder": "Tapez un message… (Entrée pour envoyer)",
+    "selectCustomer": "Sélectionner un client",
+    "startConversation": "Démarrer la conversation",
+    "chooseCustomer": "Choisir un client…",
+    "senderBot": "Bot",
+    "senderCustomer": "Client",
+    "viewCustomer": "Voir le client",
+    "aiActive": "IA Active",
+    "today": "Aujourd'hui",
+    "yesterday": "Hier"
+  },
   "common": {
     "loading": "Chargement…",
     "success": "Succès",

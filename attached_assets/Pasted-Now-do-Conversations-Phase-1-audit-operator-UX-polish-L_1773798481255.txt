@@ -1,0 +1,118 @@
+Now do Conversations Phase 1 — audit + operator UX polish.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations core logic
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole conversations system
+- Build this as a small safe operator UX/data-clarity upgrade only
+
+TARGET:
+- /conversations
+- any existing conversation detail/thread view
+- operator-facing conversation usability and linked context visibility
+
+CURRENT GOAL:
+We want to audit the current Conversations / WhatsApp operator experience and improve the most useful UX clarity first, without changing core business logic.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this in micro-fix style.
+Do NOT overbuild.
+Do NOT create a huge support desk platform.
+Only make conversations more useful, clearer, and more professional for operators.
+
+REQUIREMENTS:
+
+1) FULL CONVERSATIONS AUDIT FIRST
+Before editing, audit:
+- current /conversations page
+- conversation list UI
+- active thread/detail UI
+- how customer context currently appears
+- what linked data already exists in the model/UI:
+  - customer
+  - phone
+  - last message
+  - unread/read state
+  - timestamps
+  - linked devis/orders/customer if already available
+  - AI/operator controls if already present
+
+2) OPERATOR UX POLISH
+Improve the most important operator-facing clarity/usability.
+
+Examples of safe improvements:
+- clearer conversation list rows
+- clearer active conversation header
+- better last-message / timestamp readability
+- clearer selected/unread state
+- better customer identity visibility
+- better empty/loading states
+- better quick actions if already supported
+
+Do NOT invent fake linked features if the data/model does not support them yet.
+
+3) LINKED CUSTOMER CONTEXT VISIBILITY
+If customer context already exists or can be safely shown with current data, make it clearer:
+- customer name/company
+- phone
+- customer quick link
+- safe access to related customer record if already supported
+
+4) KEEP IT SMALL AND SAFE
+Do NOT redesign the messaging architecture.
+Do NOT change webhook logic.
+Do NOT rebuild the AI assistant.
+Do NOT create a full CRM timeline in this phase.
+
+5) KEEP IT EFFICIENT
+Do not introduce heavy loading patterns.
+Keep any linked-data visibility scoped and efficient.
+
+6) FUTURE-READY
+Structure this so later we can add:
+- linked devis/orders visibility directly in thread
+- operator shortcuts
+- conversation status/tags
+- handoff/operator notes
+- richer CRM context
+
+7) KEEP IT ADDITIVE
+Do NOT break:
+- WhatsApp connection/session logic
+- message send/receive flows
+- AI reply flows
+- conversations CRUD/selection
+- devis
+- orders
+- billing
+- customer linking
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current Conversations data flow
+3) what linked/operator context already exists in the model/UI
+4) exact smallest safe implementation plan
+5) what will be improved now vs deferred later
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how operator UX is now clearer in Conversations
+3) what customer/linked context is now more visible
+4) what still remains for later Conversations phases
+5) confirmation that WhatsApp, conversations core logic, devis, and orders remained untouched
