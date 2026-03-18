@@ -1,0 +1,106 @@
+Now do WhatsApp Phase 1 — audit + operator/admin UX polish.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp core connection/session logic
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole WhatsApp system
+- Build this as a small safe WhatsApp UX/clarity polish pass only
+
+TARGET:
+- WhatsApp-related tenant/admin UI
+- connection/session visibility
+- operator/admin clarity around WhatsApp status and controls
+
+CURRENT GOAL:
+Conversations is now much better.
+Now we want to audit the WhatsApp module itself and improve the most useful UX clarity first, without changing the core WhatsApp business logic.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this in micro-fix style.
+Do NOT overbuild.
+Do NOT rebuild the WhatsApp engine.
+Only make the WhatsApp experience clearer, more professional, and easier to operate.
+
+REQUIREMENTS:
+
+1) FULL WHATSAPP AUDIT FIRST
+Before editing, audit:
+- current WhatsApp-related pages/screens/components
+- connection/session UI
+- QR/connect flow
+- status visibility
+- tenant/operator-facing controls
+- admin-facing visibility if relevant
+- what data/status is already available in the model/UI
+
+2) UX / CLARITY POLISH
+Improve the most important operator/admin-facing clarity/usability.
+
+Examples of safe improvements:
+- clearer connection state display
+- clearer QR/connect/disconnect messaging
+- better session/status labels
+- better empty/loading/error states
+- better placement or wording of existing actions
+- better visibility of current WhatsApp status/context
+
+Do NOT invent unsupported controls.
+
+3) KEEP IT SMALL AND SAFE
+Do NOT modify webhook/core session architecture unless a tiny display-level fix is clearly necessary.
+Do NOT rebuild the AI/automation flow.
+Do NOT rework messaging logic.
+
+4) KEEP IT EFFICIENT
+No heavy new polling patterns.
+No broad backend redesign.
+Reuse current state/data where possible.
+
+5) FUTURE-READY
+Structure this so later we can add:
+- richer WhatsApp health diagnostics
+- session history
+- reconnection helpers
+- operator troubleshooting aids
+- WhatsApp analytics/context
+
+6) KEEP IT ADDITIVE
+Do NOT break:
+- WhatsApp connection/session logic
+- conversations
+- send/receive flow
+- AI reply flow
+- devis
+- orders
+- billing
+- customer linking
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current WhatsApp data/status flow
+3) what UX/operator/admin context already exists
+4) exact smallest safe implementation plan
+5) what will be improved now vs deferred later
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how WhatsApp UX is now clearer for the operator/admin
+3) what status/session/context is now easier to understand
+4) what still remains for later WhatsApp phases
+5) confirmation that WhatsApp core logic, conversations, devis, and orders remained untouched

@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Smartphone, Wifi, WifiOff, RefreshCw, CheckCircle, Loader2, Server, HardDrive } from "lucide-react";
+import { Smartphone, Wifi, WifiOff, RefreshCw, CheckCircle, Loader2, Server, HardDrive, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
@@ -38,6 +38,23 @@ interface QrResponse {
   qr: string | null;
   qrDataUrl: string | null;
   phone?: string | null;
+}
+
+function formatUptime(seconds: number): string {
+  if (seconds < 60) return `${Math.floor(seconds)}s`;
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  if (m < 60) return `${m}m ${s}s`;
+  const h = Math.floor(m / 60);
+  const rm = m % 60;
+  return `${h}h ${rm}m`;
+}
+
+function formatBytes(bytes: number | null): string | null {
+  if (bytes === null || bytes === undefined) return null;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export default function WhatsApp() {
@@ -75,8 +92,10 @@ export default function WhatsApp() {
   useEffect(() => {
     if (isConnected && active) {
       toast({
-        title: isSimulated ? "DEV simulation connected" : "WhatsApp connected!",
-        description: isSimulated ? "Simulated session — not a real WhatsApp connection." : `Phone: ${statusData?.phone ?? ""}`,
+        title: isSimulated ? "DEV simulation connected" : t("whatsapp.connected"),
+        description: isSimulated
+          ? "Simulated session — not a real WhatsApp connection."
+          : `${t("common.phone") ?? "Phone"}: ${statusData?.phone ?? ""}`,
       });
       setSimCountdown(null);
     }
@@ -99,7 +118,7 @@ export default function WhatsApp() {
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/whatsapp/status"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/whatsapp/qr"] });
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: t("common.error"), description: e.message, variant: "destructive" }),
   });
 
   const disconnectMutation = useMutation({
@@ -111,9 +130,9 @@ export default function WhatsApp() {
       setActive(false);
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/whatsapp/status"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/whatsapp/qr"] });
-      toast({ title: "Disconnected", description: "Your WhatsApp session has been closed." });
+      toast({ title: t("whatsapp.disconnectedToast"), description: t("whatsapp.disconnectedToastDesc") });
     },
-    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: t("common.error"), description: e.message, variant: "destructive" }),
   });
 
   const { data: healthData } = useQuery<WorkerHealth>({
@@ -161,12 +180,28 @@ export default function WhatsApp() {
     }
   }
 
+  const statusLabel = isConnected
+    ? t("whatsapp.connected")
+    : isScanning
+    ? t("whatsapp.waitingForScan")
+    : isReconnecting
+    ? t("whatsapp.connecting")
+    : t("whatsapp.disconnected");
+
+  const badgeLabel = isConnected
+    ? `🟢 ${t("whatsapp.online")}`
+    : isScanning
+    ? `🟡 ${t("whatsapp.scanning")}`
+    : isReconnecting
+    ? `🔵 ${t("whatsapp.connecting")}`
+    : `🔴 ${t("whatsapp.offline")}`;
+
   return (
     <div className="p-6 space-y-6 max-w-2xl">
       <div>
-        <h1 className="text-2xl font-bold">WhatsApp Session</h1>
+        <h1 className="text-2xl font-bold">{t("whatsapp.title")}</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Manage your WhatsApp connection powered by Baileys
+          {t("whatsapp.pageSubtitle")}
         </p>
       </div>
 
@@ -174,7 +209,7 @@ export default function WhatsApp() {
       <Card>
         <CardHeader className="pb-4">
           <CardTitle className="text-base flex items-center gap-2">
-            <Smartphone className="w-4 h-4" /> Connection Status
+            <Smartphone className="w-4 h-4" /> {t("whatsapp.connectionStatus")}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -207,14 +242,14 @@ export default function WhatsApp() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1 flex-wrap">
                   <p className="font-semibold" data-testid="text-wa-status">
-                    {isConnected ? "Connected" : isScanning ? "Waiting for Scan" : isReconnecting ? "Connecting…" : "Disconnected"}
+                    {statusLabel}
                   </p>
                   <Badge
                     variant={isConnected ? "default" : (isScanning || isReconnecting) ? "secondary" : "outline"}
                     className={isConnected ? "bg-green-600 text-white" : ""}
                     data-testid="badge-wa-status"
                   >
-                    {isConnected ? "🟢 Online" : isScanning ? "🟡 Scanning" : isReconnecting ? "🔵 Connecting" : "🔴 Offline"}
+                    {badgeLabel}
                   </Badge>
                   {isSimulated && (
                     <Badge className="bg-amber-500 text-white text-[10px] font-bold tracking-wide" data-testid="badge-dev-sim">
@@ -225,7 +260,7 @@ export default function WhatsApp() {
                 {isConnected && statusData?.phone ? (
                   <div>
                     <p className="text-sm text-muted-foreground">
-                      Phone: <strong className="text-foreground" data-testid="text-wa-phone">{statusData.phone}</strong>
+                      {t("common.phone") ?? "Phone"}: <strong className="text-foreground" data-testid="text-wa-phone">{statusData.phone}</strong>
                     </p>
                     {isSimulated && (
                       <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">Simulated session — not a real WhatsApp connection</p>
@@ -236,11 +271,11 @@ export default function WhatsApp() {
                     Dev simulation active — auto-connects in <strong>{simCountdown ?? "…"}s</strong>
                   </p>
                 ) : isScanning ? (
-                  <p className="text-sm text-muted-foreground">Open WhatsApp → Linked Devices → Link a Device</p>
+                  <p className="text-sm text-muted-foreground">{t("whatsapp.connectDesc")}</p>
                 ) : isReconnecting ? (
-                  <p className="text-sm text-muted-foreground">Establishing connection to WhatsApp servers…</p>
+                  <p className="text-sm text-muted-foreground">{t("whatsapp.connectingDesc")}</p>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No active WhatsApp session</p>
+                  <p className="text-sm text-muted-foreground">{t("whatsapp.noSession")}</p>
                 )}
               </div>
             </div>
@@ -259,7 +294,7 @@ export default function WhatsApp() {
                 {qrData?.qrDataUrl ? (
                   <>
                     <p className="text-sm font-medium text-muted-foreground">
-                      {isSimulated ? "Simulated QR — for UI testing only" : "Scan this QR code with WhatsApp on your phone"}
+                      {isSimulated ? "Simulated QR — for UI testing only" : t("whatsapp.scanHint")}
                     </p>
                     <img
                       src={qrData.qrDataUrl}
@@ -270,14 +305,14 @@ export default function WhatsApp() {
                     <p className="text-xs text-muted-foreground">
                       {isSimulated
                         ? `Simulated connection in ${simCountdown ?? "…"}s…`
-                        : "QR refreshes automatically"}
+                        : t("whatsapp.qrRefreshes")}
                     </p>
                   </>
                 ) : (
                   <>
                     <Loader2 className="w-8 h-8 text-muted-foreground animate-spin" />
                     <p className="text-sm text-muted-foreground">
-                      {isSimulated ? "Starting dev simulator…" : "Generating QR code…"}
+                      {isSimulated ? "Starting dev simulator…" : t("whatsapp.generatingQr")}
                     </p>
                   </>
                 )}
@@ -297,7 +332,7 @@ export default function WhatsApp() {
                   ) : (
                     <Wifi className="w-4 h-4 mr-2" />
                   )}
-                  Connect WhatsApp
+                  {t("whatsapp.connectWhatsApp")}
                 </Button>
               )}
 
@@ -309,7 +344,7 @@ export default function WhatsApp() {
                   data-testid="button-reconnect-whatsapp"
                 >
                   <RefreshCw className="w-4 h-4 mr-2" />
-                  Reconnect / Refresh QR
+                  {t("whatsapp.refreshQr")}
                 </Button>
               )}
 
@@ -321,7 +356,7 @@ export default function WhatsApp() {
                   data-testid="button-disconnect-whatsapp"
                 >
                   <WifiOff className="w-4 h-4 mr-2" />
-                  Disconnect
+                  {t("whatsapp.disconnect")}
                 </Button>
               )}
 
@@ -343,10 +378,10 @@ export default function WhatsApp() {
         </CardContent>
       </Card>
 
-      {/* Info Card */}
+      {/* How It Works Card */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">How It Works</CardTitle>
+          <CardTitle className="text-base">{t("whatsapp.howItWorks")}</CardTitle>
           <CardDescription>
             {isSimulated
               ? "Running in DEV simulation mode — real WhatsApp is unavailable here"
@@ -376,10 +411,10 @@ export default function WhatsApp() {
           ) : (
             <>
               {[
-                "Click 'Connect WhatsApp' to start a Baileys session and generate a real QR code",
-                "Open WhatsApp on your phone → Settings → Linked Devices → Link a Device",
-                "Scan the QR code — status updates to Connected automatically within seconds",
-                "Once connected, the AI bot auto-replies to incoming messages using your configured model",
+                t("whatsapp.connectWhatsApp") + " — starts a Baileys session and generates a real QR code",
+                t("whatsapp.connectDesc"),
+                "Scan the QR — status updates to Connected automatically within seconds",
+                "Once connected, the AI bot auto-replies using your configured model",
                 "Token usage is tracked per message and deducted from your plan balance",
               ].map((text, i) => (
                 <div key={i} className="flex items-start gap-3">
@@ -393,7 +428,7 @@ export default function WhatsApp() {
       </Card>
 
       {/* Worker Health & Backup Card */}
-      <Card className="border-slate-700 bg-slate-900/50">
+      <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <Server className="w-4 h-4" />
@@ -402,20 +437,28 @@ export default function WhatsApp() {
           <CardDescription>{t("whatsapp.backup_status")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* Worker health warning */}
+          {healthData && !healthData.ok && (
+            <div className="flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 dark:bg-red-950/20 dark:border-red-800 px-3 py-2" data-testid="banner-worker-health-warning">
+              <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0" />
+              <p className="text-sm text-red-700 dark:text-red-400">{t("whatsapp.workerHealthWarning")}</p>
+            </div>
+          )}
+
           {/* Health stats */}
           <div className="grid grid-cols-3 gap-3" data-testid="worker-health-stats">
             {healthData ? (
               <>
                 <div className="rounded-lg bg-muted/40 px-3 py-2 text-center">
-                  <p className="text-xs text-muted-foreground">Uptime</p>
-                  <p className="text-sm font-semibold" data-testid="text-worker-uptime">{Math.floor(healthData.uptime)}s</p>
+                  <p className="text-xs text-muted-foreground">{t("whatsapp.workerUptime")}</p>
+                  <p className="text-sm font-semibold" data-testid="text-worker-uptime">{formatUptime(healthData.uptime)}</p>
                 </div>
                 <div className="rounded-lg bg-muted/40 px-3 py-2 text-center">
-                  <p className="text-xs text-muted-foreground">Memory</p>
+                  <p className="text-xs text-muted-foreground">{t("whatsapp.workerMemory")}</p>
                   <p className="text-sm font-semibold" data-testid="text-worker-memory">{healthData.memoryMB} MB</p>
                 </div>
                 <div className="rounded-lg bg-muted/40 px-3 py-2 text-center">
-                  <p className="text-xs text-muted-foreground">Sessions</p>
+                  <p className="text-xs text-muted-foreground">{t("whatsapp.workerSessions")}</p>
                   <p className="text-sm font-semibold" data-testid="text-worker-sessions">{healthData.sessionsCount}</p>
                 </div>
               </>
@@ -432,11 +475,18 @@ export default function WhatsApp() {
           <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="backup-last-info">
             <HardDrive className="w-4 h-4 flex-shrink-0" />
             {backupData?.backupExists && backupData.lastBackupAt ? (
-              <span>
-                {t("whatsapp.last_backup")}:{" "}
-                <span className="text-foreground font-medium" data-testid="text-last-backup-time">
-                  {new Date(backupData.lastBackupAt).toLocaleString()}
+              <span className="flex items-center gap-2 flex-wrap">
+                <span>
+                  {t("whatsapp.last_backup")}:{" "}
+                  <span className="text-foreground font-medium" data-testid="text-last-backup-time">
+                    {new Date(backupData.lastBackupAt).toLocaleString()}
+                  </span>
                 </span>
+                {formatBytes(backupData.lastBackupSize) && (
+                  <span className="text-xs text-muted-foreground/70" data-testid="text-backup-size">
+                    · {t("whatsapp.backupSize")}: {formatBytes(backupData.lastBackupSize)}
+                  </span>
+                )}
               </span>
             ) : (
               <span data-testid="text-backup-missing">{t("whatsapp.backup_missing")}</span>
