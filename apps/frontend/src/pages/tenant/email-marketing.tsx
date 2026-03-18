@@ -100,18 +100,13 @@ export default function EmailMarketing() {
   const [tplCtaUrl, setTplCtaUrl] = useState("");
   const [showMediaPicker, setShowMediaPicker] = useState(false);
 
-  const { data: tenant } = useQuery<Tenant>({ queryKey: ["/api/tenant"] });
-  const paymentVerified = tenant?.paymentVerified;
-
   const { data: health } = useQuery<EmailHealth>({
     queryKey: ["/api/tenant/email/health"],
-    enabled: !!paymentVerified,
     refetchInterval: 30_000,
   });
 
   const { data: emailConfig } = useQuery<EmailConfig>({
     queryKey: ["/api/tenant/email/email-config"],
-    enabled: !!paymentVerified,
   });
 
   const saveConfigMutation = useMutation({
@@ -168,7 +163,6 @@ export default function EmailMarketing() {
 
   const { data: emailTemplates = [] } = useQuery<EmailTemplate[]>({
     queryKey: ["/api/tenant/email/templates"],
-    enabled: !!paymentVerified,
   });
 
   const { data: mediaItems = [], isLoading: mediaLoading } = useQuery<MediaItem[]>({
@@ -225,17 +219,14 @@ export default function EmailMarketing() {
 
   const { data: stats, isLoading: statsLoading } = useQuery<EmailStats>({
     queryKey: ["/api/tenant/email/stats"],
-    enabled: !!paymentVerified,
   });
 
   const { data: contacts, isLoading: contactsLoading } = useQuery<Contact[]>({
     queryKey: ["/api/tenant/email/contacts"],
-    enabled: !!paymentVerified,
   });
 
   const { data: campaigns, isLoading: campaignsLoading } = useQuery<Campaign[]>({
     queryKey: ["/api/tenant/email/campaigns"],
-    enabled: !!paymentVerified,
   });
 
   const { data: logs, isLoading: logsLoading } = useQuery<EmailLog[]>({
@@ -243,7 +234,7 @@ export default function EmailMarketing() {
     queryFn: () => fetch(`/api/tenant/email/campaigns/${selectedCampaign!.id}/logs`, {
       headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
     }).then((r) => r.json()),
-    enabled: !!selectedCampaign && !!paymentVerified,
+    enabled: !!selectedCampaign,
   });
 
   // ── Computed real metrics ───────────────────────────────────────────────────
@@ -338,22 +329,6 @@ export default function EmailMarketing() {
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  // ── Paywall ────────────────────────────────────────────────────────────────
-
-  if (!paymentVerified) {
-    return (
-      <div className="p-6 flex items-center justify-center h-full">
-        <Card className="max-w-md w-full text-center">
-          <CardContent className="pt-8 pb-8 space-y-4">
-            <Mail className="w-12 h-12 mx-auto text-muted-foreground" />
-            <h2 className="text-xl font-semibold">Email Marketing</h2>
-            <p className="text-muted-foreground text-sm">Upgrade to PRO or BUSINESS to access email marketing features.</p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   const isDataLoading = statsLoading || contactsLoading || campaignsLoading;
   const isEmpty = !isDataLoading && !contacts?.length && !campaigns?.length;
 
@@ -413,8 +388,7 @@ export default function EmailMarketing() {
       </div>
 
       {/* ── Email Sending Configuration ─────────────────────────────────────── */}
-      {paymentVerified && (
-        <Card className="rounded-xl border-border/60" data-testid="card-email-config">
+      <Card className="rounded-xl border-border/60" data-testid="card-email-config">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -539,8 +513,7 @@ export default function EmailMarketing() {
               </div>
             </CardContent>
           )}
-        </Card>
-      )}
+      </Card>
 
       {/* ── Configured status banner (platform fallback) ──────────────────── */}
       {health?.resendConfigured && health.fromEmailMasked && !emailConfig?.configured && (

@@ -1,0 +1,128 @@
+The Email Marketing module is NOT fully correct yet.
+
+There is a real cross-tenant visibility / gating inconsistency bug.
+
+In one tenant account, /email shows the full Email Marketing dashboard:
+- configuration
+- audience card
+- stats
+- tabs
+- import CSV
+- new campaign
+- normal page layout
+
+In another tenant account, the same /email page only shows a blocking card:
+"Upgrade to PRO or BUSINESS to access email marketing features."
+
+This is not aligned with the current product model.
+
+CURRENT PRODUCT RULE:
+The SaaS is now token-driven.
+Users should be able to SEE the feature/dashboard,
+but token-consuming actions should be blocked when they do not have enough tokens.
+
+The full page should not be silently hidden behind an old plan-style gate if that is no longer the intended business model.
+
+Now do a focused corrective micro-fix:
+Email Marketing — cross-tenant visibility + token-gating consistency fix
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole email marketing module
+- Build this as a focused visibility/gating consistency fix only
+
+GOAL:
+Make Email Marketing behave consistently across tenants:
+- the dashboard/page should be visible
+- actions should be gated appropriately by tokens/business rules
+- no incorrect full-page PRO/BUSINESS blocking if that is no longer the intended model
+
+REQUIREMENTS:
+
+1) AUDIT THE REAL GATING / VISIBILITY LOGIC
+Before editing, show:
+- exact files involved
+- how /email visibility is currently decided
+- whether the current block is based on plan, business plan, payment, tokens, or some old gate
+- why one tenant sees the full page and another sees only the upgrade card
+
+2) IDENTIFY THE ROOT CAUSE
+Be explicit:
+- is this old plan-gating logic?
+- tenant-specific plan mismatch?
+- legacy condition?
+- frontend-only gate?
+- backend access mismatch?
+
+3) FIX PAGE VISIBILITY CONSISTENCY
+If the intended model is token-driven:
+- Email Marketing page/dashboard should be visible consistently for tenants who can access the app
+- do NOT hide the whole module behind an outdated upgrade card
+- instead, keep or add clear action-level gating where needed
+
+4) KEEP ACTION GATING SAFE
+Do NOT accidentally unlock sending/execution for free when it should consume tokens or require proper setup.
+
+Safe target behavior:
+- user can see the page and understand the feature
+- user can see stats/config/templates/etc.
+- token-consuming or restricted actions remain properly gated
+- if blocked, explain clearly why (e.g. insufficient tokens, config missing, etc.)
+
+5) KEEP THE EXISTING EMAIL WORK
+Do NOT break:
+- tenant email config
+- templates
+- campaigns
+- contacts
+- analytics
+- media picker
+- sending logic
+- test-send logic
+
+6) KEEP IT SMALL AND SAFE
+Do NOT rebuild the whole email module.
+Do NOT redesign the billing model.
+Only fix the visibility/gating inconsistency.
+
+7) ADDITIVE ONLY
+Do NOT break:
+- WhatsApp
+- conversations
+- devis
+- orders
+- billing
+- integrations
+- AI flows
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current email marketing visibility/gating flow
+3) exact root cause of the inconsistency
+4) exact smallest safe corrective plan
+5) whether the current upgrade card is still valid or legacy/outdated
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what the exact root cause was
+3) how Email Marketing visibility now behaves across tenants
+4) how token/action gating now works
+5) whether the old PRO/BUSINESS full-page block was removed or reduced
+6) confirmation that email sending logic, WhatsApp, conversations, devis, orders, and billing remained untouched
