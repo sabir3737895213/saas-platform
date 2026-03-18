@@ -201,7 +201,9 @@ export default function WhatsApp() {
     }
   }
 
-  const statusLabel = isConnected
+  const statusLabel = isConnected && isSimulated
+    ? "Dev Simulation"
+    : isConnected
     ? t("whatsapp.connected")
     : isScanning
     ? t("whatsapp.waitingForScan")
@@ -209,7 +211,9 @@ export default function WhatsApp() {
     ? t("whatsapp.connecting")
     : t("whatsapp.disconnected");
 
-  const badgeLabel = isConnected
+  const badgeLabel = isConnected && isSimulated
+    ? "🟡 Simulated"
+    : isConnected
     ? `🟢 ${t("whatsapp.online")}`
     : isScanning
     ? `🟡 ${t("whatsapp.scanning")}`
@@ -267,7 +271,7 @@ export default function WhatsApp() {
                   </p>
                   <Badge
                     variant={isConnected ? "default" : (isScanning || isReconnecting) ? "secondary" : "outline"}
-                    className={isConnected ? "bg-green-600 text-white" : ""}
+                    className={isConnected && !isSimulated ? "bg-green-600 text-white" : isConnected && isSimulated ? "bg-amber-500 text-white" : ""}
                     data-testid="badge-wa-status"
                   >
                     {badgeLabel}
@@ -278,15 +282,16 @@ export default function WhatsApp() {
                     </Badge>
                   )}
                 </div>
-                {isConnected && statusData?.phone ? (
+                {isConnected && !isSimulated && statusData?.phone ? (
                   <div>
                     <p className="text-sm text-muted-foreground">
                       {t("common.phone") ?? "Phone"}: <strong className="text-foreground" data-testid="text-wa-phone">{statusData.phone}</strong>
                     </p>
-                    {isSimulated && (
-                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">Simulated session — not a real WhatsApp connection</p>
-                    )}
                   </div>
+                ) : isConnected && isSimulated ? (
+                  <p className="text-sm text-amber-600 dark:text-amber-400" data-testid="text-sim-no-number">
+                    No real WhatsApp number connected — simulation only
+                  </p>
                 ) : isScanning && isSimulated ? (
                   <p className="text-sm text-muted-foreground">
                     Dev simulation active — auto-connects in <strong>{simCountdown ?? "…"}s</strong>

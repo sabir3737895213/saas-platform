@@ -1,0 +1,88 @@
+Now do a focused corrective micro-fix:
+WhatsApp DEV simulation clarity — remove fake connected phone/identity from tenant UI
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp core logic
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole WhatsApp page
+- Build this as a focused UI honesty/clarity fix only
+
+CURRENT PROBLEM:
+In DEV simulation mode, the tenant UI still shows a fake connected identity such as:
+- [DEV] +1 (555) 234-5678
+- Connected / Online style badges
+
+This is misleading and bad UX.
+It makes the tenant think a real WhatsApp account is connected when it is not.
+
+GOAL:
+When the app is in simulated / DEV mode:
+- do NOT show a fake phone number
+- do NOT present the state as if a real WhatsApp account is connected
+- make the UI clearly indicate simulation mode only
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT DEV-SIM DISPLAY LOGIC
+Before editing, show:
+- exact files involved
+- where the fake phone number is injected/displayed
+- where the "connected" / online state is rendered for simulated sessions
+- exact smallest safe fix
+
+2) REMOVE MISLEADING FAKE IDENTITY
+In simulated mode:
+- remove the fake [DEV] phone number from the tenant-facing UI
+- do not show a fake connected identity
+- if needed, replace it with neutral text like:
+  - "No real WhatsApp number connected"
+  - or "Simulation mode active"
+
+3) DIFFERENTIATE REAL VS SIMULATED CLEARLY
+If a real session is connected:
+- real connected state can display as normal
+
+If simulated:
+- UI must clearly indicate it is simulated
+- no fake phone
+- no misleading "connected phone" presentation
+
+4) KEEP THE EXISTING SIMULATION WARNING
+The existing environment limitation / simulation explanation can stay,
+but the main status card must stop pretending a fake number is connected.
+
+5) KEEP IT SMALL AND SAFE
+Do NOT rewrite the session engine.
+Do NOT change real connection logic.
+Do NOT change pairing code logic.
+Do NOT touch conversations/send/receive logic.
+Only fix the misleading simulated display.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current fake identity rendering flow
+3) exact root cause
+4) exact smallest safe corrective plan
+5) how real connected sessions will remain untouched
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how simulated mode now appears to the tenant
+3) how real connected mode remains unchanged
+4) confirmation that WhatsApp core logic, pairing flow, conversations, devis, orders, and billing remained untouched
