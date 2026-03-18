@@ -1,0 +1,108 @@
+The previous Devis Config Phase 2 pass is NOT complete.
+
+There is a real UX/product bug:
+
+If the tenant selects a non-construction niche such as Digital,
+the Trade Catalog still renders the construction trade list
+(tiling, plumbing, masonry, etc.)
+and only shows an informational banner.
+
+That is not sufficient.
+
+The niche selector must affect the actual Trade Catalog rendering,
+not only the message above it.
+
+Now do a corrective micro-fix:
+Devis Config Phase 2B — niche-aware Trade Catalog rendering
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis generation
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole devis system
+- Do NOT weaken the current construction flow
+- Build this as a focused corrective micro-fix only
+
+CURRENT BUG TO FIX:
+- niche selector changes
+- preset seeding exists
+- but the visible Trade Catalog still shows construction trades even when niche = Digital / Logistics / Facility / Event
+
+That is incorrect UX.
+
+GOAL:
+Make the visible Trade Catalog actually reflect the selected niche safely.
+
+REQUIREMENTS:
+
+1) AUDIT THE CURRENT RENDERING LOGIC
+Before editing, show:
+- how Trade Catalog is currently rendered
+- why it still always shows construction parent trades
+- where seeded niche catalog data exists
+- what smallest safe rendering fix will solve this
+
+2) FIX THE ACTUAL TRADE CATALOG DISPLAY
+When niche is:
+- construction → keep current construction Trade Catalog exactly as-is
+- non-construction niche → render the niche-appropriate starter catalog/services instead of the construction trades
+
+The key point:
+the visible catalog must match the selected niche.
+
+3) PRESERVE CONSTRUCTION BACKWARD COMPATIBILITY
+Construction tenants must continue to see the exact current construction catalog.
+No regressions.
+
+4) SAFE BEHAVIOR FOR EXISTING TENANTS
+Be explicit about the safe rule for:
+- existing construction tenants
+- tenants with already-seeded non-construction presets
+- tenants with custom trades/services
+- tenants who switch niche after already configuring data
+
+Do NOT wipe or silently overwrite user data.
+
+5) KEEP CUSTOM SERVICES INTACT
+Custom Trades / manual added services must continue to work as before.
+
+6) KEEP IT SMALL AND SAFE
+Do NOT rebuild the pricing engine.
+Do NOT rebuild all niche logic.
+Do NOT rebuild Devis Builder in this pass.
+Only fix the Trade Catalog so the UI rendering matches the selected niche properly.
+
+7) FUTURE-READY
+After this pass, the Trade Catalog should visually behave as a niche-aware catalog foundation.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current rendering/data flow of Trade Catalog
+3) exact root cause of the bug
+4) exact smallest safe corrective plan
+5) how construction users remain unaffected
+6) how non-construction users will now see the correct catalog
+7) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how Trade Catalog rendering now behaves per niche
+3) how construction remains untouched
+4) how non-construction niches now see the correct visible catalog
+5) how existing user data/custom trades are preserved
+6) what still remains for later Devis phases
+7) confirmation that WhatsApp, conversations, devis generation, orders, and billing remained untouched

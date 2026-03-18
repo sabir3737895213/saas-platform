@@ -609,13 +609,13 @@ export default function DevisSettingsPage() {
           </div>
         </div>
 
-        {/* Niche context banner (shown only when niche ≠ construction) */}
-        {selectedNiche !== "construction" && (
+        {/* Niche context banner — only when non-construction AND catalog is still empty */}
+        {selectedNiche !== "construction" && catalogIsEmpty && (
           <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-400" data-testid="banner-niche-notice">
             <Info className="h-4 w-4 mt-0.5 shrink-0" />
             <span>
-              The trade list below is optimised for <strong>Construction</strong>. Your selected niche is{" "}
-              <strong>{NICHE_META[selectedNiche]?.label}</strong>. Use the <em>Custom Trades</em> section to add niche-specific services, or <em>Trade Catalog</em> to uncheck irrelevant trades.
+              No services seeded yet for <strong>{NICHE_META[selectedNiche]?.label}</strong>.
+              Use the <em>Seed Catalog</em> button above to load the starter catalog, or add services manually below.
             </span>
           </div>
         )}
@@ -625,73 +625,113 @@ export default function DevisSettingsPage() {
           <CardHeader>
             <CardTitle className="text-base">Trade Catalog</CardTitle>
             <CardDescription>
-              Toggle the services your company provides. Custom rates are set in the Custom Trades section below.
-              Can't find your service? Add it at the bottom of this list.
+              {selectedNiche === "construction"
+                ? "Toggle the services your company provides. Custom rates are set in the Custom Trades section below. Can't find your service? Add it at the bottom of this list."
+                : `Services for your ${NICHE_META[selectedNiche]?.label} business. Add pricing in Custom Trades below, or add more services at the bottom.`}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
 
-            {(["interior", "systems", "structure"] as const).map((group) => {
-              const parentInGroup = PARENT_TRADES.filter((t) => t.group === group);
-              const customInGroup = catalogServices.filter((cs) => cs.group === group);
-              if (parentInGroup.length === 0 && customInGroup.length === 0) return null;
-              return (
-                <div key={group}>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
-                    {GROUP_LABELS[group]}
-                  </p>
-                  <div className="space-y-1.5">
-                    {/* Parent (catalog) trades — toggle only */}
-                    {parentInGroup.map((trade) => {
-                      const enabled = isTradeEnabled(trade.key);
-                      return (
+            {selectedNiche === "construction" ? (
+              // ── Construction view: static parent trades grouped by interior/systems/structure ──
+              (["interior", "systems", "structure"] as const).map((group) => {
+                const parentInGroup = PARENT_TRADES.filter((t) => t.group === group);
+                const customInGroup = catalogServices.filter((cs) => cs.group === group);
+                if (parentInGroup.length === 0 && customInGroup.length === 0) return null;
+                return (
+                  <div key={group}>
+                    <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
+                      {GROUP_LABELS[group]}
+                    </p>
+                    <div className="space-y-1.5">
+                      {parentInGroup.map((trade) => {
+                        const enabled = isTradeEnabled(trade.key);
+                        return (
+                          <div
+                            key={trade.key}
+                            className={`flex items-center gap-3 border rounded-lg px-3 py-2.5 transition-colors ${
+                              enabled ? "border-border/60 bg-background" : "border-border/30 opacity-50"
+                            }`}
+                            data-testid={`trade-row-${trade.key}`}
+                          >
+                            <Switch
+                              checked={enabled}
+                              onCheckedChange={(v) => toggleTrade(trade.key, v)}
+                              data-testid={`toggle-trade-${trade.key}`}
+                            />
+                            <span className="text-sm font-medium flex-1">{trade.label}</span>
+                            <Badge variant="outline" className="text-xs">{trade.unit}</Badge>
+                          </div>
+                        );
+                      })}
+                      {customInGroup.map((cs) => (
                         <div
-                          key={trade.key}
-                          className={`flex items-center gap-3 border rounded-lg px-3 py-2.5 transition-colors ${
-                            enabled ? "border-border/60 bg-background" : "border-border/30 opacity-50"
-                          }`}
-                          data-testid={`trade-row-${trade.key}`}
+                          key={cs.key}
+                          className="flex items-center gap-3 border border-teal-500/30 rounded-lg px-3 py-2.5 bg-teal-500/5"
+                          data-testid={`trade-row-${cs.key}`}
                         >
-                          <Switch
-                            checked={enabled}
-                            onCheckedChange={(v) => toggleTrade(trade.key, v)}
-                            data-testid={`toggle-trade-${trade.key}`}
-                          />
-                          <span className="text-sm font-medium flex-1">{trade.label}</span>
-                          <Badge variant="outline" className="text-xs">{trade.unit}</Badge>
+                          <div className="w-9 flex-shrink-0 flex items-center justify-center">
+                            <div className="w-2 h-2 rounded-full bg-teal-400" />
+                          </div>
+                          <span className="text-sm font-medium flex-1">{cs.label}</span>
+                          <Badge variant="outline" className="text-xs">{cs.unit}</Badge>
+                          <Badge variant="secondary" className="text-xs">catalog</Badge>
+                          <Button type="button" variant="ghost" size="icon"
+                            className="h-6 w-6 text-muted-foreground hover:text-destructive flex-shrink-0"
+                            onClick={() => removeCatalogService(cs.key)}
+                            data-testid={`delete-catalog-service-${cs.key}`}
+                          ><Trash2 className="h-3 w-3" /></Button>
                         </div>
-                      );
-                    })}
-
-                    {/* Catalog-only services in this group (no pricing) */}
-                    {customInGroup.map((cs) => (
-                      <div
-                        key={cs.key}
-                        className="flex items-center gap-3 border border-teal-500/30 rounded-lg px-3 py-2.5 bg-teal-500/5"
-                        data-testid={`trade-row-${cs.key}`}
-                      >
-                        <div className="w-9 flex-shrink-0 flex items-center justify-center">
-                          <div className="w-2 h-2 rounded-full bg-teal-400" />
-                        </div>
-                        <span className="text-sm font-medium flex-1">{cs.label}</span>
-                        <Badge variant="outline" className="text-xs">{cs.unit}</Badge>
-                        <Badge variant="secondary" className="text-xs">catalog</Badge>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-muted-foreground hover:text-destructive flex-shrink-0"
-                          onClick={() => removeCatalogService(cs.key)}
-                          data-testid={`delete-catalog-service-${cs.key}`}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            ) : (
+              // ── Non-construction view: render catalogServices grouped by their actual niche group ──
+              (() => {
+                const seenGroups = Array.from(new Set(catalogServices.map((cs) => cs.group)));
+                if (seenGroups.length === 0) {
+                  return (
+                    <p className="text-sm text-muted-foreground py-4 text-center" data-testid="text-empty-catalog">
+                      No services added yet. Seed the starter catalog above or add services manually below.
+                    </p>
+                  );
+                }
+                return seenGroups.map((group) => {
+                  const inGroup = catalogServices.filter((cs) => cs.group === group);
+                  if (inGroup.length === 0) return null;
+                  return (
+                    <div key={group}>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
+                        {GROUP_LABELS[group] ?? group}
+                      </p>
+                      <div className="space-y-1.5">
+                        {inGroup.map((cs) => (
+                          <div
+                            key={cs.key}
+                            className="flex items-center gap-3 border border-teal-500/30 rounded-lg px-3 py-2.5 bg-teal-500/5"
+                            data-testid={`trade-row-${cs.key}`}
+                          >
+                            <div className="w-9 flex-shrink-0 flex items-center justify-center">
+                              <div className="w-2 h-2 rounded-full bg-teal-400" />
+                            </div>
+                            <span className="text-sm font-medium flex-1">{cs.label}</span>
+                            <Badge variant="outline" className="text-xs">{cs.unit}</Badge>
+                            <Badge variant="secondary" className="text-xs">catalog</Badge>
+                            <Button type="button" variant="ghost" size="icon"
+                              className="h-6 w-6 text-muted-foreground hover:text-destructive flex-shrink-0"
+                              onClick={() => removeCatalogService(cs.key)}
+                              data-testid={`delete-catalog-service-${cs.key}`}
+                            ><Trash2 className="h-3 w-3" /></Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                });
+              })()
+            )}
 
             {/* Add Service — catalog quick-add, no pricing required */}
             <Separator />
