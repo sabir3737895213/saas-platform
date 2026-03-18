@@ -1,0 +1,92 @@
+Now do a focused corrective micro-fix:
+Onboarding WhatsApp QR — real session binding + QR validity audit/fix
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp core logic
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT redesign the whole onboarding flow
+- Build this as a focused onboarding QR debugging/fix only
+
+CURRENT BUG:
+During onboarding, the user is shown a QR code on /onboarding,
+but scanning it does not correctly connect WhatsApp.
+
+The onboarding QR appears invalid / stale / not properly bound to the real tenant WhatsApp session.
+
+GOAL:
+Find the exact root cause and make onboarding use the real live WhatsApp session/QR flow correctly.
+
+REQUIREMENTS:
+
+1) AUDIT THE ONBOARDING QR FLOW
+Before editing, show:
+- exact files involved
+- how /onboarding currently fetches/render QR
+- how /whatsapp-connect fetches/render QR
+- whether both pages use the same status/session/QR source
+- whether onboarding is showing a real QR or a stale/simulated one
+
+2) IDENTIFY THE ROOT CAUSE
+Be explicit:
+- is onboarding rendering QR too early?
+- is it using a different endpoint?
+- is it not waiting for QR_READY?
+- is it using stale cached QR data?
+- is it using the wrong tenant/session context?
+- is it using a dev/simulated QR in onboarding?
+
+3) FIX ONBOARDING TO USE THE REAL SESSION FLOW
+The onboarding step should:
+- bind to the real tenant WhatsApp session
+- only show QR when the session is truly QR_READY
+- refresh/update correctly if the QR changes/expires
+- reflect success when WhatsApp becomes connected
+
+4) REUSE EXISTING WHATSAPP PAGE LOGIC WHERE POSSIBLE
+If /whatsapp-connect already has the correct live QR/status behavior,
+reuse that logic or align onboarding with it.
+Do NOT maintain two inconsistent QR implementations.
+
+5) KEEP IT SMALL AND SAFE
+Do NOT rebuild the whole onboarding system.
+Do NOT rebuild the WhatsApp engine.
+Only fix onboarding QR correctness and live-state behavior.
+
+6) ADDITIVE ONLY
+Do NOT break:
+- WhatsApp connect/disconnect
+- QR polling
+- session status
+- conversations
+- devis
+- orders
+- billing
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) onboarding QR flow
+3) whatsapp-connect QR flow
+4) exact root cause
+5) exact smallest safe fix plan
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what the exact root cause was
+3) how onboarding QR now works correctly
+4) whether onboarding now uses the same real WhatsApp session/QR lifecycle as /whatsapp-connect
+5) confirmation that WhatsApp core logic, conversations, devis, and orders remained untouched

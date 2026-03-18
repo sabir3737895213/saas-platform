@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,6 +44,25 @@ export default function Onboarding() {
   const [productPrice, setProductPrice] = useState("");
 
   const current = STEPS[step];
+
+  // ── WhatsApp session auto-start ────────────────────────────────────────────
+  // The worker only generates a QR after POST /api/tenant/session/connect is called.
+  // On whatsapp step mount: check status → if not connected, start the session.
+  const sessionStarted = useRef(false);
+  useEffect(() => {
+    if (current !== "whatsapp" || sessionStarted.current) return;
+    sessionStarted.current = true;
+    apiRequest("GET", "/api/tenant/whatsapp/status")
+      .then(r => r.json())
+      .then((data: { status: string }) => {
+        if (data.status !== "CONNECTED") {
+          apiRequest("POST", "/api/tenant/session/connect", {}).catch(() => {});
+        }
+      })
+      .catch(() => {
+        apiRequest("POST", "/api/tenant/session/connect", {}).catch(() => {});
+      });
+  }, [current]);
 
   // ── WhatsApp QR polling (jwtOnly — works before payment verification) ────────
   const qrQuery = useQuery<{ status: string; qrDataUrl: string | null }>({
