@@ -1,0 +1,96 @@
+Now do one final micro-fix pass for i18n — QA sweep / final translation polish.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the UI
+- Do NOT do a large translation rewrite
+- This is only a final QA/polish sweep for tenant i18n activation
+
+TARGET:
+- tenant app translation quality
+- remaining hardcoded leftovers
+- broken/missing key cleanup
+- mixed-language UI cleanup
+
+CURRENT GOAL:
+The major tenant pages and integrations dashboards are now translation-aware.
+This final pass should catch and fix the remaining small i18n issues so the tenant app feels consistent and complete.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this as a careful QA/polish pass only.
+Do NOT overbuild.
+Do NOT add new languages.
+Do NOT touch business logic.
+Only clean up the remaining translation issues.
+
+REQUIREMENTS:
+
+1) QA SWEEP OF TENANT UI
+Audit the main tenant experience for:
+- remaining obvious hardcoded English/French strings
+- mixed-language screens
+- broken translation keys
+- fallback leaks
+- untranslated button labels
+- untranslated helper text
+- untranslated empty states
+- untranslated provider-specific notes/messages still visible in integrations dialogs
+
+2) FIX ONLY SMALL REMAINING ISSUES
+Make only the smallest safe fixes needed.
+Do NOT reopen full modules.
+Do NOT refactor pages heavily.
+
+3) CHECK LIVE LANGUAGE SWITCHING
+Verify that the selected locale updates the visible UI correctly on:
+- main tenant pages
+- integrations dashboards
+- common dialogs
+- key action buttons / statuses
+
+4) KEEP IT SMALL AND SAFE
+No API changes
+No routing changes
+No auth changes
+No data-flow changes
+No billing changes
+No AI logic changes
+No CRUD changes
+
+5) REUSE EXISTING KEYS FIRST
+Use existing translation keys wherever possible.
+Only add tiny missing keys if absolutely needed.
+
+6) FINAL POLISH ONLY
+This is not a new feature phase.
+This is a final consistency sweep.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) what remaining i18n issues you found
+3) which are hardcoded leftovers vs missing keys vs mixed-language problems
+4) exact smallest safe polish plan
+5) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what remaining i18n issues were fixed
+2) whether any tiny new translation keys were added
+3) whether any hardcoded leftovers still remain
+4) whether tenant language switching now looks consistent across the main tenant app
+5) confirmation that WhatsApp, conversations, devis logic, orders logic, and other SaaS services remained untouched

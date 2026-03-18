@@ -127,7 +127,12 @@
     "statusCompleted": "Terminée",
     "statusPending": "En attente",
     "statusCancelled": "Annulée",
-    "noResults": "Aucune commande ne correspond"
+    "noResults": "Aucune commande ne correspond",
+    "newOrder": "Nouvelle commande",
+    "createOrder": "Créer la commande",
+    "creating": "Création…",
+    "formCurrency": "Devise",
+    "formStatus": "Statut"
   },
   "onboarding": {
     "title": "Commencer",
@@ -199,7 +204,23 @@
     "phone": "Numéro de téléphone",
     "name": "Nom",
     "empty": "Aucun client pour l'instant.",
-    "search": "Rechercher des clients…"
+    "search": "Rechercher des clients…",
+    "noConversation": "Aucune conversation",
+    "formType": "Type",
+    "formSalutation": "Civilité",
+    "formFullName": "Nom complet",
+    "formCompanyName": "Nom de l'entreprise",
+    "formContactPerson": "Personne de contact",
+    "formMobile": "Mobile",
+    "formEmail": "E-mail",
+    "formSecondaryEmail": "E-mail secondaire",
+    "formWebsite": "Site web",
+    "formStreet": "Rue",
+    "formPostalCode": "Code postal",
+    "formCity": "Ville",
+    "formCountry": "Pays",
+    "formIndividual": "Particulier",
+    "formCompanyType": "Entreprise"
   },
   "products": {
     "title": "Produits",
@@ -208,7 +229,10 @@
     "price": "Prix",
     "description": "Description",
     "empty": "Aucun produit pour l'instant.",
-    "search": "Rechercher des produits…"
+    "search": "Rechercher des produits…",
+    "status": "Statut",
+    "active": "Actif",
+    "archived": "Archivé"
   },
   "whatsapp": {
     "title": "WhatsApp",
@@ -264,7 +288,8 @@
     "coming_soon": "Bientôt disponible",
     "new": "Nouveau",
     "beta": "Bêta",
-    "noResults": "Aucun résultat ne correspond à votre recherche."
+    "noResults": "Aucun résultat ne correspond à votre recherche.",
+    "newConversation": "Nouvelle conversation"
   },
   "lang": {
     "en": "Anglais",
@@ -343,7 +368,15 @@
     "totalLabel": "TOTAL",
     "globalAssumptions": "Hypothèses Globales",
     "clientQuestions": "Questions Client",
-    "exclusions": "Exclusions"
+    "exclusions": "Exclusions",
+    "backToQuotes": "Retour aux devis",
+    "calcSaveQuote": "Enregistrer le devis",
+    "calcClientName": "Nom du client",
+    "calcProjectName": "Nom du projet",
+    "calcCityType": "Type de ville",
+    "calcPriceLow": "Bas",
+    "calcPriceTypical": "Standard",
+    "calcPriceHigh": "Élevé"
   },
   "devisBuilder": {
     "title": "Constructeur de Devis",

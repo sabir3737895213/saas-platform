@@ -127,7 +127,12 @@
     "statusCompleted": "Completed",
     "statusPending": "Pending",
     "statusCancelled": "Cancelled",
-    "noResults": "No orders match your search"
+    "noResults": "No orders match your search",
+    "newOrder": "New Order",
+    "createOrder": "Create Order",
+    "creating": "Creating…",
+    "formCurrency": "Currency",
+    "formStatus": "Status"
   },
   "onboarding": {
     "title": "Get Started",
@@ -199,7 +204,23 @@
     "phone": "Phone Number",
     "name": "Name",
     "empty": "No customers yet.",
-    "search": "Search customers…"
+    "search": "Search customers…",
+    "noConversation": "No conversation yet",
+    "formType": "Type",
+    "formSalutation": "Salutation",
+    "formFullName": "Full Name",
+    "formCompanyName": "Company Name",
+    "formContactPerson": "Contact Person",
+    "formMobile": "Mobile",
+    "formEmail": "Email",
+    "formSecondaryEmail": "Secondary Email",
+    "formWebsite": "Website",
+    "formStreet": "Street",
+    "formPostalCode": "Postal Code",
+    "formCity": "City",
+    "formCountry": "Country",
+    "formIndividual": "Individual",
+    "formCompanyType": "Company"
   },
   "products": {
     "title": "Products",
@@ -208,7 +229,10 @@
     "price": "Price",
     "description": "Description",
     "empty": "No products yet.",
-    "search": "Search products…"
+    "search": "Search products…",
+    "status": "Status",
+    "active": "Active",
+    "archived": "Archived"
   },
   "whatsapp": {
     "title": "WhatsApp",
@@ -264,7 +288,8 @@
     "coming_soon": "Coming Soon",
     "new": "New",
     "beta": "Beta",
-    "noResults": "No results match your search."
+    "noResults": "No results match your search.",
+    "newConversation": "New Conversation"
   },
   "lang": {
     "en": "English",
@@ -343,7 +368,15 @@
     "totalLabel": "TOTAL",
     "globalAssumptions": "Global Assumptions",
     "clientQuestions": "Client Questions",
-    "exclusions": "Exclusions"
+    "exclusions": "Exclusions",
+    "backToQuotes": "Back to Quotes",
+    "calcSaveQuote": "Save Quote",
+    "calcClientName": "Client Name",
+    "calcProjectName": "Project Name",
+    "calcCityType": "City Type",
+    "calcPriceLow": "Low",
+    "calcPriceTypical": "Typical",
+    "calcPriceHigh": "High"
   },
   "devisBuilder": {
     "title": "Devis Builder",

@@ -127,7 +127,12 @@
     "statusCompleted": "مكتمل",
     "statusPending": "قيد الانتظار",
     "statusCancelled": "ملغى",
-    "noResults": "لا توجد طلبات مطابقة"
+    "noResults": "لا توجد طلبات مطابقة",
+    "newOrder": "طلب جديد",
+    "createOrder": "إنشاء طلب",
+    "creating": "جارٍ الإنشاء…",
+    "formCurrency": "العملة",
+    "formStatus": "الحالة"
   },
   "onboarding": {
     "title": "ابدأ الآن",
@@ -199,7 +204,23 @@
     "phone": "رقم الهاتف",
     "name": "الاسم",
     "empty": "لا يوجد عملاء بعد.",
-    "search": "بحث عن عملاء…"
+    "search": "بحث عن عملاء…",
+    "noConversation": "لا توجد محادثة بعد",
+    "formType": "النوع",
+    "formSalutation": "اللقب",
+    "formFullName": "الاسم الكامل",
+    "formCompanyName": "اسم الشركة",
+    "formContactPerson": "جهة الاتصال",
+    "formMobile": "الجوال",
+    "formEmail": "البريد الإلكتروني",
+    "formSecondaryEmail": "البريد الإلكتروني الثانوي",
+    "formWebsite": "الموقع الإلكتروني",
+    "formStreet": "الشارع",
+    "formPostalCode": "الرمز البريدي",
+    "formCity": "المدينة",
+    "formCountry": "البلد",
+    "formIndividual": "فرد",
+    "formCompanyType": "شركة"
   },
   "products": {
     "title": "المنتجات",
@@ -208,7 +229,10 @@
     "price": "السعر",
     "description": "الوصف",
     "empty": "لا توجد منتجات بعد.",
-    "search": "بحث عن منتجات…"
+    "search": "بحث عن منتجات…",
+    "status": "الحالة",
+    "active": "نشط",
+    "archived": "مؤرشف"
   },
   "whatsapp": {
     "title": "واتساب",
@@ -264,7 +288,8 @@
     "coming_soon": "قريباً",
     "new": "جديد",
     "beta": "تجريبي",
-    "noResults": "لا توجد نتائج تتطابق مع بحثك."
+    "noResults": "لا توجد نتائج تتطابق مع بحثك.",
+    "newConversation": "محادثة جديدة"
   },
   "lang": {
     "en": "الإنجليزية",
@@ -343,7 +368,15 @@
     "totalLabel": "الإجمالي",
     "globalAssumptions": "الافتراضات العامة",
     "clientQuestions": "أسئلة العميل",
-    "exclusions": "الاستثناءات"
+    "exclusions": "الاستثناءات",
+    "backToQuotes": "العودة إلى العروض",
+    "calcSaveQuote": "حفظ العرض",
+    "calcClientName": "اسم العميل",
+    "calcProjectName": "اسم المشروع",
+    "calcCityType": "نوع المدينة",
+    "calcPriceLow": "منخفض",
+    "calcPriceTypical": "متوسط",
+    "calcPriceHigh": "مرتفع"
   },
   "devisBuilder": {
     "title": "منشئ التقديرات",

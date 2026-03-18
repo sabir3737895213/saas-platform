@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link, useNavigate } from "react-router-dom";
@@ -52,6 +53,7 @@ export default function QuoteDetail() {
   const { id } = useParams<{ id: string }>();
   const [copied, setCopied] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const { t } = useTranslation();
   const { toast } = useToast();
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
@@ -126,7 +128,7 @@ export default function QuoteDetail() {
       <div className="p-6 max-w-4xl mx-auto">
         <p className="text-destructive">Quote not found.</p>
         <Button asChild variant="outline" className="mt-4">
-          <Link to="/quotes">Back to Quotes</Link>
+          <Link to="/quotes">{t("devis.backToQuotes")}</Link>
         </Button>
       </div>
     );

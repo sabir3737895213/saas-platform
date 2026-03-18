@@ -187,7 +187,7 @@ export default function Orders() {
               data-testid="button-new-order"
             >
               <Plus className="w-3.5 h-3.5" />
-              New Order
+              {t("orders.newOrder")}
             </Button>
             <Button
               variant="outline"
@@ -353,7 +353,7 @@ export default function Orders() {
       <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) form.reset({ currency: "USD", status: "pending", amount: 0 }); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>New Order</DialogTitle>
+            <DialogTitle>{t("orders.newOrder")}</DialogTitle>
             <DialogDescription>Create a new order. Amount and currency are required.</DialogDescription>
           </DialogHeader>
           <Form {...form}>
@@ -409,7 +409,7 @@ export default function Orders() {
                 )} />
                 <FormField control={form.control} name="currency" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Currency</FormLabel>
+                    <FormLabel>{t("orders.formCurrency")}</FormLabel>
                     <FormControl>
                       <Input placeholder="USD" maxLength={3} {...field} data-testid="input-new-order-currency" />
                     </FormControl>
@@ -420,7 +420,7 @@ export default function Orders() {
 
               <FormField control={form.control} name="status" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Status</FormLabel>
+                  <FormLabel>{t("orders.formStatus")}</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger data-testid="select-new-order-status">
@@ -448,14 +448,14 @@ export default function Orders() {
               )} />
 
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>{t("common.cancel")}</Button>
                 <Button
                   type="submit"
                   className="bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold"
                   disabled={createMutation.isPending}
                   data-testid="button-submit-new-order"
                 >
-                  {createMutation.isPending ? "Creating…" : "Create Order"}
+                  {createMutation.isPending ? t("orders.creating") : t("orders.createOrder")}
                 </Button>
               </DialogFooter>
             </form>

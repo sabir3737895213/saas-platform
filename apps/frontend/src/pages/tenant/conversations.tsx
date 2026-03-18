@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useState, useEffect, useRef } from "react";
@@ -37,6 +38,7 @@ function getInitials(name: string | null | undefined, phone: string) {
 }
 
 export default function Conversations() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const urlId = searchParams.get("id");
@@ -300,7 +302,7 @@ export default function Conversations() {
       <Dialog open={newConvOpen} onOpenChange={setNewConvOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New Conversation</DialogTitle>
+            <DialogTitle>{t("common.newConversation")}</DialogTitle>
             <DialogDescription>Start a conversation with one of your customers.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -321,7 +323,7 @@ export default function Conversations() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setNewConvOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setNewConvOpen(false)}>{t("common.cancel")}</Button>
             <Button
               disabled={!newConvCustomer || createConvMutation.isPending}
               onClick={() => createConvMutation.mutate()}

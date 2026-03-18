@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -28,6 +29,7 @@ interface EstimateResult {
 }
 
 export default function EstimateCalc() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [countryId, setCountryId] = useState("FR");
   const [cityType, setCityType] = useState<string>("midCity");
@@ -96,7 +98,7 @@ export default function EstimateCalc() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="space-y-1.5">
-          <Label htmlFor="select-country">Country</Label>
+          <Label htmlFor="select-country">{t("devis.formCountry")}</Label>
           <Select value={countryId} onValueChange={setCountryId}>
             <SelectTrigger id="select-country" data-testid="select-country">
               <SelectValue />
@@ -112,7 +114,7 @@ export default function EstimateCalc() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="select-city">City Type</Label>
+          <Label htmlFor="select-city">{t("devis.calcCityType")}</Label>
           <Select value={cityType} onValueChange={setCityType}>
             <SelectTrigger id="select-city" data-testid="select-city">
               <SelectValue />
@@ -143,7 +145,7 @@ export default function EstimateCalc() {
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <Label>Line Items</Label>
+          <Label>{t("devis.lineItems")}</Label>
           <Button variant="outline" size="sm" onClick={addLine} data-testid="button-add-line">
             <Plus className="w-4 h-4 me-1" /> Add Line
           </Button>
@@ -182,9 +184,9 @@ export default function EstimateCalc() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="typical">Typical</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="low">{t("devis.calcPriceLow")}</SelectItem>
+                  <SelectItem value="typical">{t("devis.calcPriceTypical")}</SelectItem>
+                  <SelectItem value="high">{t("devis.calcPriceHigh")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -290,11 +292,11 @@ export default function EstimateCalc() {
       <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
         <DialogContent data-testid="dialog-save-quote">
           <DialogHeader>
-            <DialogTitle>Save Quote</DialogTitle>
+            <DialogTitle>{t("devis.calcSaveQuote")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label htmlFor="input-client-name">Client Name</Label>
+              <Label htmlFor="input-client-name">{t("devis.calcClientName")}</Label>
               <Input
                 id="input-client-name"
                 data-testid="input-client-name"
@@ -304,7 +306,7 @@ export default function EstimateCalc() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="input-project-name">Project Name</Label>
+              <Label htmlFor="input-project-name">{t("devis.calcProjectName")}</Label>
               <Input
                 id="input-project-name"
                 data-testid="input-project-name"

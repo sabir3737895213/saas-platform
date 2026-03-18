@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useState, useRef } from "react";
@@ -40,6 +41,7 @@ type FormValues = z.infer<typeof formSchema>;
 type StatusFilter = "all" | "active" | "archived";
 
 export default function Products() {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
@@ -380,7 +382,7 @@ export default function Products() {
               <div className="grid grid-cols-2 gap-3">
                 <FormField control={form.control} name="price" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Price</FormLabel>
+                    <FormLabel>{t("products.price")}</FormLabel>
                     <FormControl>
                       <Input type="number" step="0.01" min="0" placeholder="0.00" data-testid="input-product-price" {...field} />
                     </FormControl>
@@ -389,7 +391,7 @@ export default function Products() {
                 )} />
                 <FormField control={form.control} name="status" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Status</FormLabel>
+                    <FormLabel>{t("products.status")}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-product-status">
@@ -397,8 +399,8 @@ export default function Products() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="archived">Archived</SelectItem>
+                        <SelectItem value="active">{t("products.active")}</SelectItem>
+                        <SelectItem value="archived">{t("products.archived")}</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -438,7 +440,7 @@ export default function Products() {
               )} />
 
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>{t("common.cancel")}</Button>
                 <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending || uploading} data-testid="button-submit-product">
                   {editProduct ? "Update Product" : "Add Product"}
                 </Button>
@@ -456,7 +458,7 @@ export default function Products() {
             <AlertDialogDescription>This product will be permanently removed from your catalog.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => deleteId && deleteMutation.mutate(deleteId)} data-testid="button-confirm-delete">Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

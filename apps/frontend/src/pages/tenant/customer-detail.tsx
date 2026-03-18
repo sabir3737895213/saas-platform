@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -124,6 +125,7 @@ type FormValues = z.infer<typeof formSchema>;
 export default function CustomerDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { toast } = useToast();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -419,7 +421,7 @@ export default function CustomerDetail() {
               <div className="flex items-center justify-between gap-3 py-1">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground/60">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
-                  <span>No conversation yet</span>
+                  <span>{t("customers.noConversation")}</span>
                 </div>
                 <Link to={`/conversations?customerId=${customer.id}`} className="text-xs text-primary hover:underline" data-testid="link-start-conversation">
                   Start chat
@@ -574,7 +576,7 @@ export default function CustomerDetail() {
                     <FullField>
                       <FormField control={form.control} name="customerType" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Type</FormLabel>
+                          <FormLabel>{t("customers.formType")}</FormLabel>
                           <Select onValueChange={field.onChange} value={field.value ?? ""}>
                             <FormControl>
                               <SelectTrigger data-testid="select-customer-type">
@@ -582,8 +584,8 @@ export default function CustomerDetail() {
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              <SelectItem value="individual">Individual</SelectItem>
-                              <SelectItem value="company">Company</SelectItem>
+                              <SelectItem value="individual">{t("customers.formIndividual")}</SelectItem>
+                              <SelectItem value="company">{t("customers.formCompanyType")}</SelectItem>
                             </SelectContent>
                           </Select>
                           <FormMessage />
@@ -592,7 +594,7 @@ export default function CustomerDetail() {
                     </FullField>
                     <FormField control={form.control} name="salutation" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Salutation</FormLabel>
+                        <FormLabel>{t("customers.formSalutation")}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value ?? ""}>
                           <FormControl>
                             <SelectTrigger data-testid="select-salutation">
@@ -611,21 +613,21 @@ export default function CustomerDetail() {
                     )} />
                     <FormField control={form.control} name="name" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Full Name</FormLabel>
+                        <FormLabel>{t("customers.formFullName")}</FormLabel>
                         <FormControl><Input data-testid="input-name" placeholder="Full name" {...field} value={field.value ?? ""} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={form.control} name="companyName" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Company Name</FormLabel>
+                        <FormLabel>{t("customers.formCompanyName")}</FormLabel>
                         <FormControl><Input data-testid="input-company-name" placeholder="Company" {...field} value={field.value ?? ""} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={form.control} name="contactPerson" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Contact Person</FormLabel>
+                        <FormLabel>{t("customers.formContactPerson")}</FormLabel>
                         <FormControl><Input data-testid="input-contact-person" placeholder="Contact person" {...field} value={field.value ?? ""} /></FormControl>
                         <FormMessage />
                       </FormItem>
@@ -643,21 +645,21 @@ export default function CustomerDetail() {
                     )} />
                     <FormField control={form.control} name="mobile" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Mobile</FormLabel>
+                        <FormLabel>{t("customers.formMobile")}</FormLabel>
                         <FormControl><Input data-testid="input-mobile" placeholder="Mobile number" {...field} value={field.value ?? ""} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={form.control} name="email" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email</FormLabel>
+                        <FormLabel>{t("customers.formEmail")}</FormLabel>
                         <FormControl><Input data-testid="input-email" type="email" placeholder="email@example.com" {...field} value={field.value ?? ""} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={form.control} name="emailSecondary" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Secondary Email</FormLabel>
+                        <FormLabel>{t("customers.formSecondaryEmail")}</FormLabel>
                         <FormControl><Input data-testid="input-email-secondary" type="email" placeholder="secondary@example.com" {...field} value={field.value ?? ""} /></FormControl>
                         <FormMessage />
                       </FormItem>
@@ -665,7 +667,7 @@ export default function CustomerDetail() {
                     <FullField>
                       <FormField control={form.control} name="website" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Website</FormLabel>
+                          <FormLabel>{t("customers.formWebsite")}</FormLabel>
                           <FormControl><Input data-testid="input-website" placeholder="https://example.com" {...field} value={field.value ?? ""} /></FormControl>
                           <FormMessage />
                         </FormItem>
@@ -677,7 +679,7 @@ export default function CustomerDetail() {
                   <EditSection title="Address" defaultOpen={false}>
                     <FormField control={form.control} name="street" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Street</FormLabel>
+                        <FormLabel>{t("customers.formStreet")}</FormLabel>
                         <FormControl><Input data-testid="input-street" placeholder="Street name" {...field} value={field.value ?? ""} /></FormControl>
                         <FormMessage />
                       </FormItem>
@@ -700,14 +702,14 @@ export default function CustomerDetail() {
                     </FullField>
                     <FormField control={form.control} name="postalCode" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Postal Code</FormLabel>
+                        <FormLabel>{t("customers.formPostalCode")}</FormLabel>
                         <FormControl><Input data-testid="input-postal-code" placeholder="Postal code" {...field} value={field.value ?? ""} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={form.control} name="city" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>City</FormLabel>
+                        <FormLabel>{t("customers.formCity")}</FormLabel>
                         <FormControl><Input data-testid="input-city" placeholder="City" {...field} value={field.value ?? ""} /></FormControl>
                         <FormMessage />
                       </FormItem>
@@ -715,7 +717,7 @@ export default function CustomerDetail() {
                     <FullField>
                       <FormField control={form.control} name="country" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Country</FormLabel>
+                          <FormLabel>{t("customers.formCountry")}</FormLabel>
                           <FormControl><Input data-testid="input-country" placeholder="Country" {...field} value={field.value ?? ""} /></FormControl>
                           <FormMessage />
                         </FormItem>
