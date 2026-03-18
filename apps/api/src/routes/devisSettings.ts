@@ -454,11 +454,15 @@ const priceBookEntrySchema = z.object({
   unit: z.string().min(1),
 });
 
+// Units and groups — expanded to cover all 5 supported niches
+const TRADE_UNITS   = ["m2", "m3", "ml", "hour", "unit", "day", "project", "month", "km", "event", "item"] as const;
+const TRADE_GROUPS  = ["interior", "structure", "systems", "services", "digital", "logistics", "facility", "event"] as const;
+
 const customTradeSchema = z.object({
   key: z.string().min(1).regex(/^tenant_/, "Custom trade key must start with tenant_"),
   label: z.string().min(1).max(80),
-  unit: z.enum(["m2", "m3", "ml", "hour", "unit"]),
-  group: z.enum(["interior", "structure", "systems"]),
+  unit: z.enum(TRADE_UNITS),
+  group: z.enum(TRADE_GROUPS),
   cheap: z.number().min(0),
   standard: z.number().min(0),
   pro: z.number().min(0),
@@ -468,8 +472,8 @@ const customTradeSchema = z.object({
 const catalogServiceSchema = z.object({
   key: z.string().min(1).regex(/^tenant_/, "Catalog service key must start with tenant_"),
   label: z.string().min(1).max(80),
-  unit: z.enum(["m2", "m3", "ml", "hour", "unit"]),
-  group: z.enum(["interior", "structure", "systems"]),
+  unit: z.enum(TRADE_UNITS),
+  group: z.enum(TRADE_GROUPS),
 });
 
 const companyPricingSchema = z.object({

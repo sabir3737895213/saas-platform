@@ -37,9 +37,61 @@ const PARENT_TRADES = [
 const ALL_PARENT_KEYS = PARENT_TRADES.map((t) => t.key);
 
 const GROUP_LABELS: Record<string, string> = {
+  // Construction (original)
   interior:  "Interior",
   systems:   "Systems",
   structure: "Structure",
+  // Non-construction niches
+  services:  "Services",
+  digital:   "Digital",
+  logistics: "Logistics",
+  facility:  "Facility",
+  event:     "Event",
+};
+
+// ── Niche starter catalog seeds (unpriced CatalogService entries) ───────────
+// Applied ONLY on explicit user request when catalog is empty.
+// Construction never uses this — it has the static PARENT_TRADES above.
+type PresetService = { key: string; label: string; unit: string; group: string };
+
+const NICHE_PRESET_CATALOG: Partial<Record<string, PresetService[]>> = {
+  digital: [
+    { key: "tenant_website_setup",   label: "Website Setup",            unit: "project", group: "digital" },
+    { key: "tenant_web_maintenance", label: "Website Maintenance",      unit: "month",   group: "digital" },
+    { key: "tenant_seo",             label: "SEO Optimisation",         unit: "month",   group: "digital" },
+    { key: "tenant_ads_management",  label: "Ads Management",           unit: "month",   group: "digital" },
+    { key: "tenant_ui_design",       label: "UI / Graphic Design",      unit: "project", group: "digital" },
+    { key: "tenant_content_writing", label: "Content Writing",          unit: "item",    group: "digital" },
+    { key: "tenant_dev_hourly",      label: "Development (hourly)",     unit: "hour",    group: "digital" },
+    { key: "tenant_consulting",      label: "IT Consulting",            unit: "hour",    group: "digital" },
+  ],
+  logistics: [
+    { key: "tenant_local_delivery",  label: "Local Delivery",           unit: "unit",    group: "logistics" },
+    { key: "tenant_long_haul",       label: "Long-Distance Transport",  unit: "km",      group: "logistics" },
+    { key: "tenant_moving_help",     label: "Moving Assistance",        unit: "day",     group: "logistics" },
+    { key: "tenant_loading",         label: "Loading / Unloading",      unit: "hour",    group: "logistics" },
+    { key: "tenant_fleet_support",   label: "Fleet Support",            unit: "day",     group: "logistics" },
+    { key: "tenant_storage",         label: "Temporary Storage",        unit: "month",   group: "logistics" },
+    { key: "tenant_express",         label: "Express Delivery",         unit: "unit",    group: "logistics" },
+  ],
+  facility: [
+    { key: "tenant_cleaning",        label: "Cleaning Service",         unit: "hour",    group: "facility" },
+    { key: "tenant_inspection",      label: "Inspection Visit",         unit: "unit",    group: "facility" },
+    { key: "tenant_repair_visit",    label: "Repair Visit",             unit: "hour",    group: "facility" },
+    { key: "tenant_preventive_maint",label: "Preventive Maintenance",   unit: "month",   group: "facility" },
+    { key: "tenant_technical_int",   label: "Technical Intervention",   unit: "hour",    group: "facility" },
+    { key: "tenant_pest_control",    label: "Pest Control",             unit: "unit",    group: "facility" },
+    { key: "tenant_landscaping",     label: "Landscaping",              unit: "day",     group: "facility" },
+  ],
+  event: [
+    { key: "tenant_equipment_rental",label: "Equipment Rental",         unit: "day",     group: "event" },
+    { key: "tenant_setup",           label: "Setup / Installation",     unit: "hour",    group: "event" },
+    { key: "tenant_teardown",        label: "Teardown / Dismantling",   unit: "hour",    group: "event" },
+    { key: "tenant_on_site_staff",   label: "On-Site Staffing",         unit: "day",     group: "event" },
+    { key: "tenant_transport_event", label: "Event Transport",          unit: "unit",    group: "event" },
+    { key: "tenant_tech_support",    label: "Technical Support",        unit: "hour",    group: "event" },
+    { key: "tenant_event_design",    label: "Event Design / Decoration",unit: "project", group: "event" },
+  ],
 };
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -199,12 +251,12 @@ export default function DevisSettingsPage() {
   };
 
   const savePricingMutation = useMutation({
-    mutationFn: () =>
-      apiRequest("PUT", "/api/tenant/devis-settings/company-pricing", {
+    mutationFn: (payload?: { enabledTrades: string[]; priceBook: Record<string, PriceBookEntry>; customTrades: CustomTrade[]; catalogServices: CatalogService[] }) =>
+      apiRequest("PUT", "/api/tenant/devis-settings/company-pricing", payload ?? {
         enabledTrades,
         priceBook,
-        customTrades,    // priced only
-        catalogServices, // unpriced catalog services
+        customTrades,
+        catalogServices,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/devis-settings/company-pricing"] });
@@ -212,6 +264,21 @@ export default function DevisSettingsPage() {
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
+
+  const catalogIsEmpty = catalogServices.length === 0 && customTrades.length === 0;
+
+  const seedNichePreset = () => {
+    const presets = NICHE_PRESET_CATALOG[selectedNiche];
+    if (!presets) return;
+    const payload = {
+      enabledTrades,
+      priceBook,
+      customTrades,
+      catalogServices: presets as CatalogService[],
+    };
+    setCatalogServices(presets as CatalogService[]);
+    savePricingMutation.mutate(payload);
+  };
 
   // ── Priced custom trade helpers ────────────────────────────────────────────
   const addCustomTrade = () => {
@@ -320,6 +387,29 @@ export default function DevisSettingsPage() {
             <p className="mt-3 text-xs text-muted-foreground">
               {NICHE_META[selectedNiche]?.description}
             </p>
+            {selectedNiche !== "construction" && NICHE_PRESET_CATALOG[selectedNiche] && (
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/30 px-4 py-3">
+                <div>
+                  <p className="text-xs font-medium">Starter catalog available</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {catalogIsEmpty
+                      ? `${NICHE_PRESET_CATALOG[selectedNiche]!.length} ready-to-use services for ${NICHE_META[selectedNiche]?.label}. Your catalog is empty — seed it in one click.`
+                      : "You already have catalog entries. Seeding would replace them — clear your catalog first if you want to start fresh."}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!catalogIsEmpty || savePricingMutation.isPending}
+                  onClick={seedNichePreset}
+                  data-testid="button-seed-niche-catalog"
+                  className="flex-shrink-0 text-xs"
+                >
+                  {savePricingMutation.isPending ? "Seeding…" : "Seed Catalog"}
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -639,6 +729,12 @@ export default function DevisSettingsPage() {
                       <SelectItem value="ml">ml</SelectItem>
                       <SelectItem value="hour">hour</SelectItem>
                       <SelectItem value="unit">unit</SelectItem>
+                      <SelectItem value="day">day</SelectItem>
+                      <SelectItem value="project">project</SelectItem>
+                      <SelectItem value="month">month</SelectItem>
+                      <SelectItem value="km">km</SelectItem>
+                      <SelectItem value="event">event</SelectItem>
+                      <SelectItem value="item">item</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -655,6 +751,11 @@ export default function DevisSettingsPage() {
                       <SelectItem value="interior">Interior</SelectItem>
                       <SelectItem value="structure">Structure</SelectItem>
                       <SelectItem value="systems">Systems</SelectItem>
+                      <SelectItem value="services">Services</SelectItem>
+                      <SelectItem value="digital">Digital</SelectItem>
+                      <SelectItem value="logistics">Logistics</SelectItem>
+                      <SelectItem value="facility">Facility</SelectItem>
+                      <SelectItem value="event">Event</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -755,6 +856,12 @@ export default function DevisSettingsPage() {
                         <SelectItem value="ml">ml</SelectItem>
                         <SelectItem value="hour">hour</SelectItem>
                         <SelectItem value="unit">unit</SelectItem>
+                        <SelectItem value="day">day</SelectItem>
+                        <SelectItem value="project">project</SelectItem>
+                        <SelectItem value="month">month</SelectItem>
+                        <SelectItem value="km">km</SelectItem>
+                        <SelectItem value="event">event</SelectItem>
+                        <SelectItem value="item">item</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -771,6 +878,11 @@ export default function DevisSettingsPage() {
                         <SelectItem value="interior">Interior</SelectItem>
                         <SelectItem value="structure">Structure</SelectItem>
                         <SelectItem value="systems">Systems</SelectItem>
+                        <SelectItem value="services">Services</SelectItem>
+                        <SelectItem value="digital">Digital</SelectItem>
+                        <SelectItem value="logistics">Logistics</SelectItem>
+                        <SelectItem value="facility">Facility</SelectItem>
+                        <SelectItem value="event">Event</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

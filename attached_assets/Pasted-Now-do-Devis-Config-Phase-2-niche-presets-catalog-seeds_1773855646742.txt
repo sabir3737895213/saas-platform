@@ -1,0 +1,136 @@
+Now do Devis Config Phase 2 — niche presets / catalog seeds.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis generation
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole devis system
+- Do NOT weaken the current construction/renovation flow
+- Build this as a small safe niche-preset/catalog-seed upgrade only
+
+TARGET:
+- /devis-settings
+- Trades & Pricing / Trade Catalog / Custom Trades
+- niche-aware default catalog seeds
+
+CURRENT GOAL:
+Phase 1 added the niche foundation safely.
+Now we want each non-construction niche to have a small useful starter catalog, while keeping construction fully intact and backward-compatible.
+
+IMPORTANT PRODUCT DIRECTION:
+Keep construction / rénovation as the current mature default.
+Add small starter presets for the other niches so the user is not forced to start from a construction-only catalog.
+
+TARGET NICHES:
+1. Construction / rénovation
+2. Services digitaux
+3. Logistique / transport
+4. Facility services / maintenance
+5. Event / rental / on-site services
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT TRADE CATALOG MODEL
+Before editing, audit:
+- how the current construction catalog is defined
+- how enabledTrades / catalogServices / customTrades are stored
+- how the current trade groups and units are represented
+- what can be seeded safely per niche without breaking construction
+
+2) ADD SMALL NICHE PRESETS / CATALOG SEEDS
+For each non-construction niche, add a small safe starter catalog/preset layer.
+
+The goal is not to build a full catalog for each niche.
+The goal is to give each niche a usable starting point.
+
+Examples:
+- Digital services: website setup, maintenance, SEO, ads management, design, content
+- Logistics / transport: local delivery, long-distance transport, moving help, loading/unloading, fleet support
+- Facility / maintenance: cleaning, inspection, repair visit, preventive maintenance, technical intervention
+- Event / rental / on-site: equipment rental, setup, teardown, on-site staffing, transport, technical support
+
+Keep it small and professional.
+
+3) PRESERVE CONSTRUCTION EXACTLY
+Construction users must continue seeing the current mature construction trade catalog as before.
+No regressions.
+No surprise reset of existing enabled trades or custom trades.
+
+4) SAFE NICHE SWITCHING BEHAVIOR
+Define the smallest safe behavior when a tenant changes niche.
+
+You must audit and choose one safe behavior, for example:
+- seed preset catalog only when the tenant has no custom/current catalog yet
+- or keep existing catalog untouched and only offer presets for new tenants / empty configs
+- or another safe non-destructive rule
+
+Be explicit.
+Do NOT wipe user data silently.
+
+5) UNITS / GROUPS
+Add the smallest safe group/unit structure needed for the new niches.
+
+Do NOT overbuild.
+Use simple, reusable units such as:
+- hour
+- day
+- unit
+- project
+- month
+- km
+- event
+- item
+- m2 only where relevant
+
+Keep it practical.
+
+6) CUSTOM SERVICES STILL WIN
+Keep manual custom services/trades fully intact.
+The user must still be able to add anything missing manually.
+That flexibility is essential.
+
+7) AI FUTURE-READINESS
+Prepare the config so later the AI can understand:
+- the tenant niche
+- the seeded catalog vocabulary
+- the likely service units/categories for that niche
+
+Do NOT over-implement AI changes yet unless a tiny safe metadata improvement is clearly needed.
+
+8) KEEP IT SMALL AND SAFE
+Do NOT rebuild the pricing engine.
+Do NOT rebuild PDFs.
+Do NOT redesign Devis Builder yet.
+This phase is only about niche-aware starter catalogs/presets in /devis-settings.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current trade/catalog data flow
+3) exact smallest safe preset strategy
+4) how construction stays untouched
+5) how niche switching will behave safely
+6) what will be improved now vs deferred later
+7) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how niche presets/catalog seeds now work
+3) how construction users remain unaffected
+4) how niche switching behaves safely
+5) how the system is now more useful for the 5 niches
+6) what still remains for later Devis phases
+7) confirmation that WhatsApp, conversations, devis generation, orders, and billing remained untouched
