@@ -1,0 +1,115 @@
+The Integrations module is NOT fully complete yet.
+
+There is a real cross-tenant visibility inconsistency bug:
+
+In one tenant account, the integrations page shows the provider cards correctly
+(Google Calendar, Google Sheets, Slack, Stripe, Shopify, WooCommerce, HubSpot, WordPress, Zapier, Infomaniak, etc.)
+
+In another tenant account, the same /integrations page only shows:
+- the summary cards
+- the “Need a custom integration?” box
+
+The actual integration provider cards are missing.
+
+This is not acceptable product behavior.
+The module must behave consistently across tenants unless there is an intentional business rule.
+
+Now do a focused corrective micro-fix:
+Integrations — cross-tenant visibility audit + fix
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole integrations module
+- Build this as a focused tenant-visibility/debugging fix only
+
+CURRENT BUG:
+Different tenant accounts see different integrations page structures.
+One tenant sees all provider cards.
+Another tenant does not see them at all.
+
+GOAL:
+Find the exact cause and fix it so integrations visibility is consistent and correct across tenants.
+
+REQUIREMENTS:
+
+1) AUDIT THE REAL VISIBILITY LOGIC
+Before editing, show:
+- exact files involved
+- how integrations cards are fetched and rendered
+- what determines whether the provider cards appear
+- whether there is any tenant-specific filtering, plan filtering, feature gating, or empty-state branch
+- why one tenant sees cards and another tenant does not
+
+2) IDENTIFY THE ROOT CAUSE
+Be explicit:
+- is it a backend data problem?
+- frontend filtering problem?
+- plan/permission condition?
+- translation/rendering branch?
+- bad grouping logic?
+- empty-state bug?
+
+3) FIX CROSS-TENANT CONSISTENCY
+After the fix, tenants who should have access to integrations must see the same provider card structure consistently.
+
+If there is an intentional business rule (for example plan-based restriction), make it explicit in the UI.
+Do NOT silently hide the integrations cards without explanation.
+
+4) KEEP THE EXISTING PROVIDER WORK
+Do NOT remove or break the provider cards we already built:
+- Google Calendar
+- Google Sheets
+- Slack
+- Stripe
+- Shopify
+- WooCommerce
+- HubSpot
+- WordPress
+- Zapier
+- Infomaniak
+
+5) KEEP IT SMALL AND SAFE
+Do NOT rebuild integrations architecture.
+Do NOT rewrite all providers.
+Only fix the tenant visibility/rendering inconsistency.
+
+6) ADDITIVE ONLY
+Do NOT break:
+- existing integration connect flows
+- provider dashboards
+- billing
+- WhatsApp
+- conversations
+- devis
+- orders
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current integrations visibility/rendering flow
+3) exact root cause of the cross-tenant inconsistency
+4) exact smallest safe corrective plan
+5) whether this is a bug or an intentional rule
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what the exact root cause was
+3) how integrations visibility now behaves across tenants
+4) whether any business rule/plan restriction exists and how it is now shown clearly
+5) confirmation that provider logic, WhatsApp, conversations, devis, orders, and billing remained untouched

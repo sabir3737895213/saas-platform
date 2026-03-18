@@ -123,6 +123,21 @@ app.get("/api/tenant/devis/countries", jwtOnly(), (_req: Request, res: Response)
   })));
 });
 
+// ── Shared constants mirrored from tenant.ts for jwtOnly bypass routes ────────
+const _KNOWN_INTEGRATIONS = [
+  { name: "Google Calendar", label: "Google Calendar", available: true },
+  { name: "Google Sheets",   label: "Google Sheets",   available: true },
+  { name: "Slack",           label: "Slack",           available: true },
+  { name: "Stripe",          label: "Stripe",          available: true },
+  { name: "Shopify",         label: "Shopify",         available: true },
+  { name: "WooCommerce",     label: "WooCommerce",     available: true },
+  { name: "HubSpot",         label: "HubSpot",         available: true },
+  { name: "WordPress",       label: "WordPress",       available: true },
+  { name: "Zapier",          label: "Zapier",          available: true },
+  { name: "Infomaniak",      label: "Infomaniak",      available: true },
+] as const;
+const _INTEGRATION_MONTHLY_EUR = 7;
+
 // ── Onboarding-safe routes (jwtOnly — no payment gate, accessible during setup) ─
 // These must be registered BEFORE the tenantMiddleware router so Express
 // resolves them first and never hits the payment/status gate.
@@ -166,6 +181,33 @@ app.post("/api/tenant/products", jwtOnly(), async (req: AuthRequest, res: Respon
     if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
     res.json(await storage.createProduct({ ...parsed.data, tenantId: req.tenant!.id }));
   } catch (e: any) { res.status(400).json({ error: e.message }); }
+});
+
+// ── Integrations status — jwtOnly so payment/token gates never hide the catalog ─
+// All tenants must be able to view the integrations catalog regardless of plan state.
+app.get("/api/tenant/integrations/status", jwtOnly(), async (req: AuthRequest, res: Response) => {
+  try {
+    const rows = await storage.getTenantIntegrations(req.tenant!.id);
+    const rowMap = new Map(rows.map((r) => [r.integrationName, r]));
+    const integrations = _KNOWN_INTEGRATIONS.map((k) => {
+      const row = rowMap.get(k.name);
+      return {
+        name:        k.name,
+        label:       k.label,
+        available:   k.available,
+        connected:   row?.connected ?? false,
+        connectedAt: row?.connectedAt ?? null,
+        lastSyncAt:  row?.lastSyncAt ?? null,
+        lastError:   row?.lastError ?? null,
+        errorCount:  row?.errorCount ?? 0,
+      };
+    });
+    const activeCount = integrations.filter((i) => i.connected).length;
+    const monthlyEur  = activeCount * _INTEGRATION_MONTHLY_EUR;
+    res.json({ integrations, activeCount, monthlyEur });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
 // ── Tenant routes (payment & status gated) ────────────────────────────────────

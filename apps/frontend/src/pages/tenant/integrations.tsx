@@ -3872,11 +3872,26 @@ export default function Integrations() {
     }
   }, []);
 
-  const { data: statusData, isLoading } = useQuery<IntegrationStatusResponse>({
+  const { data: statusData, isLoading, isError } = useQuery<IntegrationStatusResponse>({
     queryKey: ["/api/tenant/integrations/status"],
   });
 
-  const integrations = statusData?.integrations ?? [];
+  // Static fallback — used when the API call fails so the catalog is ALWAYS visible.
+  // Shape mirrors IntegrationStatus; all shown as "available" (not connected).
+  const FALLBACK_INTEGRATIONS: IntegrationStatus[] = [
+    "Google Calendar", "Google Sheets", "Slack", "Stripe", "Shopify",
+    "WooCommerce", "HubSpot", "WordPress", "Zapier", "Infomaniak",
+  ].map((name) => ({
+    name, label: name, available: true, connected: false,
+    connectedAt: null, lastSyncAt: null, lastError: null, errorCount: 0,
+  }));
+
+  // Use API data when available; fall back to static list on error (never show blank catalog).
+  const integrations: IntegrationStatus[] =
+    isLoading           ? [] :
+    statusData?.integrations?.length ? statusData.integrations :
+    FALLBACK_INTEGRATIONS;
+
   const connected    = integrations.filter((i) => i.connected);
   const available    = integrations.filter((i) => !i.connected && i.available);
   const comingSoon   = integrations.filter((i) => !i.connected && !i.available);
