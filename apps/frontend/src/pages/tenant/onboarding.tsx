@@ -56,11 +56,11 @@ export default function Onboarding() {
       .then(r => r.json())
       .then((data: { status: string }) => {
         if (data.status !== "CONNECTED") {
-          apiRequest("POST", "/api/tenant/session/connect", {}).catch(() => {});
+          apiRequest("POST", "/api/tenant/whatsapp/session/connect", {}).catch(() => {});
         }
       })
       .catch(() => {
-        apiRequest("POST", "/api/tenant/session/connect", {}).catch(() => {});
+        apiRequest("POST", "/api/tenant/whatsapp/session/connect", {}).catch(() => {});
       });
   }, [current]);
 

@@ -1,0 +1,108 @@
+The real issue is now clear:
+
+The WhatsApp module is still running in DEV simulation mode.
+The UI explicitly shows:
+- DEV SIM
+- Simulated session — not a real WhatsApp connection
+- placeholder QR / auto-connect simulation
+
+This means the onboarding QR fix alone is not enough.
+Users still cannot connect their real WhatsApp account.
+
+Now do a focused audit/report first:
+WhatsApp — real session readiness + simulation gating audit
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Audit/report first
+- Do NOT do a broad rewrite yet
+- Only make a tiny corrective change if you find a clear safe one
+- Do NOT break WhatsApp core logic
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+
+CURRENT PRODUCT REQUIREMENT:
+The intended product behavior is:
+- a tenant should be able to connect their real WhatsApp account
+- onboarding should not re-start the session unnecessarily if already connected
+- when the user comes back later, they should see the correct existing session state
+- if session backup/restore exists, onboarding should benefit from it
+- there must be no duplicate session starts
+- the system should remember the real session state, not just show a fake simulated connection
+
+CURRENT PROBLEM:
+The app is still showing a simulated WhatsApp session.
+So I need to know whether:
+1) the environment truly cannot support real WhatsApp connections
+OR
+2) the app is incorrectly forced into simulation mode
+OR
+3) the real connection flow exists but is misconfigured / gated
+
+REQUIREMENTS:
+
+1) AUDIT THE REAL WHATSAPP SESSION FLOW
+Show:
+- exact files involved
+- where simulation mode is decided
+- what env/config flag decides simulated vs real mode
+- whether the current environment can support real WhatsApp sessions or not
+- whether onboarding and /whatsapp-connect are both tied to the same real/simulated flow
+
+2) EXPLAIN THE REAL ROOT CAUSE
+Be explicit:
+- is the current issue environment-level?
+- config-level?
+- worker-level?
+- session persistence-level?
+- transport-level?
+
+3) AUDIT SESSION PERSISTENCE / RECONNECT BEHAVIOR
+Report clearly whether the current code already supports:
+- if session is already CONNECTED, onboarding does not start another connect unnecessarily
+- when user returns later, the correct session state is shown
+- backup/restore can restore the session for onboarding/whatsapp page
+- duplicate session starts are prevented
+
+4) STATE WHAT IS REALISTIC RIGHT NOW
+I want a direct answer:
+- can this current deployment connect a real WhatsApp account today?
+- yes or no
+- and why
+
+5) IF THERE IS A SMALL SAFE FIX, APPLY ONLY THAT
+Examples:
+- if the app is incorrectly forced into simulation mode by a bad flag, fix it
+- if onboarding is incorrectly re-triggering connect while already connected, fix it
+- if duplicate session start is possible and there is a tiny safe guard, fix it
+
+But do NOT do a huge rewrite in this step.
+
+6) PRODUCT / UX CLARITY
+If real WhatsApp connection is impossible in the current environment,
+say whether the onboarding/WhatsApp UI should clearly communicate that instead of pretending the setup is real.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) real vs simulated WhatsApp flow
+3) session persistence/reconnect behavior today
+4) exact root cause
+5) whether real WhatsApp connection is actually possible in this deployment
+6) exact smallest safe corrective plan (if any)
+
+AFTER:
+Provide:
+1) what you found
+2) whether real WhatsApp is actually possible here
+3) whether session persistence/reconnect logic is correct today
+4) whether onboarding can safely reuse an existing session
+5) whether duplicate session start is prevented
+6) any tiny safe fix you applied
+7) confirmation that conversations, devis, orders, billing, and AI flows remained untouched
