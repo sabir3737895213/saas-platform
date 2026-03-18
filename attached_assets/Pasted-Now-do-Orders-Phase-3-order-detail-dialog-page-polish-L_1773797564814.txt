@@ -1,0 +1,117 @@
+Now do Orders Phase 3 — order detail dialog/page polish.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders core logic
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole orders system
+- Build this as a small safe order-detail polish pass only
+
+TARGET:
+- /orders
+- existing order detail dialog/page
+- order detail readability / usability / linked business context
+
+CURRENT GOAL:
+Orders Phase 1 improved linked data visibility.
+Orders Phase 2 improved status/workflow clarity.
+Now we want the order detail experience itself to feel more complete, clearer, and more professional.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this in micro-fix style.
+Do NOT overbuild.
+Do NOT create a huge ERP/order management system.
+Only polish the existing order detail experience.
+
+REQUIREMENTS:
+
+1) AUDIT THE CURRENT ORDER DETAIL EXPERIENCE
+Before editing, audit:
+- the current order detail dialog/page
+- what information is already shown
+- what feels unclear, cramped, or incomplete
+- what useful linked context already exists in memory/model and can be shown more cleanly
+
+2) IMPROVE DETAIL READABILITY
+Make the order detail view more professional and readable.
+
+Examples of safe improvements:
+- clearer section grouping
+- better information hierarchy
+- better spacing/layout
+- better linked customer/product visibility
+- better date/amount/note presentation
+- clearer quick actions if already supported
+
+Do NOT invent new data that does not exist.
+
+3) KEEP THE EXISTING DETAIL MODEL
+Do NOT introduce a brand-new order architecture.
+Do NOT add heavy backend logic.
+Prefer improving the existing dialog/page with the data already available.
+
+4) LINKED CONTEXT POLISH
+If already available, make linked context clearer, for example:
+- customer quick links
+- product summary
+- note visibility
+- status block
+- date block
+- amount presentation
+- safe related info visibility
+
+5) KEEP IT SMALL AND SAFE
+No schema redesign
+No heavy new routes unless absolutely necessary
+No fulfilment engine
+No payment engine
+No facture engine
+
+6) FUTURE-READY
+Structure this so later we can add:
+- facture linkage
+- delivery/fulfilment fields
+- order timeline/history
+- deeper customer/order context
+
+7) KEEP IT ADDITIVE
+Do NOT break:
+- existing order CRUD
+- order detail dialog
+- customer linking
+- product linking
+- status update flow
+- devis behavior
+- conversations
+- WhatsApp
+- billing
+- AI
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current order detail flow
+3) what is currently weak or unclear in the detail UI
+4) exact smallest safe implementation plan
+5) what will be improved now vs deferred later
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how the order detail experience is now clearer/more professional
+3) what linked context is now easier to understand
+4) what still remains for later Orders phases
+5) confirmation that WhatsApp, conversations, devis, and orders core logic remained untouched

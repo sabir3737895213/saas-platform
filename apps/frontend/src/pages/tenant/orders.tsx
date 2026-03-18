@@ -509,17 +509,20 @@ export default function Orders() {
         const prod = o.productId ? productMap[o.productId] : null;
         return (
           <Dialog open={!!detailOrder} onOpenChange={(open) => { if (!open) setDetailOrder(null); }}>
-            <DialogContent className="sm:max-w-sm">
+            <DialogContent className="sm:max-w-md" data-testid="dialog-order-detail">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 text-base">
                   <ShoppingCart className="w-4 h-4 text-teal-400" />
                   {t("orders.detailTitle")}
+                  {custName && (
+                    <span className="text-slate-500 font-normal text-sm truncate max-w-[10rem]">— {custName}</span>
+                  )}
                 </DialogTitle>
               </DialogHeader>
 
-              <div className="space-y-4 py-1">
+              <div className="space-y-3 py-1 max-h-[72vh] overflow-y-auto pr-1">
 
-                {/* ── Status (prominent, top) ─────────────────────────────── */}
+                {/* ── 1. Status (prominent, top) ────────────────────────── */}
                 <div className={`p-4 rounded-xl border ${sc.accentBg}`}>
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div>
@@ -560,38 +563,27 @@ export default function Orders() {
                   <p className="text-[10px] text-slate-500 font-mono">{t("orders.workflowHint")}</p>
                 </div>
 
-                {/* Order ID */}
-                <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/4 border border-white/8">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-0.5">{t("orders.detailId")}</p>
-                    <p className="font-mono text-xs text-slate-300 break-all">{o.id}</p>
-                  </div>
-                  <Button
-                    size="sm" variant="ghost"
-                    className="h-7 w-7 p-0 text-slate-500 hover:text-teal-400 flex-shrink-0"
-                    onClick={() => { navigator.clipboard.writeText(o.id); toast({ title: "Copied" }); }}
-                    data-testid="button-copy-order-id"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-
-                {/* Customer */}
-                <div className="p-3 rounded-xl bg-white/4 border border-white/8 space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 flex items-center gap-1.5">
+                {/* ── 2. Customer ───────────────────────────────────────── */}
+                <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 flex items-center gap-1.5 mb-2">
                     <User className="w-3 h-3" /> {t("orders.formCustomer")}
                   </p>
-                  {custName ? (
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-slate-200">{custName}</p>
-                      <div className="flex items-center gap-1">
+                  {cust ? (
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-200 truncate">{custName}</p>
+                        {cust.name && cust.phone !== custName && (
+                          <p className="text-xs text-slate-500 mt-0.5 tabular-nums">{cust.phone}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
                         <Link to={`/customers/${o.customerId}`}>
-                          <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-slate-400 hover:text-teal-400 gap-1" data-testid="button-detail-view-customer">
+                          <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px] text-slate-400 hover:text-teal-400 gap-1 rounded-lg" data-testid="button-detail-view-customer">
                             <ExternalLink className="w-3 h-3" /> {t("orders.viewCustomer")}
                           </Button>
                         </Link>
                         <Link to={`/conversations?customerId=${o.customerId}`}>
-                          <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-slate-400 hover:text-teal-400 gap-1" data-testid="button-detail-open-chat">
+                          <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px] text-slate-400 hover:text-teal-400 gap-1 rounded-lg" data-testid="button-detail-open-chat">
                             <MessageSquare className="w-3 h-3" /> {t("orders.viewConversation")}
                           </Button>
                         </Link>
@@ -602,47 +594,65 @@ export default function Orders() {
                   )}
                 </div>
 
-                {/* Product */}
-                <div className="p-3 rounded-xl bg-white/4 border border-white/8">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 flex items-center gap-1.5 mb-2">
-                    <Package className="w-3 h-3" /> {t("orders.formProduct")}
-                  </p>
-                  {prod ? (
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold text-slate-200">{prod.name}</p>
-                      <p className="text-xs text-slate-400 tabular-nums">{prod.price.toFixed(2)} {o.currency}</p>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-slate-500">—</p>
-                  )}
+                {/* ── 3. Product + Amount (side by side) ───────────────── */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 flex items-center gap-1.5 mb-2">
+                      <Package className="w-3 h-3" /> {t("orders.formProduct")}
+                    </p>
+                    {prod ? (
+                      <div>
+                        <p className="text-sm font-semibold text-slate-200 truncate">{prod.name}</p>
+                        <p className="text-xs text-slate-500 tabular-nums mt-0.5">{prod.price.toFixed(2)} {o.currency}</p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-slate-500">—</p>
+                    )}
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-2">{t("orders.formAmount")}</p>
+                    <p className="text-xl font-bold text-white tabular-nums leading-tight">{o.amount.toFixed(2)}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">{o.currency}</p>
+                  </div>
                 </div>
 
-                {/* Amount */}
-                <div className="p-3 rounded-xl bg-white/4 border border-white/8">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-1">{t("orders.formAmount")}</p>
-                  <p className="text-xl font-bold text-white tabular-nums">{o.amount.toFixed(2)} <span className="text-sm text-slate-400">{o.currency}</span></p>
-                </div>
-
-                {/* Date */}
-                <div className="p-3 rounded-xl bg-white/4 border border-white/8">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-1">{t("orders.detailCreated")}</p>
-                  <p className="text-sm text-slate-300">{fmtDate(o.createdAt)}</p>
-                </div>
-
-                {/* Note */}
+                {/* ── 4. Note (only when present) ───────────────────────── */}
                 {o.note && (
                   <div className="p-3 rounded-xl bg-amber-500/8 border border-amber-500/15">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-400/80 mb-1 flex items-center gap-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-400/80 mb-1.5 flex items-center gap-1.5">
                       <StickyNote className="w-3 h-3" /> {t("orders.formNote")}
                     </p>
-                    <p className="text-sm text-slate-300 whitespace-pre-wrap">{o.note}</p>
+                    <p className="text-sm text-slate-300 whitespace-pre-wrap leading-relaxed">{o.note}</p>
                   </div>
                 )}
+
+                {/* ── 5. Meta strip: Date + Order ID ───────────────────── */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-600 mb-1">{t("orders.detailCreated")}</p>
+                    <p className="text-xs text-slate-400">{fmtDate(o.createdAt)}</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-600 mb-1">{t("orders.detailId")}</p>
+                      <Button
+                        size="sm" variant="ghost"
+                        className="h-5 w-5 p-0 text-slate-600 hover:text-teal-400 flex-shrink-0 -mt-1"
+                        onClick={() => { navigator.clipboard.writeText(o.id); toast({ title: "Copied" }); }}
+                        data-testid="button-copy-order-id"
+                      >
+                        <Copy className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="font-mono text-[10px] text-slate-500 truncate">{o.id}</p>
+                  </div>
+                </div>
+
               </div>
 
               <DialogFooter>
                 <Button variant="ghost" className="text-xs" onClick={() => setDetailOrder(null)} data-testid="button-close-order-detail">
-                  {t("common.cancel")}
+                  {t("orders.close")}
                 </Button>
               </DialogFooter>
             </DialogContent>

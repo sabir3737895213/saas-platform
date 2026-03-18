@@ -157,7 +157,8 @@
     "descCancelled": "Commande annulée",
     "workflowHint": "En attente → Confirmée → Terminée",
     "changeStatus": "Changer le statut",
-    "colChange": "Modifier"
+    "colChange": "Modifier",
+    "close": "Fermer"
   },
   "onboarding": {
     "title": "Commencer",

@@ -157,7 +157,8 @@
     "descCancelled": "Order was cancelled",
     "workflowHint": "Pending → Confirmed → Completed",
     "changeStatus": "Change Status",
-    "colChange": "Change"
+    "colChange": "Change",
+    "close": "Close"
   },
   "onboarding": {
     "title": "Get Started",

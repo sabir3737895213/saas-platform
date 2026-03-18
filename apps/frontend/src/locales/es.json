@@ -157,7 +157,8 @@
     "descCancelled": "Pedido cancelado",
     "workflowHint": "Pendiente → Confirmado → Completado",
     "changeStatus": "Cambiar estado",
-    "colChange": "Cambiar"
+    "colChange": "Cambiar",
+    "close": "Cerrar"
   },
   "onboarding": {
     "title": "Comenzar",

@@ -157,7 +157,8 @@
     "descCancelled": "تم إلغاء الطلب",
     "workflowHint": "انتظار ← تأكيد ← إتمام",
     "changeStatus": "تغيير الحالة",
-    "colChange": "تغيير"
+    "colChange": "تغيير",
+    "close": "إغلاق"
   },
   "onboarding": {
     "title": "ابدأ الآن",
