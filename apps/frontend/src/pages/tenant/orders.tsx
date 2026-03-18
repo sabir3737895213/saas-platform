@@ -94,9 +94,11 @@ export default function Orders() {
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       apiRequest("PATCH", `/api/tenant/orders/${id}/status`, { status }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ["/api/tenant/orders"] });
-      toast({ title: "Status updated" });
+      setDetailOrder(prev => prev?.id === vars.id ? { ...prev, status: vars.status } : prev);
+      const newLabel = statusConfig[vars.status as OrderStatus]?.label ?? vars.status;
+      toast({ title: `${t("orders.updateStatus")}: ${newLabel}` });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
@@ -118,10 +120,10 @@ export default function Orders() {
 
   // ── Derived data ──────────────────────────────────────────────────────────
   const statusConfig = useMemo(() => ({
-    completed: { icon: CheckCircle, badgeClass: "bg-emerald-500/15 text-emerald-400 border-0",   label: t("orders.statusCompleted"), accentBg: "bg-emerald-500/15 border-emerald-500/20", accentIcon: "text-emerald-400" },
-    confirmed: { icon: CircleCheck, badgeClass: "bg-blue-500/15 text-blue-400 border-0",         label: t("orders.statusConfirmed"), accentBg: "bg-blue-500/15 border-blue-500/20",     accentIcon: "text-blue-400"    },
-    pending:   { icon: Clock,       badgeClass: "bg-amber-500/15 text-amber-400 border-0",       label: t("orders.statusPending"),   accentBg: "bg-amber-500/15 border-amber-500/20",   accentIcon: "text-amber-400"   },
-    cancelled: { icon: XCircle,     badgeClass: "bg-destructive/15 text-destructive border-0",   label: t("orders.statusCancelled"), accentBg: "bg-red-500/15 border-red-500/20",       accentIcon: "text-red-400"     },
+    completed: { icon: CheckCircle, badgeClass: "bg-emerald-500/15 text-emerald-400 border-0",   label: t("orders.statusCompleted"), accentBg: "bg-emerald-500/15 border-emerald-500/20", accentIcon: "text-emerald-400", dot: "bg-emerald-400", desc: t("orders.descCompleted") },
+    confirmed: { icon: CircleCheck, badgeClass: "bg-blue-500/15 text-blue-400 border-0",         label: t("orders.statusConfirmed"), accentBg: "bg-blue-500/15 border-blue-500/20",     accentIcon: "text-blue-400",    dot: "bg-blue-400",    desc: t("orders.descConfirmed") },
+    pending:   { icon: Clock,       badgeClass: "bg-amber-500/15 text-amber-400 border-0",       label: t("orders.statusPending"),   accentBg: "bg-amber-500/15 border-amber-500/20",   accentIcon: "text-amber-400",   dot: "bg-amber-400",   desc: t("orders.descPending")   },
+    cancelled: { icon: XCircle,     badgeClass: "bg-red-500/15 text-red-400 border-0",           label: t("orders.statusCancelled"), accentBg: "bg-red-500/15 border-red-500/20",       accentIcon: "text-red-400",     dot: "bg-red-400",     desc: t("orders.descCancelled") },
   }), [t]);
 
   const completedOrders = orders.filter(o => o.status === "completed");
@@ -137,7 +139,7 @@ export default function Orders() {
 
   const TABLE_COLS = [
     t("orders.colOrder"), t("orders.colCustomer"), t("orders.colProduct"),
-    t("orders.colAmount"), t("orders.colStatus"), t("orders.colTime"),
+    t("orders.colAmount"), t("orders.colTime"),
   ];
 
   const filteredOrders = useMemo(() => {
@@ -279,7 +281,7 @@ export default function Orders() {
                       {TABLE_COLS.map((h) => (
                         <th key={h} className="text-left px-6 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{h}</th>
                       ))}
-                      <th className="text-left px-6 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("orders.updateStatus")}</th>
+                      <th className="text-left px-6 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("orders.colChange")}</th>
                       <th className="px-4 py-3" />
                     </tr>
                   </thead>
@@ -329,33 +331,36 @@ export default function Orders() {
                             ) : "—"}
                           </td>
                           <td className="px-6 py-4 font-bold text-white tabular-nums">{order.amount.toFixed(2)} {order.currency}</td>
-                          <td className="px-6 py-4">
-                            <Badge className={`text-[10px] px-2 h-5 capitalize font-semibold gap-1 ${sc.badgeClass}`}>
-                              <sc.icon className="w-3 h-3" />
-                              {sc.label}
-                            </Badge>
-                          </td>
                           <td className="px-6 py-4 text-xs text-slate-500 tabular-nums">{fmtDate(order.createdAt)}</td>
                           <td className="px-6 py-4">
-                            <Select
-                              value={order.status}
-                              onValueChange={(val) => statusMutation.mutate({ id: order.id, status: val })}
-                              disabled={statusMutation.isPending}
-                            >
-                              <SelectTrigger
-                                className="h-7 w-32 text-xs bg-white/5 border-white/10 text-slate-300"
-                                data-testid={`select-status-${order.id}`}
+                            <div className="flex items-center gap-2">
+                              <span className={`w-2 h-2 rounded-full flex-shrink-0 ${sc.dot}`} />
+                              <Select
+                                value={order.status}
+                                onValueChange={(val) => statusMutation.mutate({ id: order.id, status: val })}
+                                disabled={statusMutation.isPending}
                               >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {VALID_STATUSES.map(s => (
-                                  <SelectItem key={s} value={s} className="text-xs capitalize">
-                                    {statusConfig[s]?.label ?? s}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                                <SelectTrigger
+                                  className="h-7 w-[7.5rem] text-xs bg-white/5 border-white/10 text-slate-300"
+                                  data-testid={`select-status-${order.id}`}
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {VALID_STATUSES.map(s => {
+                                    const cfg = statusConfig[s];
+                                    return (
+                                      <SelectItem key={s} value={s} className="text-xs">
+                                        <span className="flex items-center gap-2">
+                                          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${cfg?.dot}`} />
+                                          {cfg?.label ?? s}
+                                        </span>
+                                      </SelectItem>
+                                    );
+                                  })}
+                                </SelectContent>
+                              </Select>
+                            </div>
                           </td>
                           <td className="px-4 py-4">
                             <Button
@@ -514,6 +519,47 @@ export default function Orders() {
 
               <div className="space-y-4 py-1">
 
+                {/* ── Status (prominent, top) ─────────────────────────────── */}
+                <div className={`p-4 rounded-xl border ${sc.accentBg}`}>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <div>
+                      <Badge className={`text-[11px] px-2.5 h-6 font-semibold gap-1.5 ${sc.badgeClass}`}>
+                        <sc.icon className="w-3.5 h-3.5" />
+                        {sc.label}
+                      </Badge>
+                      <p className={`text-xs mt-1.5 ${sc.accentIcon}`}>{sc.desc}</p>
+                    </div>
+                    <div className="flex-shrink-0">
+                      <Select
+                        value={o.status}
+                        onValueChange={(val) => statusMutation.mutate({ id: o.id, status: val })}
+                        disabled={statusMutation.isPending}
+                      >
+                        <SelectTrigger
+                          className="h-7 w-[8rem] text-xs bg-black/20 border-white/10 text-slate-300"
+                          data-testid="select-detail-status"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {VALID_STATUSES.map(s => {
+                            const cfg = statusConfig[s];
+                            return (
+                              <SelectItem key={s} value={s} className="text-xs">
+                                <span className="flex items-center gap-2">
+                                  <span className={`w-2 h-2 rounded-full flex-shrink-0 ${cfg?.dot}`} />
+                                  {cfg?.label ?? s}
+                                </span>
+                              </SelectItem>
+                            );
+                          })}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-slate-500 font-mono">{t("orders.workflowHint")}</p>
+                </div>
+
                 {/* Order ID */}
                 <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/4 border border-white/8">
                   <div>
@@ -571,19 +617,10 @@ export default function Orders() {
                   )}
                 </div>
 
-                {/* Amount + Status */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-xl bg-white/4 border border-white/8">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-1">{t("orders.formAmount")}</p>
-                    <p className="text-lg font-bold text-white tabular-nums">{o.amount.toFixed(2)} <span className="text-sm text-slate-400">{o.currency}</span></p>
-                  </div>
-                  <div className="p-3 rounded-xl bg-white/4 border border-white/8">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-1">{t("orders.formStatus")}</p>
-                    <Badge className={`text-[10px] px-2 h-5 capitalize font-semibold gap-1 ${sc.badgeClass}`}>
-                      <sc.icon className="w-3 h-3" />
-                      {sc.label}
-                    </Badge>
-                  </div>
+                {/* Amount */}
+                <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-1">{t("orders.formAmount")}</p>
+                  <p className="text-xl font-bold text-white tabular-nums">{o.amount.toFixed(2)} <span className="text-sm text-slate-400">{o.currency}</span></p>
                 </div>
 
                 {/* Date */}

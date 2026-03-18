@@ -150,7 +150,14 @@
     "detailCreated": "Created",
     "viewCustomer": "View Customer",
     "viewConversation": "Open Chat",
-    "hasNote": "Has note"
+    "hasNote": "Has note",
+    "descPending": "Awaiting confirmation",
+    "descConfirmed": "Confirmed and in progress",
+    "descCompleted": "Fulfilled and closed",
+    "descCancelled": "Order was cancelled",
+    "workflowHint": "Pending → Confirmed → Completed",
+    "changeStatus": "Change Status",
+    "colChange": "Change"
   },
   "onboarding": {
     "title": "Get Started",

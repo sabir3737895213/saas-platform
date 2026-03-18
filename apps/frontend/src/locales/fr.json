@@ -150,7 +150,14 @@
     "detailCreated": "Créée le",
     "viewCustomer": "Voir le client",
     "viewConversation": "Ouvrir le chat",
-    "hasNote": "Contient une note"
+    "hasNote": "Contient une note",
+    "descPending": "En attente de confirmation",
+    "descConfirmed": "Confirmée et en cours",
+    "descCompleted": "Traitée et clôturée",
+    "descCancelled": "Commande annulée",
+    "workflowHint": "En attente → Confirmée → Terminée",
+    "changeStatus": "Changer le statut",
+    "colChange": "Modifier"
   },
   "onboarding": {
     "title": "Commencer",

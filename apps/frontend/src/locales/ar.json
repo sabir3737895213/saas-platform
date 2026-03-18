@@ -150,7 +150,14 @@
     "detailCreated": "تاريخ الإنشاء",
     "viewCustomer": "عرض العميل",
     "viewConversation": "فتح المحادثة",
-    "hasNote": "يحتوي على ملاحظة"
+    "hasNote": "يحتوي على ملاحظة",
+    "descPending": "في انتظار التأكيد",
+    "descConfirmed": "مؤكد وقيد التنفيذ",
+    "descCompleted": "منجز ومغلق",
+    "descCancelled": "تم إلغاء الطلب",
+    "workflowHint": "انتظار ← تأكيد ← إتمام",
+    "changeStatus": "تغيير الحالة",
+    "colChange": "تغيير"
   },
   "onboarding": {
     "title": "ابدأ الآن",
