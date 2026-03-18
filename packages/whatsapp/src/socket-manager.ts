@@ -84,6 +84,9 @@ export class WhatsAppSocketManager extends EventEmitter {
         auth: state,
         printQRInTerminal: false,
         logger: (await import("pino")).default({ level: "silent" }),
+        browser: ["Chrome", "Chrome", "124.0.0.0"],
+        connectTimeoutMs: 30_000,
+        defaultQueryTimeoutMs: undefined,
       });
 
       this.socket.ev.on("connection.update", async (update: any) => {
