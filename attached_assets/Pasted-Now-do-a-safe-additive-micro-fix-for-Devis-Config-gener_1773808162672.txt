@@ -1,0 +1,117 @@
+Now do a safe additive micro-fix for Devis Config generalization — Phase 1: niche foundation.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis generation
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole devis system
+- Do NOT remove or weaken the current construction/renovation setup
+- Build this as a small safe niche-foundation upgrade only
+
+TARGET:
+- /devis-settings
+- Trades & Pricing / Trade Catalog / Custom Trades
+- future niche-aware devis foundation
+
+CURRENT PRODUCT GOAL:
+The current Devis Config is strong for construction / renovation.
+We now want to safely extend it so the same system can support multiple service niches, without breaking the current building/renovation flow.
+
+IMPORTANT PRODUCT DIRECTION:
+Keep the current construction model as the default and fully backward-compatible.
+Add a niche/industry layer above it so the same pricing/config model can later support:
+1. Construction / rénovation
+2. Services digitaux
+3. Logistique / transport
+4. Facility services / maintenance
+5. Event / rental / on-site services
+
+This phase is NOT a full multi-industry rebuild.
+It is only the foundation.
+
+REQUIREMENTS:
+
+1) AUDIT CURRENT DEVIS CONFIG MODEL
+Before editing, audit:
+- how Trade Catalog is currently structured
+- how Custom Trades currently work
+- how pricing/trades are currently stored
+- which parts are currently construction-specific
+- what can be generalized safely without breaking current tenants
+
+2) NICHE FOUNDATION
+Add the smallest safe niche/industry foundation to Devis Config.
+
+Goal:
+- preserve the current construction niche as default
+- introduce a niche selector or niche setting
+- make the catalog concept future-ready for multiple niches
+- keep current tenants fully backward-compatible
+
+3) PRESERVE CURRENT CONSTRUCTION FLOW
+Current construction / renovation users must continue working exactly as before unless they explicitly choose another niche.
+No breakage.
+No migration risk.
+No surprise changes in existing trades/pricing behavior.
+
+4) PREPARE THE 5 TARGET NICHES
+The system should be structured so we can later support:
+- Construction / rénovation
+- Services digitaux
+- Logistique / transport
+- Facility services / maintenance
+- Event / rental / on-site services
+
+Do NOT fully build all niche catalogs in this phase unless a tiny safe preset layer is clearly useful.
+The focus is foundation + safe structure.
+
+5) CUSTOM SERVICES STILL MATTER
+Keep the current idea that the tenant can add missing services manually.
+That flexibility is essential.
+Do NOT remove the current “add your own service” concept.
+
+6) AI FUTURE-READINESS
+Prepare the structure so later the AI can understand:
+- which niche the tenant belongs to
+- which service catalog/prompt context to use
+- how to interpret custom trades in that niche
+
+Do NOT over-implement the AI side in this phase.
+Just make the config foundation ready.
+
+7) KEEP IT SMALL AND SAFE
+Do NOT rebuild the whole pricing engine.
+Do NOT rebuild all PDFs.
+Do NOT redesign the full Devis Builder yet.
+This is only the niche foundation layer inside /devis-settings.
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current Devis Config data flow/model
+3) which parts are construction-specific today
+4) exact smallest safe niche-foundation plan
+5) how backward compatibility for current construction tenants will be preserved
+6) what will be improved now vs deferred later
+7) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how niche/industry is now represented in Devis Config
+3) how current construction users remain unaffected
+4) how the system is now future-ready for the 5 niches
+5) what still remains for later Devis phases
+6) confirmation that WhatsApp, conversations, devis generation, orders, and billing remained untouched

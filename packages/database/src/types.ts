@@ -156,6 +156,7 @@ export interface DevisSettings {
   paymentQrUrl?: string | null;
   enabledTrades?: string[] | null;
   priceBook?: Record<string, PriceBookEntry> | null;
+  niche?: string | null;
   updatedAt: Date;
 }
 

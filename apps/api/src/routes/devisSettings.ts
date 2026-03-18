@@ -80,10 +80,15 @@ router.put("/", async (req: AuthRequest, res: Response) => {
     const tenantId = req.tenant!.id;
     const {
       country, currency, locale, vatRateDefault, defaultMarginPct,
-      laborIndexOverride, materialIndexOverride, region, city, paymentTermsText,
+      laborIndexOverride, materialIndexOverride, region, city, paymentTermsText, niche,
     } = req.body;
 
     const profile = country ? COUNTRY_PROFILES[country.toUpperCase()] : null;
+
+    const VALID_NICHES = ["construction", "digital", "logistics", "facility", "event"];
+    const resolvedNiche = niche && VALID_NICHES.includes(niche) ? niche : undefined;
+
+    const existing = await storage.getDevisSettings(tenantId);
 
     const saved = await storage.upsertDevisSettings({
       tenantId,
@@ -97,7 +102,8 @@ router.put("/", async (req: AuthRequest, res: Response) => {
       region: region ?? null,
       city: city ?? null,
       paymentTermsText: paymentTermsText ?? null,
-    });
+      niche: resolvedNiche ?? (existing as any)?.niche ?? "construction",
+    } as any);
 
     res.json(saved);
   } catch (e: any) {
@@ -227,6 +233,7 @@ router.put("/company-profile", async (req: AuthRequest, res: Response) => {
       companyTaxId:   companyTaxId   ? String(companyTaxId).trim()   : null,
       companyLogoUrl: existing?.companyLogoUrl ?? null,  // preserved — managed via POST/DELETE /company-logo
       paymentQrUrl:   existing?.paymentQrUrl   ?? null,  // preserved — managed via POST/DELETE /payment-qr
+      niche:          (existing as any)?.niche ?? "construction",
     } as any);
     res.json({
       companyName:    saved.companyName,
@@ -283,6 +290,7 @@ router.post("/company-logo", (req: AuthRequest, res: Response) => {
         companyTaxId:          existing?.companyTaxId          ?? null,
         companyLogoUrl:        logoUrl,
         paymentQrUrl:          existing?.paymentQrUrl ?? null,
+        niche:                 (existing as any)?.niche ?? "construction",
       } as any);
       res.json({ companyLogoUrl: logoUrl });
     } catch (e: any) {
@@ -322,6 +330,7 @@ router.delete("/company-logo", async (req: AuthRequest, res: Response) => {
       companyTaxId:          existing?.companyTaxId          ?? null,
       companyLogoUrl:        null,
       paymentQrUrl:          existing?.paymentQrUrl          ?? null,
+      niche:                 (existing as any)?.niche ?? "construction",
     } as any);
     res.json({ companyLogoUrl: null });
   } catch (e: any) {
@@ -388,6 +397,7 @@ router.post("/payment-qr", (req: AuthRequest, res: Response) => {
         companyTaxId:          existing?.companyTaxId          ?? null,
         companyLogoUrl:        existing?.companyLogoUrl        ?? null,
         paymentQrUrl:          qrUrl,
+        niche:                 (existing as any)?.niche ?? "construction",
       } as any);
       res.json({ paymentQrUrl: qrUrl });
     } catch (e: any) {
@@ -427,6 +437,7 @@ router.delete("/payment-qr", async (req: AuthRequest, res: Response) => {
       companyTaxId:          existing?.companyTaxId          ?? null,
       companyLogoUrl:        existing?.companyLogoUrl        ?? null,
       paymentQrUrl:          null,
+      niche:                 (existing as any)?.niche ?? "construction",
     } as any);
     res.json({ paymentQrUrl: null });
   } catch (e: any) {
@@ -547,6 +558,7 @@ router.put("/company-pricing", async (req: AuthRequest, res: Response) => {
       priceBook,
       customTrades,    // priced custom trades only
       catalogServices, // catalog-only services, no pricing
+      niche: (existing as any)?.niche ?? "construction",
     } as any);
 
     res.json({

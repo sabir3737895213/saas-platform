@@ -305,6 +305,7 @@ export const devisSettings = pgTable("devis_settings", {
   priceBook: jsonb("price_book"),
   customTrades: jsonb("custom_trades"),
   catalogServices: jsonb("catalog_services"),
+  niche: text("niche").default("construction"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 

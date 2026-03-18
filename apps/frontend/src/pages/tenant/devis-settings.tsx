@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -16,7 +16,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Settings, Save, HardHat, Info, Plus, Trash2, Wrench } from "lucide-react";
+import { Settings, Save, HardHat, Info, Plus, Trash2, Wrench, Building2, Monitor, Truck, CalendarDays } from "lucide-react";
 
 // ── Parent trades (12 canonical keys, static) ─────────────────────────────────
 const PARENT_TRADES = [
@@ -44,6 +44,17 @@ const GROUP_LABELS: Record<string, string> = {
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
+const VALID_NICHES = ["construction", "digital", "logistics", "facility", "event"] as const;
+type NicheKey = typeof VALID_NICHES[number];
+
+const NICHE_META: Record<NicheKey, { label: string; icon: ReactNode; description: string }> = {
+  construction: { label: "Construction",  icon: <Building2 className="h-5 w-5" />, description: "Building, civil engineering & renovation works" },
+  digital:      { label: "Digital",       icon: <Monitor    className="h-5 w-5" />, description: "Software, web, IT services & consulting" },
+  logistics:    { label: "Logistics",     icon: <Truck      className="h-5 w-5" />, description: "Transport, warehousing & supply-chain" },
+  facility:     { label: "Facility",      icon: <Wrench     className="h-5 w-5" />, description: "Maintenance, cleaning & property services" },
+  event:        { label: "Event",         icon: <CalendarDays className="h-5 w-5" />, description: "Events, entertainment & hospitality" },
+};
+
 interface DevisSettingsData {
   country: string;
   currency: string;
@@ -55,6 +66,7 @@ interface DevisSettingsData {
   region: string | null;
   city: string | null;
   paymentTermsText: string | null;
+  niche: string;
 }
 
 interface Country { code: string; name: string; currency: string; vatRate: number; languages: string[] }
@@ -104,6 +116,7 @@ export default function DevisSettingsPage() {
       vatRateDefault: 20, defaultMarginPct: 10,
       laborIndexOverride: null, materialIndexOverride: null,
       region: null, city: null, paymentTermsText: null,
+      niche: "construction",
     },
   });
 
@@ -120,12 +133,14 @@ export default function DevisSettingsPage() {
         region: settings.region ?? null,
         city: settings.city ?? null,
         paymentTermsText: settings.paymentTermsText ?? null,
+        niche: (settings as any).niche ?? "construction",
       });
     }
   }, [settings, reset]);
 
   const selectedCountry  = watch("country");
   const watchedCurrency  = watch("currency") || "EUR";
+  const selectedNiche    = (watch("niche") || "construction") as NicheKey;
 
   const saveMutation = useMutation({
     mutationFn: (data: DevisSettingsData) => apiRequest("PUT", "/api/tenant/devis-settings", data),
@@ -266,6 +281,48 @@ export default function DevisSettingsPage() {
 
       {/* ── General Settings Form ── */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+
+        {/* ── Niche Selector ── */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Settings className="h-4 w-4 text-teal-400" />
+              Business Niche
+            </CardTitle>
+            <CardDescription>
+              Select the sector that best describes your activity — the Devis Builder will tailor its trade list and AI prompts accordingly.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3" data-testid="niche-selector">
+              {VALID_NICHES.map((n) => {
+                const meta = NICHE_META[n];
+                const active = selectedNiche === n;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    data-testid={`niche-option-${n}`}
+                    onClick={() => setValue("niche", n, { shouldDirty: true })}
+                    className={[
+                      "flex flex-col items-center gap-2 rounded-xl border p-4 text-center transition-colors cursor-pointer",
+                      active
+                        ? "border-teal-500 bg-teal-500/10 text-teal-400"
+                        : "border-border bg-card text-muted-foreground hover:border-teal-500/40 hover:text-foreground",
+                    ].join(" ")}
+                  >
+                    {meta.icon}
+                    <span className="text-xs font-medium leading-tight">{meta.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              {NICHE_META[selectedNiche]?.description}
+            </p>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -461,6 +518,17 @@ export default function DevisSettingsPage() {
             </p>
           </div>
         </div>
+
+        {/* Niche context banner (shown only when niche ≠ construction) */}
+        {selectedNiche !== "construction" && (
+          <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-400" data-testid="banner-niche-notice">
+            <Info className="h-4 w-4 mt-0.5 shrink-0" />
+            <span>
+              The trade list below is optimised for <strong>Construction</strong>. Your selected niche is{" "}
+              <strong>{NICHE_META[selectedNiche]?.label}</strong>. Use the <em>Custom Trades</em> section to add niche-specific services, or <em>Trade Catalog</em> to uncheck irrelevant trades.
+            </span>
+          </div>
+        )}
 
         {/* ── Trade Catalog — selection only ── */}
         <Card>
