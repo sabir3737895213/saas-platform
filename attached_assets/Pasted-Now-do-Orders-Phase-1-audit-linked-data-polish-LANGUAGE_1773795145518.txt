@@ -1,0 +1,110 @@
+Now do Orders Phase 1 — audit + linked data polish.
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders core logic
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Do NOT redesign the whole orders system
+- Build this as a small safe orders UX/data-linking upgrade only
+
+TARGET:
+- /orders
+- any existing order detail view/page/dialog
+- linked customer/devis/product visibility inside orders
+
+CURRENT GOAL:
+We want to audit the current Orders module and improve the most useful linked-data visibility first, without changing the business logic.
+
+IMPORTANT PRODUCT DIRECTION:
+Do this in micro-fix style.
+Do NOT overbuild.
+Do NOT create a huge ERP/order engine.
+Only make Orders more useful, clearer, and more professional.
+
+REQUIREMENTS:
+
+1) FULL ORDERS AUDIT FIRST
+Before editing, audit:
+- current /orders page
+- existing order creation/edit flow
+- whether there is an order detail page/dialog already
+- what linked data already exists in the DB/model:
+  - customer
+  - products
+  - devis/quote
+  - facture if relevant
+  - status
+  - totals
+  - dates
+
+2) LINKED DATA POLISH
+Show the most important linked business data more clearly inside the Orders module, if it already exists.
+
+Examples:
+- linked customer name/company
+- linked devis/quote reference
+- linked products/items summary
+- amount/total
+- order status/date
+- any useful safe quick link/open action
+
+Do NOT invent fake links if the model does not support them yet.
+
+3) KEEP IT SMALL AND SAFE
+Do NOT redesign the full orders architecture.
+Do NOT add deep new workflows yet.
+Do only the smallest safe UX/data-visibility improvements.
+
+4) ORDER DETAIL CLARITY
+If there is already an order detail page/dialog, improve its clarity first.
+If there is not, prefer the smallest safe enhancement to the existing order display rather than building a huge new screen.
+
+5) KEEP IT EFFICIENT
+Do not introduce heavy loading patterns for all orders unnecessarily.
+Keep linked-data fetching efficient and scoped.
+
+6) FUTURE-READY
+Structure this so later we can add:
+- order workflow/status polish
+- linked facture visibility
+- fulfilment/delivery data
+- deeper customer/order history
+
+7) KEEP IT ADDITIVE
+Do NOT break:
+- existing order CRUD
+- customer linking
+- devis/facture behavior
+- conversations
+- WhatsApp
+- billing
+- AI
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current Orders data flow
+3) what linked data already exists in the DB/model
+4) exact smallest safe implementation plan
+5) what will be improved now vs deferred later
+6) how this stays additive and does not affect other services
+
+AFTER EDITS:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) how linked customer/devis/products data is now clearer in Orders
+3) whether any order detail display was improved
+4) what still remains for later Orders phases
+5) confirmation that WhatsApp, conversations, devis, and orders core logic remained untouched

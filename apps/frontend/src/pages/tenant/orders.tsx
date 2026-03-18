@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShoppingCart, TrendingUp, Clock, CheckCircle, XCircle, Search, Download, Plus, AlertCircle, CircleCheck, MessageSquare } from "lucide-react";
+import { ShoppingCart, TrendingUp, Clock, CheckCircle, XCircle, Search, Download, Plus, AlertCircle, CircleCheck, MessageSquare, Eye, Copy, ExternalLink, StickyNote, Package, User } from "lucide-react";
 import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -55,8 +55,9 @@ function fmtDate(iso: string) {
 export default function Orders() {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const [search, setSearch]     = useState("");
+  const [search, setSearch]       = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [detailOrder, setDetailOrder] = useState<Order | null>(null);
 
   // ── Queries ───────────────────────────────────────────────────────────────
   const { data: orders = [], isLoading, isError } = useQuery<Order[]>({
@@ -118,7 +119,7 @@ export default function Orders() {
   // ── Derived data ──────────────────────────────────────────────────────────
   const statusConfig = useMemo(() => ({
     completed: { icon: CheckCircle, badgeClass: "bg-emerald-500/15 text-emerald-400 border-0",   label: t("orders.statusCompleted"), accentBg: "bg-emerald-500/15 border-emerald-500/20", accentIcon: "text-emerald-400" },
-    confirmed: { icon: CircleCheck, badgeClass: "bg-blue-500/15 text-blue-400 border-0",         label: "Confirmed",                 accentBg: "bg-blue-500/15 border-blue-500/20",     accentIcon: "text-blue-400"    },
+    confirmed: { icon: CircleCheck, badgeClass: "bg-blue-500/15 text-blue-400 border-0",         label: t("orders.statusConfirmed"), accentBg: "bg-blue-500/15 border-blue-500/20",     accentIcon: "text-blue-400"    },
     pending:   { icon: Clock,       badgeClass: "bg-amber-500/15 text-amber-400 border-0",       label: t("orders.statusPending"),   accentBg: "bg-amber-500/15 border-amber-500/20",   accentIcon: "text-amber-400"   },
     cancelled: { icon: XCircle,     badgeClass: "bg-destructive/15 text-destructive border-0",   label: t("orders.statusCancelled"), accentBg: "bg-red-500/15 border-red-500/20",       accentIcon: "text-red-400"     },
   }), [t]);
@@ -234,12 +235,12 @@ export default function Orders() {
             {isLoading ? (
               <div className="flex items-center justify-center py-16 gap-3 text-slate-500">
                 <div className="w-5 h-5 rounded-full border-2 border-teal-500/40 border-t-teal-400 animate-spin" />
-                <span className="text-sm">Loading orders…</span>
+                <span className="text-sm">{t("orders.loadingOrders")}</span>
               </div>
             ) : isError ? (
               <div className="flex flex-col items-center justify-center py-12 gap-3">
                 <AlertCircle className="w-8 h-8 text-red-400/60" />
-                <p className="text-sm text-slate-500">Failed to load orders. Check your connection.</p>
+                <p className="text-sm text-slate-500">{t("orders.failedToLoad")}</p>
               </div>
             ) : orders.length === 0 && !search ? (
               <div className="flex flex-col items-center justify-center py-16 gap-4">
@@ -247,8 +248,8 @@ export default function Orders() {
                   <ShoppingCart className="w-7 h-7 text-teal-400/50" />
                 </div>
                 <div className="text-center">
-                  <p className="text-sm font-medium text-slate-300">No orders yet</p>
-                  <p className="text-xs text-slate-500 mt-1">Create your first order to get started</p>
+                  <p className="text-sm font-medium text-slate-300">{t("orders.noOrders")}</p>
+                  <p className="text-xs text-slate-500 mt-1">{t("orders.createFirstOrder")}</p>
                 </div>
                 <Button
                   size="sm"
@@ -257,7 +258,7 @@ export default function Orders() {
                   data-testid="button-empty-new-order"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  New Order
+                  {t("orders.newOrder")}
                 </Button>
               </div>
             ) : filteredOrders.length === 0 ? (
@@ -267,7 +268,7 @@ export default function Orders() {
                 </div>
                 <p className="text-sm text-slate-500">{t("orders.noResults")}</p>
                 <Button size="sm" variant="ghost" className="text-xs text-teal-400 hover:text-teal-300" onClick={() => setSearch("")} data-testid="button-clear-search">
-                  Clear search ×
+                  {t("orders.clearSearch")} ×
                 </Button>
               </div>
             ) : (
@@ -278,7 +279,8 @@ export default function Orders() {
                       {TABLE_COLS.map((h) => (
                         <th key={h} className="text-left px-6 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{h}</th>
                       ))}
-                      <th className="text-left px-6 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Update Status</th>
+                      <th className="text-left px-6 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{t("orders.updateStatus")}</th>
+                      <th className="px-4 py-3" />
                     </tr>
                   </thead>
                   <tbody>
@@ -287,16 +289,25 @@ export default function Orders() {
                       const custName = order.customerId
                         ? (customerMap[order.customerId]?.name ?? customerMap[order.customerId]?.phone ?? "—")
                         : "—";
-                      const prodName = order.productId
-                        ? (productMap[order.productId]?.name ?? "—")
-                        : "—";
+                      const prod = order.productId ? productMap[order.productId] : null;
+                      const prodName = prod?.name ?? "—";
                       return (
                         <tr
                           key={order.id}
                           className="border-b border-white/5 hover:bg-teal-500/5 transition-colors"
                           data-testid={`order-row-${order.id}`}
                         >
-                          <td className="px-6 py-4 font-mono text-xs text-slate-500">{order.id.slice(0, 8)}…</td>
+                          <td className="px-6 py-4">
+                            <span className="font-mono text-xs text-slate-500">{order.id.slice(0, 8)}…</span>
+                            {order.note && (
+                              <span
+                                title={t("orders.hasNote")}
+                                className="ml-2 inline-flex items-center"
+                              >
+                                <StickyNote className="w-3 h-3 text-amber-400/60" />
+                              </span>
+                            )}
+                          </td>
                           <td className="px-6 py-4 font-semibold text-slate-200">
                             {order.customerId ? (
                               <Link
@@ -309,7 +320,14 @@ export default function Orders() {
                               </Link>
                             ) : custName}
                           </td>
-                          <td className="px-6 py-4 text-slate-400">{prodName}</td>
+                          <td className="px-6 py-4 text-slate-400">
+                            {prod ? (
+                              <span className="flex flex-col gap-0.5">
+                                <span>{prod.name}</span>
+                                <span className="text-[10px] text-slate-600 tabular-nums">{prod.price.toFixed(2)} {order.currency}</span>
+                              </span>
+                            ) : "—"}
+                          </td>
                           <td className="px-6 py-4 font-bold text-white tabular-nums">{order.amount.toFixed(2)} {order.currency}</td>
                           <td className="px-6 py-4">
                             <Badge className={`text-[10px] px-2 h-5 capitalize font-semibold gap-1 ${sc.badgeClass}`}>
@@ -332,10 +350,24 @@ export default function Orders() {
                               </SelectTrigger>
                               <SelectContent>
                                 {VALID_STATUSES.map(s => (
-                                  <SelectItem key={s} value={s} className="text-xs capitalize">{s}</SelectItem>
+                                  <SelectItem key={s} value={s} className="text-xs capitalize">
+                                    {statusConfig[s]?.label ?? s}
+                                  </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
+                          </td>
+                          <td className="px-4 py-4">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 w-7 p-0 text-slate-500 hover:text-teal-400 hover:bg-teal-500/10 rounded-lg"
+                              onClick={() => setDetailOrder(order)}
+                              data-testid={`button-view-order-${order.id}`}
+                              title="View details"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </Button>
                           </td>
                         </tr>
                       );
@@ -361,7 +393,7 @@ export default function Orders() {
 
               <FormField control={form.control} name="customerId" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Customer <span className="text-slate-500 font-normal">(optional)</span></FormLabel>
+                  <FormLabel>{t("orders.formCustomer")} <span className="text-slate-500 font-normal">{t("orders.optional")}</span></FormLabel>
                   <Select onValueChange={field.onChange} value={field.value ?? ""}>
                     <FormControl>
                       <SelectTrigger data-testid="select-new-order-customer">
@@ -380,7 +412,7 @@ export default function Orders() {
 
               <FormField control={form.control} name="productId" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Product <span className="text-slate-500 font-normal">(optional)</span></FormLabel>
+                  <FormLabel>{t("orders.formProduct")} <span className="text-slate-500 font-normal">{t("orders.optional")}</span></FormLabel>
                   <Select onValueChange={field.onChange} value={field.value ?? ""}>
                     <FormControl>
                       <SelectTrigger data-testid="select-new-order-product">
@@ -400,7 +432,7 @@ export default function Orders() {
               <div className="grid grid-cols-2 gap-3">
                 <FormField control={form.control} name="amount" render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Amount *</FormLabel>
+                    <FormLabel>{t("orders.formAmount")} *</FormLabel>
                     <FormControl>
                       <Input type="number" step="0.01" min="0.01" placeholder="0.00" {...field} data-testid="input-new-order-amount" />
                     </FormControl>
@@ -439,7 +471,7 @@ export default function Orders() {
 
               <FormField control={form.control} name="note" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Note <span className="text-slate-500 font-normal">(optional)</span></FormLabel>
+                  <FormLabel>{t("orders.formNote")} <span className="text-slate-500 font-normal">{t("orders.optional")}</span></FormLabel>
                   <FormControl>
                     <Textarea placeholder="Any extra details…" rows={2} {...field} data-testid="textarea-new-order-note" />
                   </FormControl>
@@ -462,6 +494,124 @@ export default function Orders() {
           </Form>
         </DialogContent>
       </Dialog>
+
+      {/* ── Order Detail Dialog ───────────────────────────────────────────── */}
+      {detailOrder && (() => {
+        const o = detailOrder;
+        const sc = statusConfig[o.status as OrderStatus] ?? statusConfig.pending;
+        const cust = o.customerId ? customerMap[o.customerId] : null;
+        const custName = cust ? (cust.name ?? cust.phone) : null;
+        const prod = o.productId ? productMap[o.productId] : null;
+        return (
+          <Dialog open={!!detailOrder} onOpenChange={(open) => { if (!open) setDetailOrder(null); }}>
+            <DialogContent className="sm:max-w-sm">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-base">
+                  <ShoppingCart className="w-4 h-4 text-teal-400" />
+                  {t("orders.detailTitle")}
+                </DialogTitle>
+              </DialogHeader>
+
+              <div className="space-y-4 py-1">
+
+                {/* Order ID */}
+                <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/4 border border-white/8">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-0.5">{t("orders.detailId")}</p>
+                    <p className="font-mono text-xs text-slate-300 break-all">{o.id}</p>
+                  </div>
+                  <Button
+                    size="sm" variant="ghost"
+                    className="h-7 w-7 p-0 text-slate-500 hover:text-teal-400 flex-shrink-0"
+                    onClick={() => { navigator.clipboard.writeText(o.id); toast({ title: "Copied" }); }}
+                    data-testid="button-copy-order-id"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+
+                {/* Customer */}
+                <div className="p-3 rounded-xl bg-white/4 border border-white/8 space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 flex items-center gap-1.5">
+                    <User className="w-3 h-3" /> {t("orders.formCustomer")}
+                  </p>
+                  {custName ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-slate-200">{custName}</p>
+                      <div className="flex items-center gap-1">
+                        <Link to={`/customers/${o.customerId}`}>
+                          <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-slate-400 hover:text-teal-400 gap-1" data-testid="button-detail-view-customer">
+                            <ExternalLink className="w-3 h-3" /> {t("orders.viewCustomer")}
+                          </Button>
+                        </Link>
+                        <Link to={`/conversations?customerId=${o.customerId}`}>
+                          <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-slate-400 hover:text-teal-400 gap-1" data-testid="button-detail-open-chat">
+                            <MessageSquare className="w-3 h-3" /> {t("orders.viewConversation")}
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-500">—</p>
+                  )}
+                </div>
+
+                {/* Product */}
+                <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 flex items-center gap-1.5 mb-2">
+                    <Package className="w-3 h-3" /> {t("orders.formProduct")}
+                  </p>
+                  {prod ? (
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold text-slate-200">{prod.name}</p>
+                      <p className="text-xs text-slate-400 tabular-nums">{prod.price.toFixed(2)} {o.currency}</p>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-500">—</p>
+                  )}
+                </div>
+
+                {/* Amount + Status */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-1">{t("orders.formAmount")}</p>
+                    <p className="text-lg font-bold text-white tabular-nums">{o.amount.toFixed(2)} <span className="text-sm text-slate-400">{o.currency}</span></p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-1">{t("orders.formStatus")}</p>
+                    <Badge className={`text-[10px] px-2 h-5 capitalize font-semibold gap-1 ${sc.badgeClass}`}>
+                      <sc.icon className="w-3 h-3" />
+                      {sc.label}
+                    </Badge>
+                  </div>
+                </div>
+
+                {/* Date */}
+                <div className="p-3 rounded-xl bg-white/4 border border-white/8">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 mb-1">{t("orders.detailCreated")}</p>
+                  <p className="text-sm text-slate-300">{fmtDate(o.createdAt)}</p>
+                </div>
+
+                {/* Note */}
+                {o.note && (
+                  <div className="p-3 rounded-xl bg-amber-500/8 border border-amber-500/15">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-400/80 mb-1 flex items-center gap-1.5">
+                      <StickyNote className="w-3 h-3" /> {t("orders.formNote")}
+                    </p>
+                    <p className="text-sm text-slate-300 whitespace-pre-wrap">{o.note}</p>
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button variant="ghost" className="text-xs" onClick={() => setDetailOrder(null)} data-testid="button-close-order-detail">
+                  {t("common.cancel")}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
     </div>
   );
 }
