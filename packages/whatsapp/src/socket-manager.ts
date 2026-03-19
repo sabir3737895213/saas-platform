@@ -265,6 +265,12 @@ export class WhatsAppSocketManager extends EventEmitter {
       this.emit("qr", qrDataUrl);
       await new Promise((r) => setTimeout(r, 20000));
       if (!this.simulating) return;
+      // Guard: a real connection.update "open" may have fired while we were waiting.
+      // If this.state is already a real (non-simulated) connected session, do not override it.
+      if (this.state.connected && !this.state.simulated) {
+        console.log(`[WhatsApp] Tenant ${this.tenantId} — real session detected during sim countdown, cancelling simulation override`);
+        return;
+      }
       rawQrCodes.delete(this.tenantId);
       this.state = { connected: true, phone: "[DEV] +1 (555) 234-5678", simulated: true };
       this.emit("connected", "[DEV] +1 (555) 234-5678");

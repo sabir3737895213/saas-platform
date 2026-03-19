@@ -1,0 +1,94 @@
+Now do a focused audit + tiny corrective micro-fix if needed:
+WhatsApp real session recognition / state transition bug
+
+LANGUAGE:
+- Explain in English
+- Keep it short, practical, and implementation-focused
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Audit first
+- Do NOT rewrite the architecture in this step
+- Only apply a tiny safe fix if a real one exists
+
+CURRENT PROBLEM:
+The issue now appears to be in the SaaS code/state logic itself:
+the app does not correctly recognize/transition from simulated WhatsApp state to a real WhatsApp-connected state.
+
+Even after pairing-related interaction, the UI still falls back to DEV SIM / simulated mode instead of clearly recognizing a real WhatsApp session.
+
+GOAL:
+Find the exact place where real WhatsApp connection state is failing to be recognized or persisted.
+
+REQUIREMENTS:
+
+1) AUDIT THE REAL CONNECTION STATE FLOW
+Show:
+- exact files involved
+- the full state transition flow from:
+  - pairing code request
+  - user entering the code in WhatsApp
+  - Baileys events received after that
+  - connection.open / connection.close handling
+  - state.connected / state.simulated / state.phone updates
+  - /api/tenant/whatsapp/status response generation
+
+2) IDENTIFY THE EXACT BREAKPOINT
+Be explicit:
+- does connection.open ever fire?
+- if yes, why does the app still show simulated state?
+- is simulated fallback firing too early?
+- is old simulated state not being cleared properly?
+- is the backend status endpoint reading stale state?
+- is there a tenant/session manager mix-up?
+
+3) VERIFY REAL VS SIMULATED STATE TRANSITIONS
+I want a precise report of:
+- when simulated=true is set
+- when simulated should become false
+- when connected should become true for a real session
+- when phone should become the real WhatsApp number
+- whether any timer/fallback is overriding the real state
+
+4) APPLY ONLY A TINY SAFE FIX IF CLEAR
+If you find a tiny safe fix, apply only that.
+Examples:
+- clearing simulated state at the right event
+- preventing fallback after a successful real connection
+- correcting status derivation to prefer real socket state
+- fixing one stale-state bug
+
+Do NOT do a broad rewrite.
+
+5) KEEP REAL SESSION SAFETY
+Do NOT break:
+- QR flow
+- pairing code flow
+- duplicate session protection
+- conversations/send/receive flow
+
+BEFORE EDITING:
+Show:
+1) exact files involved
+2) current real/simulated state transition flow
+3) exact root cause
+4) exact smallest safe corrective plan
+5) how this stays additive and does not affect other services
+
+AFTER:
+Paste:
+- git diff --name-only
+- git diff --stat
+
+Then provide:
+1) what changed
+2) what the exact root cause was
+3) how real session recognition now works
+4) how simulated fallback now behaves
+5) confirmation that WhatsApp core logic, conversations, devis, orders, billing, and AI flows remained untouched
