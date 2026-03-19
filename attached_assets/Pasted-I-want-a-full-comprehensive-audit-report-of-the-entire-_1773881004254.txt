@@ -1,0 +1,213 @@
+I want a full comprehensive audit/report of the entire SaaS.
+
+IMPORTANT:
+This is primarily an audit/report request.
+Do NOT rewrite architecture.
+Do NOT make broad code changes.
+Only mention a tiny safe fix if one truly exists and is directly relevant.
+
+STRICT RULES:
+- Additive changes only
+- Do NOT break WhatsApp
+- Do NOT break conversations
+- Do NOT break devis
+- Do NOT break orders
+- Do NOT break billing
+- Do NOT break AI agent flows
+- Audit/compare first
+- Do NOT rewrite the architecture in this step
+- Only mention a tiny safe fix if one truly exists
+
+LANGUAGE:
+- Explain in English
+- Be structured, practical, and precise
+- No vague summary — I want a real technical/product audit
+
+GOAL:
+Produce a complete report about this SaaS:
+- what this SaaS is
+- who it is for
+- what modules/features it currently has
+- how it works technically
+- how token usage/billing works
+- what is completed vs partially completed vs still missing
+- what is production-ready vs still dev/simulated
+- where development currently stands overall
+
+I want a report I can use as a real internal product/technical status document.
+
+REQUIREMENTS:
+
+1) EXECUTIVE SUMMARY
+Give a concise but complete summary of:
+- what the SaaS is
+- the main business model
+- the main user journey
+- the current maturity level of the platform
+
+2) PRODUCT IDENTITY
+Explain clearly:
+- what this SaaS does
+- who the target users/businesses are
+- what core problems it solves
+- what makes it different
+- which niches it now supports
+
+3) FULL MODULE INVENTORY
+List all major modules/pages/features currently present in the SaaS.
+For each one, state:
+- module name
+- purpose
+- current status:
+  - complete
+  - usable but partial
+  - in progress
+  - placeholder / simulated / gated
+- whether it is tenant-facing, admin-facing, or both
+
+Please cover at least:
+- Landing / onboarding
+- WhatsApp
+- Conversations
+- Customers / CRM
+- Devis Builder
+- Devis / Factures / Quotes
+- Orders
+- Products / Catalog / Media
+- Email Marketing
+- Integrations
+- Admin dashboard / credits / billing controls
+- i18n / multilingual support
+- Token billing / usage logic
+
+4) TECHNICAL ARCHITECTURE SUMMARY
+Explain the architecture as it currently exists:
+- frontend structure
+- backend/API structure
+- database/storage model
+- WhatsApp/Baileys layer
+- admin vs tenant routing
+- how integrations are structured
+- where simulation/dev-mode still exists
+- where real production paths already exist
+
+5) TOKEN / BILLING / CONSUMPTION REPORT
+This section is very important.
+
+Explain clearly:
+- what “tokens” are in this SaaS
+- which actions consume tokens
+- where token deductions happen
+- how admin-configured billing rules work
+- which actions use:
+  - actual usage billing
+  - fixed token cost
+  - hybrid or overridden logic
+- where billing logic is enforced:
+  - frontend
+  - backend
+  - both
+
+List the major billable actions already present.
+
+Also explain:
+- what happens when tenants run out of tokens
+- which modules remain visible
+- which actions are blocked
+- whether current behavior is consistent across modules
+
+6) CURRENT DEVELOPMENT STATUS
+I want an honest maturity assessment.
+
+For each major module, state:
+- what is already finished
+- what was recently improved/fixed
+- what remains rough/incomplete
+- whether it is safe/stable enough for production use
+- whether it still contains dev-only behavior or placeholders
+
+Especially call out:
+- cross-tenant visibility consistency
+- old plan/paywall logic vs token-driven logic
+- simulation vs real production behavior
+- anything still misleading in the UI
+
+7) WHATSAPP STATUS REPORT
+This section is critical.
+
+Explain:
+- current WhatsApp connection model
+- QR flow status
+- pairing code flow status
+- simulated vs real connection behavior
+- whether real WhatsApp is truly possible in the current deployment
+- what environment limitations exist
+- whether the SaaS currently supports real production WhatsApp connection or only partial/dev simulation in this environment
+- current session persistence/reconnect status
+
+Be direct and honest.
+
+8) INTEGRATIONS STATUS REPORT
+Explain:
+- which integrations exist in the UI
+- which ones have real connect/configure flows
+- which ones are still partial/foundation only
+- whether integration visibility is now consistent across tenants
+- whether configuration/secrets/platform env dependencies are clear
+
+9) EMAIL MARKETING STATUS REPORT
+Explain:
+- what parts are built
+- visibility/gating model
+- templates/catalog/campaign support
+- current sending/config dependency
+- what is production-ready vs not
+
+10) DEVIS / MULTI-NICHE STATUS REPORT
+Explain:
+- how the original construction flow works
+- what was generalized for multiple niches
+- what niche foundation now exists
+- what is already niche-aware
+- what remains construction-specific or incomplete
+
+11) MULTILINGUAL / I18N STATUS REPORT
+Explain:
+- what languages/locales are supported
+- what parts of the SaaS are already translated
+- what parts may still contain hardcoded or incomplete text
+- whether locale switching is now broadly consistent
+
+12) ADMIN / OPERATIONS STATUS REPORT
+Explain:
+- what admin can currently control
+- credits/usage/token management
+- billable action rules
+- platform settings / monitoring status
+- what is still missing for operations/admin maturity
+
+13) RISKS / GAPS / NON-FINAL AREAS
+Give a serious section listing:
+- current technical risks
+- product inconsistencies
+- still-missing production pieces
+- modules that look complete but are not fully finished
+- environment limitations
+- anything that still needs careful attention
+
+14) FINAL PLATFORM STATUS
+At the end, give a structured final judgment:
+- what is fully solid
+- what is usable but still needs work
+- what is blocked by environment
+- what should be the next priority wave
+
+15) OUTPUT FORMAT
+Use clear headings and subheadings.
+Do NOT just give a shallow summary.
+I want a detailed internal audit document.
+
+OPTIONAL:
+If you find one tiny safe micro-fix that is obviously worth doing immediately, mention it separately at the very end under:
+“Tiny safe fix worth doing next”
+But do NOT do broad implementation in this step.
